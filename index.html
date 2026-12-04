@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#2b302c">
+<title>Zuflucht</title>
+<style>
+:root{--ink:#f3eadb;--ember:#ff8a3d;--panel:rgba(20,22,20,.72)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#2b302c;color:var(--ink);
+  font:16px/1.4 ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(10,12,10,.55))}
+.top{position:fixed;left:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 0 max(16px,env(safe-area-inset-left));pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.top b{display:block;font-size:26px;line-height:1;letter-spacing:.02em}
+.top span{font-size:13px;opacity:.8}
+#hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 18px);transform:translateX(-50%);background:var(--panel);padding:10px 16px;border-radius:14px;font-size:14px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+#hint.off{opacity:0}
+#joy{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(0,0,0,.15);display:none;pointer-events:none}
+#joy i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:rgba(255,255,255,.55)}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:#1c201d;transition:opacity .6s}
+#load.off{opacity:0;pointer-events:none}
+#load i{display:block;width:180px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#load i b{display:block;height:100%;width:0;background:var(--ember);transition:width .2s}
+#err{position:fixed;inset:auto 16px 16px;display:none;background:#5a1d1d;padding:12px;border-radius:12px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="vig"></div>
+<div class="top"><b>Zuflucht</b><span>Etappe 1 · Gelände</span></div>
+<div id="hint">Ziehen: laufen · Zwei Finger: zoomen &amp; drehen</div>
+<div id="joy"><i id="knob"></i></div>
+<div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>
+<div id="err"></div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+<script type="module" src="src/main.js"></script>
+<script>
+// Fehler sichtbar machen, statt schwarzem Bildschirm
+addEventListener('error', e => { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = 'Fehler: ' + e.message; });
+</script>
+</body>
+</html>

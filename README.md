@@ -37,7 +37,7 @@ Tipp: Mit `index.html?cam=14,14,8` startet die Spielfigur an einer bestimmten St
 |---|---|
 | `src/main.js` | Szene, Licht, Zuflucht, Effekte |
 | `src/buildings.js` | Hochhäuser, Wohnblocks, Einfamilienhäuser, Waldhütten, verlassene Camps |
-| `src/trees.js` | Baumarten (Fichte, Tanne, Eiche, Birke, Herbstbaum, tot) mit Wind |
+| `src/assets.js` | Lädt die Quaternius-Modelle (Bäume, Requisiten, Autos, Figur) und ordnet die Texturen zu |
 | `src/controls.js` | Steuerung: Daumen-Stick, Zoomen/Drehen, Tastatur; Kamera folgt der Figur |
 | `src/player.js` | Spielfigur mit Laufanimation |
 | `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |

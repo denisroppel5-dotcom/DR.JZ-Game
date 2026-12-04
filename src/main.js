@@ -4,7 +4,7 @@ import { generateMap, rng, zoneAt, CAMP_R, SIZE } from './map.js';
 import { createControls } from './controls.js';
 import { createWorld } from './collision.js';
 import { createPlayer } from './player.js';
-import { TREES, treeMaterial, windTime } from './trees.js';
+import { loadModel, parts, windTime } from './assets.js';
 import { buildStructures, MATERIALS } from './buildings.js';
 
 const $ = id => document.getElementById(id);
@@ -22,7 +22,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(FOG);
 scene.fog = new THREE.FogExp2(FOG, 0.02);
 
-const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 200);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 80);
 const controls = createControls(camera, renderer.domElement, { joy: $('joy'), knob: $('knob') });
 const world = createWorld(); // Hindernisse für die Spielfigur
 
@@ -72,8 +72,7 @@ function weather(tex, sat, dark, tint) {
 }
 
 // ---------- Laden ----------
-const MODELS = ['building-garage', 'building-small-a', 'building-small-b', 'building-small-c', 'building-small-d',
-  'pavement', 'road-corner', 'road-intersection', 'road-split', 'road-straight', 'road-straight-lightposts'];
+const MODELS = ['pavement', 'road-corner', 'road-intersection', 'road-split', 'road-straight', 'road-straight-lightposts'];
 
 const manager = new THREE.LoadingManager();
 manager.onProgress = (_, done, total) => { $('bar').style.width = (100 * done / total) + '%'; };
@@ -84,27 +83,77 @@ await Promise.all(MODELS.map(name => loader.loadAsync(`assets/models/${name}.glb
   g.scene.traverse(o => { if (o.isMesh) meshes[name] = o; });
 })));
 
+const survivor = await loadModel(loader, 'survivor');
+
+// Quaternius-Modelle (Meter) → Spielwelt: Figur 1,8 m = 0,26 Einheiten
+const M = 0.145;
+// Nur die sparsamen Varianten (wenige Dreiecke), damit das iPhone flüssig bleibt
+const VAR = { PineTree: [1, 2, 3, 4, 5], NormalTree: [5], MapleTree: [4, 1], BirchTree: [4, 1], DeadTree: [5, 4], Rock: [1, 2, 3, 4, 5], Flower: [3, 4] };
+const QMODELS = [
+  ...Object.entries(VAR).map(([p, v]) => v.map(i => `nature/${p}_${i}` + (p === 'Flower' ? '_Clump' : ''))).flat(),
+  ...['Bush', 'Bush_Large', 'Bush_Small', 'Bush_Flowers', 'Grass_Small', 'Grass_Large'].map(n => 'nature/' + n),
+  'Vehicle_Pickup', 'Vehicle_Sports', 'Vehicle_Truck', 'Container_Green', 'Container_Red', 'Barrel', 'Couch', 'FireHydrant',
+  'Pallet', 'Pallet_Broken', 'PlasticBarrier', 'TrafficBarrier_1', 'TrafficBarrier_2', 'TrafficCone_1', 'TrashBag_1', 'TrashBag_2',
+  'Wheels_Stack', 'CinderBlock', 'Blood_1', 'Blood_2', 'Pipes', 'StreetLights', 'WaterTower',
+];
+// Häuser: Grundfläche im Modell (ohne Balkone/Treppen) in Modelleinheiten
+const SMALL = ['1Story_GableRoof', '1Story_RoundRoof', '2Story', '2Story_Balcony', '2Story_Columns', '2Story_GableRoof', '2Story_RoundRoof', '2Story_Stairs', '3Story_Balcony'];
+const SHOP = ['1Story_Sign', '2Story_Sign', '2Story_2', '2Story_Center', '3Story_Small'];
+const WIDE = ['2Story_Wide', '2Story_Wide_2Doors', '4Story_Wide_2Doors', '4Story_Wide_2Doors_Roof'];
+const BW = n => (n.includes('2Doors') ? 6.82 : n.includes('Wide') ? 3.82 : 2.16);
+const COLORS = ['Light', 'Light2', 'Grey', 'Red', 'Yellow', 'Blue', 'Dark', 'Green', 'DarkBlue'];
+QMODELS.push(...[...SMALL, ...SHOP, ...WIDE].map(n => 'bld/' + n));
+const qparts = {};
+await Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })));
+// Sammeln, am Ende pro Modellteil ein InstancedMesh
+// In 8×8-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
+const placed = {};
+function place(name, m, opts = {}) {
+  const k = name + '|' + (opts.color || '') + '|' + Math.floor(m.elements[12] / 8) + ',' + Math.floor(m.elements[14] / 8);
+  (placed[k] ??= { name, mats: [], opts }).mats.push(m);
+}
+// Hausfarben: gleiche Modelle, andere Fassadentextur; leicht ergraut, weil die Stadt verlassen ist
+const wallMat = {};
+const facade = c => (wallMat[c] ??= new THREE.MeshStandardMaterial({ map: Object.assign(new THREE.TextureLoader().load(`assets/q/tex/Texture_${c}.png`), { flipY: false, colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false }), color: 0xd6cfc4, roughness: 0.9 }));
+function flushPlaced() {
+  for (const { name, mats, opts } of Object.values(placed))
+    for (const p of qparts[name]) instanced(p.geometry, opts.color ? facade(opts.color) : p.material, mats.map(m => m.clone().multiply(p.matrix)), null, opts)?.computeBoundingSphere();
+}
+// Haus so einpassen, dass es die Grundfläche w×d füllt (Vorderseite = +z vor der Drehung ry)
+function house(name, x, z, w, d, ry) {
+  const sx = w / BW(name), sz = d / 2.16;
+  place('bld/' + name, mat4(x, 0, z, 0, ry, 0, sx, (sx + sz) / 2, sz), { color: COLORS[Math.floor(R() * COLORS.length)] });
+}
+
 const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 0.92]);
 
 // ---------- Karte aus Kacheln ----------
 const { cells, structures, pois } = generateMap(7);
 const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
 const byModel = {};
-for (const c of cells) if (c.model) (byModel[c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
+for (const c of cells) if (c.model && !c.model.startsWith('building')) (byModel[c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
 for (const [name, list] of Object.entries(byModel)) {
   const src = meshes[name];
   const material = src.material.clone();
   material.map = texUrban;
-  const flat = name === 'pavement' || name.startsWith('road');
-  const house = name.startsWith('building');
-  const mats = list.map(m => (house ? m.multiply(new THREE.Matrix4().makeScale(1, rand(0.95, 1.25), 1)) : m).multiply(src.matrixWorld));
-  // Häuser leicht unterschiedlich einfärben, damit die große Stadt nicht wie kopiert aussieht
-  const tints = house ? mats.map(() => [0xffffff, 0xffe2c8, 0xdce8ff, 0xffd2cc, 0xe4f2d2, 0xf2e8d0][Math.floor(R() * 6)]) : null;
-  instanced(src.geometry, material, mats, tints, { cast: !flat, receive: true });
+  instanced(src.geometry, material, list.map(m => m.multiply(src.matrixWorld)), null, { cast: false, receive: true });
 }
 
 // ---------- Eigene Gebäude: Hochhäuser, Wohnblocks, Einfamilienhäuser, Hütten, Camps ----------
-const built = buildStructures(structures, pois);
+const built = buildStructures(structures.filter(s => s.type === 'tower' || s.ruin), pois);
+const pickOf = list => list[Math.floor(R() * list.length)];
+for (const s of structures) {
+  if (s.type === 'tower' || s.ruin) continue;
+  const ry = (s.k - 2) * Math.PI / 2;
+  if (s.type === 'house') house(pickOf(SMALL), s.x, s.z, s.w, s.d, ry);
+  else if (s.d < 1) house(pickOf(WIDE), s.x, s.z, s.w, s.d, ry);
+  else for (const side of [1, -1]) { // ganzer Block: zwei Häuserzeilen Rücken an Rücken
+    const ox = Math.sin(ry) * side * s.d / 4, oz = Math.cos(ry) * side * s.d / 4;
+    house(pickOf(WIDE), s.x + ox, s.z + oz, s.w, s.d / 2, ry + (side < 0 ? Math.PI : 0));
+  }
+}
+// Kleine Läden und Häuser auf einzelnen Feldern
+for (const c of cells) if (c.model?.startsWith('building')) house(pickOf(SHOP), c.x, c.z, 0.82, 0.82, c.k * Math.PI / 2);
 // Hindernisse: Gebäude (Rechtecke), Kartenrand
 const swap = k => Math.abs(k) % 2 === 1;
 for (const s of structures) { const sw = swap(s.k - 2); world.box(s.x, s.z, sw ? s.d : s.w, sw ? s.w : s.d); }
@@ -149,7 +198,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   g.receiveShadow = true; scene.add(g);
 }
 
-// ---------- Bäume: Fichten, Tannen, Eichen, Birken, ein paar Herbstbäume und tote Stämme ----------
+// ---------- Bäume, Büsche, Steine, Gras (Quaternius-Modelle, CC0) ----------
 {
   const spots = [];
   for (const c of cells) for (let i = 0; i < (c.trees || 0); i++) {
@@ -159,61 +208,59 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   // Wald rund um die Karte, damit der Rand nie leer wirkt
   const E2 = SIZE / 2 + 12;
   for (let x = -E2; x < E2; x++) for (let z = -E2; z < E2; z++)
-    if (Math.max(Math.abs(x + 0.5), Math.abs(z + 0.5)) > SIZE / 2) for (let i = 0; i < 2; i++) if (R() < 0.8) spots.push([x + R(), z + R(), 'forest']);
+    if (Math.max(Math.abs(x + 0.5), Math.abs(z + 0.5)) > SIZE / 2) if (R() < 0.9) spots.push([x + R(), z + R(), 'forest']);
 
-  const lists = {};
-  const add = (kind, variant, m, col) => { const k = kind + variant; (lists[k] ??= { geo: TREES[kind][variant], mats: [], cols: [] }).mats.push(m); lists[k].cols.push(col); };
+  const pick = pre => `nature/${pre}_${VAR[pre][Math.floor(R() * VAR[pre].length)]}`;
   for (const [x, z, zone] of spots) {
     const v = R(), forest = zone === 'forest';
-    const kind = forest
-      ? (v < 0.5 ? 'spruce' : v < 0.7 ? 'fir' : v < 0.87 ? 'oak' : v < 0.94 ? 'birch' : v < 0.97 ? 'autumn' : 'dead')
-      : (v < 0.25 ? 'spruce' : v < 0.62 ? 'oak' : v < 0.8 ? 'birch' : v < 0.9 ? 'autumn' : 'dead');
-    const h = forest ? rand(0.75, 1.25) : rand(0.6, 1.0), w = h * rand(0.85, 1.15);
-    const variant = Math.floor(R() * TREES[kind].length);
-    if (kind !== 'bush') world.circle(x, z, 0.055 * w);
-    add(kind, variant, mat4(x, 0, z, rand(-0.04, 0.04), rand(0, 6.3), rand(-0.04, 0.04), w, h, w),
-      new THREE.Color().setHSL(rand(-0.02, 0.02) + 1, 0, 1).multiplyScalar(rand(0.85, 1.12)));
+    const name = forest
+      ? (v < 0.55 ? pick('PineTree') : v < 0.8 ? pick('NormalTree') : v < 0.9 ? pick('BirchTree') : v < 0.96 ? pick('MapleTree') : pick('DeadTree'))
+      : (v < 0.2 ? pick('PineTree') : v < 0.55 ? pick('NormalTree') : v < 0.75 ? pick('BirchTree') : v < 0.88 ? pick('MapleTree') : pick('DeadTree'));
+    const s = M * (forest ? rand(1.5, 2.3) : rand(1.1, 1.6));
+    world.circle(x, z, 0.06);
+    place(name, mat4(x, 0, z, rand(-0.04, 0.04), rand(0, 6.3), rand(-0.04, 0.04), s * rand(0.9, 1.1), s, s * rand(0.9, 1.1)));
   }
-  // Büsche
+  const BUSH = ['nature/Bush', 'nature/Bush_Large', 'nature/Bush_Small', 'nature/Bush_Flowers'];
   for (let i = 0; i < 5000; i++) {
     const x = rand(-SIZE / 2 - 4, SIZE / 2 + 4), z = rand(-SIZE / 2 - 4, SIZE / 2 + 4), zone = zoneAt(Math.round(x), Math.round(z));
     if (zone === 'city' && R() < 0.85 || Math.hypot(x, z) < CAMP_R + 0.4 || pathDist(x, z) < 0.4) continue;
-    if (R() < 0.35) { const r = rand(0.1, 0.22); add('bush', Math.floor(R() * 2), mat4(x, 0, z, 0, rand(0, 6), 0, r, r * rand(0.7, 1), r), new THREE.Color(1, 1, 1).multiplyScalar(rand(0.85, 1.1))); }
+    if (R() < 0.35) place(BUSH[Math.floor(R() * 4)], mat4(x, 0, z, 0, rand(0, 6), 0, M * rand(0.7, 1.2)));
   }
-  const tm = treeMaterial();
-  for (const { geo, mats, cols } of Object.values(lists)) instanced(geo, tm, mats, cols);
-
-  // Steine und Grasbüschel auf der Wiese
-  const rock = [], tuft = [], tuftCol = [];
+  // Steine, Grasbüschel und Blumen auf der Wiese
   for (let i = 0; i < 9000; i++) {
     const x = rand(-SIZE / 2, SIZE / 2), z = rand(-SIZE / 2, SIZE / 2), zone = zoneAt(Math.round(x), Math.round(z));
     if (zone === 'city' || Math.hypot(x, z) < CAMP_R + 0.3 || pathDist(x, z) < 0.35) continue;
-    if (R() < 0.05) { const r = rand(0.05, 0.14); rock.push(mat4(x, r * 0.3, z, rand(0, 3), rand(0, 3), rand(0, 3), r, r * 0.6, r)); }
-    else if (zone !== 'forest' || R() < 0.3) {
-      tuft.push(mat4(x, 0.04, z, rand(-0.2, 0.2), rand(0, 6), rand(-0.2, 0.2), rand(0.03, 0.05), rand(0.07, 0.14), rand(0.03, 0.05)));
-      tuftCol.push(new THREE.Color().setHSL(rand(0.18, 0.27), rand(0.4, 0.55), rand(0.28, 0.38)));
-    }
+    const v = R();
+    if (v < 0.05) place(pick('Rock'), mat4(x, -0.01, z, 0, rand(0, 6), 0, M * rand(0.3, 0.8)));
+    else if (v < 0.08) place(pick('Flower') + '_Clump', mat4(x, 0, z, 0, rand(0, 6), 0, M * rand(0.6, 1)));
+    else if (zone !== 'forest' || R() < 0.3) place(R() < 0.6 ? 'nature/Grass_Small' : 'nature/Grass_Large', mat4(x, 0, z, 0, rand(0, 6), 0, M * rand(0.6, 1.1)), { cast: false });
   }
-  instanced(new THREE.DodecahedronGeometry(1, 0), std(0x8a867c, { flatShading: true }), rock);
-  instanced(new THREE.ConeGeometry(1, 1, 3), std(0xffffff, { flatShading: true }), tuft, tuftCol, { cast: false });
 }
 
 // ---------- Verfall: Autowracks, Schutt, Unkraut ----------
 const roads = cells.filter(c => c.model?.startsWith('road'));
-const wrecks = roads.filter(c => c.wreck);
-const carBody = [], carTop = [], carCol = [];
-for (const c of wrecks) {
+const CARS = ['Vehicle_Pickup', 'Vehicle_Sports', 'Vehicle_Truck'];
+for (const c of roads.filter(c => c.wreck)) {
   const along = c.k % 2 ? Math.PI / 2 : 0;           // Fahrtrichtung der Straße
   const yaw = along + rand(-0.5, 0.5) + (R() < 0.5 ? Math.PI : 0);
-  const side = rand(-0.18, 0.18), tilt = R() < 0.2 ? rand(0.15, 0.3) : 0;
+  const side = rand(-0.18, 0.18), tilt = R() < 0.15 ? rand(0.1, 0.2) : 0;
   const ox = c.x + Math.cos(along) * side, oz = c.z - Math.sin(along) * side;
-  carBody.push(mat4(ox, 0.09, oz, 0, yaw, tilt));
-  world.circle(ox, oz, 0.17);
-  carTop.push(mat4(ox - Math.sin(yaw) * 0.04, 0.2, oz - Math.cos(yaw) * 0.04, 0, yaw, tilt));
-  carCol.push([0x7a4b3a, 0x4d5a63, 0x6b6a58, 0x5e3b38, 0x8a7a5a][Math.floor(R() * 5)]);
+  place(CARS[Math.floor(R() * 3)], mat4(ox, 0.055, oz, 0, yaw, tilt, M * 0.8));
+  world.circle(ox, oz, 0.2);
 }
-instanced(new THREE.BoxGeometry(0.24, 0.12, 0.46), std(0xffffff, { roughness: 0.75, metalness: 0.2 }), carBody, carCol);
-instanced(new THREE.BoxGeometry(0.21, 0.1, 0.24), std(0xffffff, { roughness: 0.6 }), carTop, carCol.map(c => new THREE.Color(c).multiplyScalar(0.7)));
+// Straßenrand: Absperrungen, Hütchen, Hydranten, Blutflecken, Laternen
+for (const c of roads) {
+  const v = R();
+  if (v < 0.06) { place(['PlasticBarrier', 'TrafficBarrier_1', 'TrafficBarrier_2'][Math.floor(R() * 3)], mat4(c.x + rand(-0.3, 0.3), 0.055, c.z + rand(-0.3, 0.3), 0, (c.k % 2 ? 0 : Math.PI / 2) + rand(-0.3, 0.3), 0, M)); }
+  else if (v < 0.14) for (let i = 0; i < 3; i++) place('TrafficCone_1', mat4(c.x + rand(-0.35, 0.35), 0.055, c.z + rand(-0.35, 0.35), R() < 0.3 ? 1.5 : 0, rand(0, 6), 0, M));
+  else if (v < 0.2) place(R() < 0.5 ? 'Blood_1' : 'Blood_2', mat4(c.x + rand(-0.3, 0.3), 0.057, c.z + rand(-0.3, 0.3), 0, rand(0, 6), 0, M * rand(0.5, 0.9)), { cast: false });
+}
+for (const c of cells) {
+  if (c.model !== 'pavement') continue;
+  const v = R();
+  if (v < 0.04) { place('FireHydrant', mat4(c.x + rand(-0.4, 0.4), 0.055, c.z + rand(-0.4, 0.4), 0, rand(0, 6), 0, M)); }
+  else if (v < 0.08) { const x = c.x + rand(-0.4, 0.4), z = c.z + rand(-0.4, 0.4); place('StreetLights', mat4(x, 0.055, z, 0, Math.floor(R() * 4) * Math.PI / 2, R() < 0.15 ? 0.25 : 0, M * 0.9)); world.circle(x, z, 0.03); }
+}
 
 const rubble = [], rubbleCol = [];
 for (const [rx, rz, rr] of built.rubble) for (let i = 0; i < 40; i++) {
@@ -231,23 +278,19 @@ for (const c of cells) {
 }
 instanced(new THREE.DodecahedronGeometry(1, 0), std(0xffffff, { flatShading: true }), rubble, rubbleCol);
 
-// Gassen: Müllcontainer, Müllsäcke, Paletten
-{
-  const bins = [], binCol = [], bags = [], pallets = [];
-  for (const c of cells) {
-    if (!c.alley) continue;
-    if (R() < 0.3) {
-      const ox = rand(-0.28, 0.28), oz = rand(-0.28, 0.28), yaw = Math.floor(R() * 4) * Math.PI / 2 + rand(-0.2, 0.2);
-      bins.push(mat4(c.x + ox, 0.15, c.z + oz, 0, yaw, 0, 0.3, 0.18, 0.18));
-      binCol.push([0x3f6b4a, 0x34506b, 0x7a5a3a, 0x5a5a56][Math.floor(R() * 4)]);
-      world.circle(c.x + ox, c.z + oz, 0.15);
-    }
-    for (let i = 0, n = R() < 0.5 ? Math.floor(rand(1, 4)) : 0; i < n; i++) { const s = rand(0.04, 0.06); bags.push(mat4(c.x + rand(-0.4, 0.4), 0.06 + s * 0.7, c.z + rand(-0.4, 0.4), rand(0, 3), rand(0, 3), 0, s * 1.1, s * 0.9, s)); }
-    if (R() < 0.15) pallets.push(mat4(c.x + rand(-0.3, 0.3), 0.07, c.z + rand(-0.3, 0.3), 0, rand(0, 3), R() < 0.5 ? 0 : 1.3, 0.16, 0.02, 0.16));
-  }
-  instanced(new THREE.BoxGeometry(1, 1, 1), std(0xffffff, { roughness: 0.6, metalness: 0.3 }), bins, binCol);
-  instanced(new THREE.IcosahedronGeometry(1, 1), std(0x1c1f22, { roughness: 0.4 }), bags);
-  instanced(new THREE.BoxGeometry(1, 1, 1), std(0x9a7a52), pallets);
+// Gassen: Container, Müllsäcke, Paletten, Sofas, Reifen, Fässer
+for (const c of cells) {
+  if (!c.alley) continue;
+  const v = R(), yaw = Math.floor(R() * 4) * Math.PI / 2 + rand(-0.2, 0.2);
+  const ox = c.x + rand(-0.25, 0.25), oz = c.z + rand(-0.25, 0.25);
+  if (v < 0.08) { place(R() < 0.5 ? 'Container_Green' : 'Container_Red', mat4(ox, 0, oz, 0, yaw, 0, M * 0.6)); world.box(ox, oz, 0.3, 0.3); }
+  else if (v < 0.16) { place('Couch', mat4(ox, 0, oz, 0, yaw, R() < 0.3 ? 0.2 : 0, M)); world.circle(ox, oz, 0.12); }
+  else if (v < 0.24) { place('Wheels_Stack', mat4(ox, 0, oz, 0, yaw, 0, M)); world.circle(ox, oz, 0.06); }
+  else if (v < 0.34) { place('Barrel', mat4(ox, 0, oz, 0, yaw, 0, M)); world.circle(ox, oz, 0.06); }
+  else if (v < 0.4) place('Pipes', mat4(ox, 0, oz, 0, yaw, 0, M));
+  for (let i = 0, n = R() < 0.6 ? Math.floor(rand(1, 4)) : 0; i < n; i++) place(R() < 0.5 ? 'TrashBag_1' : 'TrashBag_2', mat4(c.x + rand(-0.4, 0.4), 0.05, c.z + rand(-0.4, 0.4), 0, rand(0, 6), 0, M * rand(0.8, 1.1)));
+  if (R() < 0.2) place(R() < 0.5 ? 'Pallet' : 'Pallet_Broken', mat4(c.x + rand(-0.3, 0.3), 0.055, c.z + rand(-0.3, 0.3), 0, rand(0, 3), 0, M));
+  if (R() < 0.2) place('CinderBlock', mat4(c.x + rand(-0.4, 0.4), 0.055, c.z + rand(-0.4, 0.4), 0, rand(0, 3), 0, M));
 }
 
 // Unkraut wuchert durch Asphalt und Pflaster
@@ -375,12 +418,14 @@ const ash = new THREE.Points(ashGeo, new THREE.PointsMaterial({ map: dotTex, col
 ash.frustumCulled = false;
 scene.add(ash);
 
+flushPlaced();
+
 // ---------- Spielfigur ----------
 // Bodenhöhe: Straßen und Pflaster liegen etwas höher als die Wiese
 const groundY = (x, z) => (cellAt.get(Math.round(x) + ',' + Math.round(z))?.model ? 0.055 : 0);
 const camParam = new URLSearchParams(location.search).get('cam'); // zum Testen: index.html?cam=x,z,abstand,winkel
 const [sx, sz, sd, sa] = camParam ? camParam.split(',').map(Number) : [0.8, 0.9];
-const player = createPlayer(scene, world, groundY, [sx, sz]);
+const player = createPlayer(scene, world, groundY, [sx, sz], survivor);
 if (sd) controls.dist = sd;
 if (sa != null && !isNaN(sa)) controls.angle = sa;
 player.update(0, 0, 0);

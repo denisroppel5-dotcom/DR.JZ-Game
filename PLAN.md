@@ -13,7 +13,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Speichern im Browser, „Willkommen zurück“ mit allem, was offline passiert ist
 - [x] Aufgaben als Knopf oben links (antippen klappt auf/zu)
 - [x] Einstellungen ⚙️: Grafik „Qualität“ (hohe Auflösung, 60 FPS) oder „Leistung“ (niedrige Auflösung, 30 FPS)
-- [x] Automatische Tests (`npm test`, 76 Tests)
+- [x] Automatische Tests (`npm test`, 85 Tests)
 
 ### Aufbau
 - [x] Bauen: Bau-Menü, Vorschau, 2 Bautrupps, Bauzeiten
@@ -29,7 +29,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kisten durchsuchen (Wald und Stadt, füllen sich wieder)
 - [x] Pfeil am Boden zum nächsten Ziel, Begleiter folgen der Figur
 
-### Geschichte (Kapitel 1–9 spielbar)
+### Geschichte (Kapitel 1–10 spielbar)
 - [x] Kapitel 1 – Die erste Nacht (Tutorial mit Lena)
 - [x] Kapitel 2 – Wurzeln schlagen
 - [x] Kapitel 3 – Stimmen im Wald (Emil kommt)
@@ -39,21 +39,21 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kapitel 7 – Mehr Mäuler (Betten, Arbeiter, Essen für alle)
 - [x] Kapitel 8 – Die lange Nacht (Horde in 3 Wellen, Palisade verteidigen, Wachtürme schießen)
 - [x] Kapitel 9 – Die Apotheke (Innenstadt voller Zombies, Wunden 🩸, Krankenstation versorgt gegen Medizin)
+- [x] Kapitel 10 – Notizen eines Arztes (Notizseiten finden, Notizbuch 📓, Dr. Albrecht, Viktors Geständnis, Funkkontakt zu Mara)
 
 ## 🔨 Als Nächstes
 
-### Kapitel 10 – Notizen eines Arztes *(als Nächstes)*
-- [ ] Story-Fund: Notizbuch, das Fieber begann im Wasserwerk → öffnet Akt III
+### Kapitel 11 – Der Bus *(als Nächstes)*
+- [ ] Emil repariert den alten Schulbus am Schulhof (viel Schrott, Werkstatt) – Beginn von Akt III
 
 ## 📋 Später (Akt III und Ideen)
-- [ ] Kapitel 11 – Der Bus (Emil repariert einen Schulbus)
 - [ ] Kapitel 12 – Das Wasserwerk (das Fieber war kein Unfall)
 - [ ] Kapitel 13 – Die Brücke an der B7 (riesige Horde)
 - [ ] Kapitel 14 – Bleiben oder gehen (zwei Enden)
 - [ ] Endlos-Modus: freies Bauen mit immer größeren Horden
 - [ ] Werkstatt baut Waffen (z. B. Axt, Speer), weitere Gegnerarten („Feuerwehrmann“, „Läuferin“)
 - [ ] Tag-und-Nacht-Wechsel im normalen Spiel
-- [ ] Tagebuch-Seiten in der Stadt, Nebenaufträge per Funkturm, Jahreszeiten
+- [ ] Nebenaufträge per Funkturm, Jahreszeiten
 - [ ] Töne und Musik (bisher ist das Spiel stumm)
 - [ ] Überlebende sichtbar bei der Arbeit (laufen zu ihrem Gebäude)
 

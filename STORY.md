@@ -1,11 +1,11 @@
 # Zuflucht – Die Geschichte
 
 Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die Figuren sind und wohin die Reise geht.
-**Spielbar** sind bisher Kapitel 1–8 (Akt I und der Anfang von Akt II). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
+**Spielbar** sind bisher Kapitel 1–10 (Akt I und Akt II). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
 
 ## Die Welt
 
-- **Das Fieber:** Vor 41 Tagen brach eine Krankheit aus. Erst Husten und Fieber, dann verstummen die Kranken, sterben – und stehen wieder auf. Woher es kam, weiß niemand. (Geheimnis für Akt II/III, siehe unten.)
+- **Das Fieber:** Vor 41 Tagen brach eine Krankheit aus. Erst Husten und Fieber, dann verstummen die Kranken, sterben – und stehen wieder auf. Woher es kam, weiß anfangs niemand. Seit Kapitel 10 ist klar: Die ersten Kranken kamen alle vom Wasserwerk, dort geschah etwas in „Halle 3“. Was genau, klärt Akt III.
 - **Velden:** eine mittelgroße Stadt mit Hochhäusern, Wohnblocks und einem alten Wasserturm im Norden. Heute voller Infizierter, die durch die Straßen schlurfen.
 - **Der Waldrand:** Am Rand der Stadt, wo der Wald beginnt, liegt ein altes Lagerfeuer mit Wachturm und Palisade. Hier entsteht die **Zuflucht**.
 - **Der Leuchtturm Nordkap:** 200 km entfernt an der Küste. Von dort kommt in Kapitel 5 ein Funkspruch – angeblich gibt es dort ein Mittel gegen das Fieber.
@@ -18,7 +18,8 @@ Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die 
 | **Lena** | Junge Sanitäterin, hat dich gefunden | Erklärt das Spiel (Tutorial), kümmert sich um Verletzte und Medizin |
 | **Kurt** | Alter Förster, mürrisch, kennt jeden Baum | Holz, Nahrung, Verteidigung; sieht Gefahren früh |
 | **Emil** | Elektriker, kommt in Kapitel 3 verletzt zur Zuflucht | Technik: Funkturm, Strom, später Fahrzeuge |
-| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt |
+| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt – in Kapitel 10 gesteht er, dass er Schichtleiter war und den Schlüssel zu Halle 3 hatte |
+| **Dr. H. Albrecht** | Arzt am Gesundheitsamt Velden, hat die ersten Fälle aufgeschrieben | Sein Notizbuch (Kapitel 9/10) erzählt die Vorgeschichte; er selbst wandert in Kapitel 10 als Infizierter im weißen Kittel umher |
 | **Mara** | Stimme aus dem Funkgerät, Leuchtturm Nordkap | Ziel der Reise, Auftraggeberin in Akt III |
 | **Die Infizierten** | Ehemalige Bewohner von Velden: Bauarbeiter, Polizisten, Ärztinnen, Köche … | Gegner; werden nachts mehr und ziehen in Horden umher |
 
@@ -34,7 +35,7 @@ Ziel: aus einem Lagerfeuer eine funktionierende Zuflucht machen und ein Lebensze
 | 4 | Augen in der Dunkelheit | Wachturm, Werkstatt, Hauptquartier Stufe 3 | 🔩 200, 🪵 100 | Spuren am Zaun. Vom Wachturm sieht man ein SOS-Licht auf dem Wasserturm. |
 | 5 | Das Signal | Funkturm, Brunnen Stufe 2, 300 Schrott lagern | 🔩 150, 💊 20 | Mara meldet sich vom Leuchtturm Nordkap: Es gibt einen Weg, das Fieber aufzuhalten. Dann bricht die Verbindung ab. |
 
-## Akt II – Velden (Kapitel 6 spielbar, Rest geplant)
+## Akt II – Velden (spielbar)
 
 Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehen. Braucht neue Spielteile: **Erkundungen**, **mehr Waffen und Gegnerarten** (der Nahkampf mit dem Nagelschläger ist schon spielbar), **Überlebende als Arbeiter**, **Tag und Nacht**.
 
@@ -44,7 +45,7 @@ Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehe
 | 7 ✅ | Mehr Mäuler *(spielbar)* | Mit den Petrovs sind es neun Leute. Jeder braucht Essen, Wasser, ein Bett. Ziele: Betten für alle neun, 4 Arbeiter einteilen, genug Essen und Wasser für alle. Belohnung: 🪵 150, 🪨 100, 🥫 100. Am Ende ist Kurt unruhig: „Es sind zu viele geworden. Und sie kommen näher.“ | Überlebende als Arbeiter (+25 % pro Arbeiter, höchstens 2 pro Gebäude), Betten, Verbrauch von Nahrung/Wasser, Hunger stoppt die Arbeit |
 | 8 ✅ | Die lange Nacht *(spielbar)* | Kurts Warnung wird wahr: Eine Horde zieht aus der Stadt auf die Zuflucht zu. Ziele: zweiten Wachturm bauen, die Nacht beginnen lassen, 3 Wellen überstehen. Bricht die Palisade, wird geplündert und die Nacht wiederholt. Belohnung: 🔩 150, 💊 20, 🪵 150. Am Ende reicht die Medizin nicht – Viktor kennt eine Apotheke mitten in der Stadt. | Nacht (dunkles Licht), Horde in Wellen, Palisade mit Lebenspunkten, Wachtürme schießen |
 | 9 ✅ | Die Apotheke *(spielbar)* | Lenas Medizin wird knapp. Viktor kennt eine Apotheke am Marktplatz – mitten im dichtesten Zombie-Gebiet. Ziele: Krankenstation auf Stufe 2, die Apotheke finden (grünes Leuchtkreuz), den Apothekenschrank plündern, die Medizin heimbringen, sich in der Krankenstation versorgen lassen. Belohnung: 💊 40, 🔩 120, 🥫 80. Am Ende findet Viktor das Notizbuch von Dr. Albrecht. | Wunden: Bisse draußen reißen manchmal eine Wunde 🩸 (−20 höchstes Leben, max. 3), Krankenstation versorgt sie für 5 💊 |
-| 10 | Notizen eines Arztes | In der Apotheke liegt ein Notizbuch: Das Fieber begann im Wasserwerk von Velden. | Story-Fund, öffnet Akt III |
+| 10 ✅ | Notizen eines Arztes *(spielbar)* | Aus Dr. Albrechts Notizbuch sind Seiten herausgerissen. Ziele: das Notizbuch lesen, die Seiten im Gesundheitsamt und in Albrechts Auto finden, Dr. Albrecht (infiziert, im weißen Kittel) im Norden finden, die Seiten zu Viktor bringen, vor dem Funkturm Mara anfunken. Die Notizen: Alle ersten Kranken kamen vom Wasserwerk, das Werk wurde abgeriegelt, in „Halle 3“ geschah vier Tage vorher etwas. Am Ende gesteht Viktor: Er war der Schichtleiter mit dem Schlüssel zu Halle 3 und ist aus Angst nicht hingegangen. Mara meldet sich wieder: „Bringt die Notizen.“ Belohnung: 🔩 200, 🪨 120, 💊 15. | Notizseiten finden und im Notizbuch 📓 lesen, besonderer Infizierter (Dr. Albrecht); öffnet Akt III |
 
 ## Akt III – Das Leuchtfeuer (geplant)
 
@@ -60,7 +61,7 @@ Ziel: Kontakt zum Leuchtturm aufnehmen, einen Konvoi bauen und entscheiden, wie 
 
 ## Ideen für später
 
-- Tagebuch-Seiten und Notizen in der Stadt, die die Vorgeschichte erzählen.
+- Weitere Tagebuch-Seiten und Notizen in der Stadt (das Notizbuch 📓 aus Kapitel 10 ließe sich erweitern).
 - Besondere Infizierte: der „Feuerwehrmann“ (sehr stark), die „Läuferin“ (schnell).
 - Nebenaufträge per Funkturm: andere Gruppen bitten um Hilfe oder bieten Tausch an.
 - Jahreszeiten: Im Winter wächst im Garten nichts.

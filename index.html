@@ -76,6 +76,9 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .tag{position:absolute;left:0;top:0;background:rgba(20,22,20,.85);padding:3px 8px 5px;border-radius:8px;font-size:12px;white-space:nowrap}
 .tag i{display:block;height:4px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}.tag i b{display:block;height:100%;background:var(--ember)}
 @media (max-width:560px){.ninfo small{display:none}.res span{padding:3px 7px;font-size:12px}}
+/* Sehr schmale Handys (iPhone SE): Verbessern-Knopf unter die Infos, sonst stand jedes Wort in einer eigenen Zeile
+   und der Knopf lag über dem Text */
+@media (max-width:360px){.near{flex-wrap:wrap}.near .up,.near .busy{flex:1 1 100%}}
 .res span{cursor:pointer}.res small{display:block;font-size:10px;line-height:1;opacity:.7;text-align:center;margin-top:1px}
 .res span.full{background:rgba(160,80,20,.85)}
 /* Kapitel 7: Überlebende essen und arbeiten */
@@ -83,6 +86,20 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .crew{cursor:pointer}
 .work{display:flex;align-items:center;gap:8px;margin-top:5px}.work span{opacity:1!important;font-size:13px;font-weight:700}
 .work button{width:30px;height:30px;border-radius:50%;background:#4f9a4a;font-size:18px;font-weight:700;line-height:1}
+.work button{flex:0 0 34px;width:34px;height:34px}
+/* Kapitel 10: Notizbuch links neben dem Zahnrad, Fenster wie ein Blatt Papier */
+.nbbtn{position:fixed;right:calc(max(12px,env(safe-area-inset-right)) + 126px);bottom:calc(env(safe-area-inset-bottom) + 24px);width:44px;height:44px;border-radius:50%;border:0;background:#e9dfc6;color:#3a2a14;font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.2);z-index:3}
+.nbbtn.off,.notebook.off{display:none}
+.notebook{position:fixed;inset:0;margin:auto;height:max-content;max-height:calc(100% - 40px);overflow-y:auto;width:min(420px,calc(100% - 32px));background:#efe6cf;color:#2e2416;border-radius:6px;padding:20px 20px 16px;box-shadow:0 10px 40px rgba(0,0,0,.7);z-index:7;display:flex;flex-direction:column;gap:6px;font-family:Georgia,'Times New Roman',serif}
+.notebook small{text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:#8a6a3a;font-family:system-ui,sans-serif}
+.notebook>b{font-size:22px}.notebook p{margin:6px 0;font-size:16px;line-height:1.5;font-style:italic}.notebook p i{font-style:normal;font-weight:700}
+.notebook button{padding:11px;border:0;border-radius:8px;background:rgba(60,40,10,.1);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.notebook button:disabled{opacity:.45;font-style:italic;cursor:default}
+.notebook .close{background:#8a5a2a;color:#fff6e4;text-align:center;font-weight:700;font-family:system-ui,sans-serif}
+.nbrow{display:flex;gap:8px;margin-top:6px}.nbrow button{flex:1;text-align:center;font-family:system-ui,sans-serif}
+/* Gebäude-Fenster offen: Arbeiter-Anzeige darüber, Zahnrad und Notizbuch ausblenden (lagen halb darunter) */
+body:has(.near:not(.off)) .crew{bottom:calc(env(safe-area-inset-bottom) + 24px + max(60px,var(--nearh,70px)))}
+body:has(.near:not(.off)) :is(.setbtn,.nbbtn){display:none}
 .work button:disabled{background:rgba(255,255,255,.12);opacity:.6}
 .card strong{color:#9fdc8a;font-weight:600}
 .pop{position:absolute;transform:translate(-50%,-100%);font-weight:800;font-size:15px;color:#fff3c4;text-shadow:0 1px 4px #000;animation:rise 1.6s ease-out forwards}
@@ -106,7 +123,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .story .got{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.story .got span{background:rgba(255,255,255,.08);padding:5px 10px;border-radius:999px;font-weight:700}
 .story button{width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:var(--ember);color:#2a1608;font:inherit;font-weight:700;cursor:pointer}
 .glow{animation:glow 1.3s ease-in-out infinite;z-index:2}
-.glow:not(.bbtn):not(.nightbtn){position:relative}
+.glow:not(.bbtn):not(.nightbtn):not(.nbbtn){position:relative}
 @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,170,80,.9),0 4px 14px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 9px rgba(255,170,80,0),0 4px 14px rgba(0,0,0,.45)}}
 .card.glow{outline:2px solid #ffb36b}
 /* ---------- Etappe 5: Kampf ---------- */
@@ -138,7 +155,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 9 · Die Apotheke</span><i id="fps"></i></div>
+<div class="top"><b>Zuflucht</b><span>Etappe 10 · Notizen eines Arztes</span><i id="fps"></i></div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>
 <div id="err"></div>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS, WOUNDS } from '../src/story.js';
+import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS, WOUNDS, NOTES_CH } from '../src/story.js';
 import { createBase, build, tick, upgrade, assign, canWork, TYPES, capacity } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [] };
@@ -187,4 +187,25 @@ test('Kapitel 9: Krankenstation, Apotheke, Medizin heimbringen, versorgen', () =
   rich(base); const r = upgrade(base, base.buildings.find(b => b.type === 'sanitaet').id, T0 + 2e8); assert.ok(r.ok, r.why); tick(base, T0 + 3e8);
   assert.ok(status(st, base).complete);
   assert.equal(WOUNDS, ch);
+});
+
+test('Kapitel 10: Notizbuch lesen, drei Seiten finden, zu Viktor, Funkturm', () => {
+  const ch = CHAPTERS.findIndex(c => c.id === 'notizen');
+  assert.equal(NOTES_CH, ch);
+  assert.equal(ch, WOUNDS + 1);
+  // Alter Spielstand nach Kapitel 9 (so speichert ihn claim): lädt sauber, Kapitel 10 beginnt mit dem Intro
+  const old = loadStory(JSON.stringify({ v: 1, ch, seen: ['apotheke', 'medizin', 'zurueck', 'versorgt'], introSeen: false, kills: 0, loots: 0 }));
+  assert.equal(old.ch, ch); assert.equal(old.introSeen, false);
+  const base = createBase(T0);
+  assert.equal(status(old, base).chapter.id, 'notizen');
+  // Pfeil-Ziele in der richtigen Reihenfolge
+  const st = createStory(); st.ch = ch;
+  const targets = [];
+  for (const e of ['buch', 'seite2', 'seite3', 'seite4', 'viktor', 'funk']) {
+    const s = status(st, base);
+    targets.push(s.goals.find(g => !g.done && g.to)?.to ?? null);
+    event(st, e);
+  }
+  assert.deepEqual(targets, ['amt', 'amt', 'auto', 'albrecht', 'camp', null]);
+  assert.ok(status(st, base).complete);
 });

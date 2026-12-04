@@ -34,6 +34,12 @@ const OUTFITS = [
   { name: 'Studentin',  jacket: '#5a3f4f', shirt: '#b8b09a', pants: '#3f5a7a', hood: '#d8d0c0', cuffs: '#5a3f4f' },
   { name: 'Koch',       jacket: '#cfcbbd', shirt: '#cfcbbd', pants: '#2a2a2e', hood: '#2a2a2e', cuffs: '#cfcbbd', pockets: '#6e2a2a' },
 ];
+// Besondere Infizierte mit festem Aussehen (Kapitel 10: Dr. Albrecht im weißen Kittel). Feste Farben, damit die
+// übrigen Zufallszahlen – und damit die ganze Welt – gleich bleiben.
+export const SPECIAL = {
+  albrecht: [[0, 0, '#cfc9a8'], [1, 0, '#a8a08f'], [2, 0, '#a09a8a'], [3, 0, '#f2f1ea'], [4, 0, '#6f8fa8'], [5, 0, '#f4f3ec'],
+    [6, 0, '#c8c6bc'], [7, 0, '#3a3e48'], [8, 0, '#f4f3ec'], [9, 0, '#6a0c0c'], [10, 0, '#dedcd2']],
+};
 const shade = (hex, f) => '#' + new THREE.Color(hex).multiplyScalar(f).getHexString();
 
 function humanPalette(outfit, pick, rand) {
@@ -101,10 +107,12 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
   let mat; human.scene.traverse(o => { if (o.isSkinnedMesh) mat = o.material; });
   // Jede Kleidung zweimal mit anderer Haut und anderen Haaren
   const variants = await Promise.all([...OUTFITS, ...OUTFITS].map(o => recolor(mat, humanPalette(o, pick, rand))));
+  // Spots mit drittem Eintrag { tag } bekommen ein festes Aussehen aus SPECIAL
+  const special = Object.fromEntries(await Promise.all(spots.filter(s => s[2]?.tag).map(async s => [s[2].tag, await recolor(mat, SPECIAL[s[2].tag])])));
 
-  const list = spots.map(([x, z], i) => {
+  const list = spots.map(([x, z, extra], i) => {
     const model = clone(human.scene);
-    const look = variants[i % variants.length];
+    const look = special[extra?.tag] ?? variants[i % variants.length];
     // eigenes Material (gleiche Textur), damit nur dieser Zombie bei einem Treffer rot aufblitzt
     const own = look.clone(); own.emissive = new THREE.Color(0x000000);
     model.traverse(o => {
@@ -137,7 +145,7 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
     const pace = rand(0.55, 0.75);                                  // schlurfen langsam und unterschiedlich schnell
     const maxHp = Math.round(rand(...ZOMBIE.hp));
     return {
-      root, model, mat: own, mixer, walk, idle, punch, flinch, death, pose, pace, home: [x, z], goal: [x, z], wait: rand(0, 4), w: 0,
+      root, model, mat: own, mixer, walk, idle, punch, flinch, death, pose, pace, home: [x, z], goal: [x, z], wait: rand(0, 4), w: 0, tag: extra?.tag ?? null,
       hp: maxHp, maxHp, dead: false, deadT: 0, stun: 0, flash: 0, kx: 0, kz: 0, angry: 0, attack: 'idle', t: 0, punchT: -1, flinchT: -1,
       get x() { return root.position.x; }, get z() { return root.position.z; },
     };

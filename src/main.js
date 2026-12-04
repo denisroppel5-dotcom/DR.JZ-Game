@@ -17,6 +17,8 @@ import { WALL } from './horde.js';
 import { createQuality } from './quality.js';
 import { createSettings } from './settings.js';
 import { createExplore } from './explore.js';
+import { createNotebook } from './notebook.js';
+import { noteSites } from './notes.js';
 import { towerSite, lootSpots, pharmacySite } from './loot.js';
 import { WOUNDS } from './story.js';
 import { createHarvest } from './harvest.js';
@@ -227,6 +229,7 @@ const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
 const site = towerSite(structures);
 const pharmacy = pharmacySite(cells);              // Apotheke in der Innenstadt (Kapitel 9)
 const lootAt = lootSpots({ cells, pois }, site, 11, pharmacy);
+const notes = noteSites(cells);                    // Fundorte von Dr. Albrechts Notizseiten (Kapitel 10)
 // Sammelstellen: Bäume zum Fällen, Felsen, Beerensträucher (harvest.js) – dort keine Deko-Bäume/-Büsche
 const nodes = harvestSpots({ pois });
 const nearNode = (x, z, d) => nodes.some(n => Math.abs(n.x - x) < d && Math.abs(n.z - z) < d && Math.hypot(n.x - x, n.z - z) < d);
@@ -578,6 +581,10 @@ for (let i = 0; i < 10; i++) {
   const [dx, dz] = pharmacy.dir, along = rand(-2.6, 2.6), out = rand(0.4, 1.4);
   zSpots.push([pharmacy.door[0] + dx * out + dz * along, pharmacy.door[1] + dz * out - dx * along]);
 }
+// Kapitel 10: 4 Infizierte um Albrechts Auto, Dr. Albrecht selbst (weißer Kittel) mit 3 Begleitern im Norden
+for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.6, d = 0.8 + (i % 2) * 0.5; zSpots.push([notes.auto.x + Math.cos(a) * d, notes.auto.z + Math.sin(a) * d]); }
+zSpots.push([notes.albrecht.x, notes.albrecht.z, { tag: 'albrecht' }]);
+for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 1.1; zSpots.push([notes.albrecht.x + Math.cos(a) * 1.1, notes.albrecht.z + Math.sin(a) * 1.1]); }
 // Niemand fängt in einem Haus an: Die Menge vor der Apotheke reichte bis in die Hochhäuser gegenüber – dort standen
 // 4 Zombies unsichtbar in der Wand und tauchten nach dem Wiederbeleben immer wieder darin auf
 for (const s of zSpots) [s[0], s[1]] = world.resolve(s[0], s[1], 0.06);
@@ -589,11 +596,13 @@ const params = new URLSearchParams(location.search);
 let story = null; // Story + Tutorial (Kapitel, Ziele, Lenas Tipps)
 const base = createBuilding({ scene, camera, world, sight, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu'), onEvent: e => story?.event(e) });
 story = createStoryUI({ base, fresh: params.has('neu') });
+// Dr. Albrechts Notizbuch 📓 (ab Kapitel 10)
+const notebook = createNotebook({ story });
 // Kampf: Schläger gegen Zombies; besiegte Zombies zählen für die Story
-const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill(),
+const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: z => { story.kill(); explore.killed(z); },
   woundsOn: () => story.state.ch >= WOUNDS, say: t => base.say(t), fresh: params.has('neu') });
 // Erkundung: Kisten, Wasserturm, Pfeil zum Ziel, Familie Petrov
-const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human: infected, spots: lootAt, tower: site, pharmacy, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
+const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human: infected, spots: lootAt, tower: site, pharmacy, notes, notebook, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
 // Sammeln: Bäume fällen, Felsen abschlagen, Beeren pflücken
 const harvest = createHarvest({ scene, world, player, zombies, camera, base, qparts, nodes, fresh: params.has('neu'),
   models: { baum: ['PineTree_1', 'PineTree_3', 'PineTree_5', 'NormalTree_5', 'BirchTree_4', 'MapleTree_4'].map(n => 'nature/' + n), fels: [1, 2, 3, 4, 5].map(i => 'nature/Rock_' + i), busch: ['nature/Bush_Flowers', 'nature/Bush'] },
@@ -610,7 +619,7 @@ function setNight(k) {
   hemi.color.copy(DAY.sky).lerp(MOON, k); sun.color.copy(DAY.sunC).lerp(MOON, k); // Mondlicht
 }
 const siege = createSiege({ scene, world, zombies, base, story, camera, camp: { x: 0, z: 0, r: WALL_R }, gate: GATE, setNight, onKill: () => story.kill() });
-if (params.has('debug')) window.zuflucht = { pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+if (params.has('debug')) window.zuflucht = { notes, notebook, pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 // Größe des Bildes = echte Größe der Zeichenfläche auf dem Bildschirm. (innerWidth/innerHeight weichen auf dem
@@ -641,6 +650,7 @@ renderer.setAnimationLoop(() => {
   fight.update(dt, hit);
   harvest.update(dt, hit, ml > STILL);
   explore.update(dt);
+  notebook.update(dt);
   zombies.update(dt, player.position, !player.dead, fight.bite, siege.wallHit);
   siege.update(dt);
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken

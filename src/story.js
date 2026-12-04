@@ -15,7 +15,7 @@ import { TYPES, capacity, hqLevel, beds, assigned, rates, hungry } from './base.
 //   { beds: 9 }                        so viele Betten (Lagerfeuer + Unterkünfte)
 //   { workers: 4 }                     so viele Überlebende arbeiten in Gebäuden
 //   { fed: true }                      es wächst mindestens so viel Nahrung und Wasser nach, wie gegessen wird
-//   to: 'turm' | 'camp' | 'apotheke'                (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
+//   to: 'turm' | 'camp' | 'apotheke' | 'amt' | 'auto' | 'albrecht'   (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
 export const CHAPTERS = [
   {
     id: 'nacht', title: 'Die erste Nacht', tutorial: true, who: 'Lena',
@@ -152,7 +152,6 @@ export const CHAPTERS = [
     outro: [
       'Zum ersten Mal seit dem Fieber gibt es genug für alle. Sascha hilft Kurt im Garten, Viktor und Emil reparieren die Pumpe am Brunnen. Abends wird am Feuer sogar gelacht.',
       'Nur Kurt ist unruhig. Jede Nacht steht er auf dem Wachturm und starrt Richtung Stadt. „Es sind zu viele geworden“, sagt er leise. „Und sie kommen näher.“',
-      'Fortsetzung folgt: Die lange Nacht …',
     ],
   },
   {
@@ -193,7 +192,31 @@ export const CHAPTERS = [
       'Lena näht, du beißt die Zähne zusammen. „Hält“, sagt sie zufrieden. Zum ersten Mal ist der Medizinschrank der Zuflucht voll.',
       'Beim Auspacken fällt Viktor ein abgegriffenes Notizbuch zwischen den Schachteln auf. Auf dem Umschlag steht: „Dr. H. Albrecht – Gesundheitsamt Velden“.',
       'Viktor blättert, dann setzt er sich langsam hin. „Er hat die ersten Fälle aufgeschrieben. Alle Kranken in der ersten Woche … wohnten am Wasserwerk.“',
-      'Fortsetzung folgt: Notizen eines Arztes …',
+    ],
+  },
+  {
+    id: 'notizen', title: 'Notizen eines Arztes', who: 'Viktor',
+    intro: [
+      'Die ganze Nacht hat Viktor über dem Notizbuch gesessen. Am Morgen legt er es vor dich auf den Tisch. „Hier fehlen Seiten“, sagt er. „Herausgerissen. Sauber, mit Absicht.“',
+      'Auf der Innenseite des Umschlags steht in krakeliger Schrift: „Wer das findet: Die Seiten sind dort, wo ich war. Amt – Wagen – Werk.“',
+      'Lena verschränkt die Arme. „Viktor, du weißt etwas. Das sehe ich dir seit Wochen an.“ Viktor schweigt lange. „Erst die Seiten“, sagt er schließlich. „Dann erzähle ich alles.“',
+      'Kurt brummt: „Ein toter Arzt schickt uns quer durch die Stadt. Na wunderbar.“',
+    ],
+    goals: [
+      { event: 'buch', text: 'Lies Dr. Albrechts Notizbuch', tip: 'Tippe unten rechts auf das Notizbuch 📓. Lies, was er geschrieben hat. Dann verstehst du, wonach wir suchen.', glow: '.nbbtn' },
+      { event: 'seite2', to: 'amt', text: 'Finde die Seite im Gesundheitsamt', tip: 'Das Gesundheitsamt. Folge dem Pfeil. Dort hat er eine Seite hinterlassen – such neben der Tür, wo es funkelt.' },
+      { event: 'seite3', to: 'auto', text: 'Durchsuche Albrechts Auto', tip: 'Sein Wagen steht im Westen, mitten auf der Straße. Dort lauern mehrere Infizierte. Lock sie weg, bevor du suchst.' },
+      { event: 'seite4', to: 'albrecht', text: 'Finde Dr. Albrecht', tip: 'Er wollte nach Norden, zum Werk. Weit ist er nicht gekommen. Du erkennst ihn am weißen Kittel. Mach es kurz.' },
+      { event: 'viktor', to: 'camp', text: 'Bring die Seiten zu Viktor', tip: 'Komm zurück ans Feuer. Ich warte.' },
+      { event: 'funk', text: 'Funke den Leuchtturm an', tip: 'Emil hat die Antenne neu ausgerichtet. Stell dich vor den Funkturm 📡. Vielleicht hören sie uns diesmal.' },
+    ],
+    reward: { schrott: 200, stein: 120, medizin: 15 },
+    outro: [
+      'Viktor liest die letzte Seite zweimal. Dann legt er das Buch ins Feuer – und zieht es im letzten Moment wieder heraus. „Ich war der Schichtleiter“, sagt er leise. „Ich hatte den Schlüssel zu Halle 3. Ich bin nicht hingegangen. Ich hatte Angst. Und dann war es zu spät.“',
+      'Lange sagt niemand etwas. Dann legt Lena ihm eine Hand auf die Schulter. „Du hast deine Familie gerettet. Das zählt auch.“',
+      'In der Nacht rauscht der Funkturm. Emil dreht an den Knöpfen, bis eine Stimme durchkommt: „…hier Nordkap. Wir hören euch.“ Mara. Als Emil vom Wasserwerk erzählt, ist es still in der Leitung. „Bringt die Notizen“, sagt sie dann. „Und alles, was ihr über Halle 3 findet. Die Brücke an der B7 hält noch. Aber nicht mehr lange.“',
+      'Kurt sieht in die Runde. „Zweihundert Kilometer. Zu Fuß schaffen wir das nie.“ Emil grinst zum ersten Mal seit Tagen. „Am Schulhof steht ein alter Bus …“',
+      'Fortsetzung folgt: Akt III – Das Leuchtfeuer …',
     ],
   },
 ];
@@ -204,6 +227,8 @@ export const peopleAt = ch => 3 + CHAPTERS.slice(0, ch).reduce((n, c) => n + (c.
 export const MOUTHS = CHAPTERS.findIndex(c => c.id === 'maeuler');
 // Ab diesem Kapitel können Bisse Wunden reißen (Krankenstation versorgt sie)
 export const WOUNDS = CHAPTERS.findIndex(c => c.id === 'apotheke');
+// Ab diesem Kapitel gibt es Dr. Albrechts Notizbuch 📓
+export const NOTES_CH = CHAPTERS.findIndex(c => c.id === 'notizen');
 
 export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false, kills: 0, loots: 0 });
 

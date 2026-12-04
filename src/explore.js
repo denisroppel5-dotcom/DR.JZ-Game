@@ -30,7 +30,8 @@ const PETROVS = [
 const HOME = [[-0.75, 0.95], [0.85, 0.3], [0.55, -0.85]]; // Plätze am Lagerfeuer
 
 // pharmacy = Apotheke aus loot.pharmacySite (Kapitel 9), fight = Kampf (Wunden versorgen)
-export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human, spots, tower, pharmacy, camp, dotTex, fresh = false }) {
+// notes = Fundorte der Notizseiten aus notes.noteSites, notebook = Notizbuch-Anzeige (Kapitel 10)
+export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human, spots, tower, pharmacy, notes, notebook, camp, dotTex, fresh = false }) {
   if (fresh) localStorage.removeItem(KEY);
   const st = loadLoot(localStorage.getItem(KEY) ?? '') ?? createLoot();
   const persist = () => { try { localStorage.setItem(KEY, saveLoot(st)); } catch { /* ohne Speichern */ } };
@@ -49,6 +50,35 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   const ring = layer.appendChild(el('div', 'srch off', '<i></i><span></span>'));
 
   let searching = null, progress = 0;
+  // ---------- Kapitel 10: Notizseiten (Gesundheitsamt, Albrechts Auto) ----------
+  const [ax, az] = world.resolve(notes.auto.x, notes.auto.z, 0.06);   // neben das Wrack, nicht hinein
+  const pages = [
+    { x: notes.amt.x, z: notes.amt.z, note: 'seite2', msg: '📄 Neben der Tür liegt ein zerknitterter Zettel – Albrechts Handschrift.' },
+    { x: ax, z: az, note: 'seite3', msg: '📄 Unter dem Beifahrersitz klemmt eine Seite.' },
+  ];
+  const pageOpen = pg => story.chapter === 'notizen' && !story.seen(pg.note);
+  const paper = pages.map(pg => {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xfff4d6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.position.set(pg.x, 0.3, pg.z); m.scale.setScalar(0.3); m.visible = false; scene.add(m);
+    return m;
+  });
+  const albrecht = zombies.list.find(z => z.tag === 'albrecht');
+  // Über Dr. Albrecht: helles Licht, solange man ihn sucht (von Weitem zu sehen)
+  const doc = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xdff0ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  doc.scale.setScalar(0.35); doc.visible = false; scene.add(doc);
+  let funkT = 0, unread = null;
+  // Neue Seite erst aufschlagen, wenn kein Zombie mehr in der Nähe ist: Das Blatt bedeckt fast das ganze Bild,
+  // und Dr. Albrecht fällt meist mitten im Kampf mit seinen Begleitern (die bissen weiter, während man las).
+  // 2 = etwas mehr als die Sichtweite der Zombies (1,8)
+  function showPage() {
+    const p = player.position;
+    if (unread && !player.dead && !document.querySelector('.story:not(.off)') && !danger(p.x, p.z, zombies.list, 2)) { notebook.show(unread); unread = null; }
+  }
+  function foundPage(pg) {
+    if (!story.event(pg.note)) return;
+    base.say(pg.msg);
+    unread = pg.note; showPage();
+  }
   // Der Apothekenschrank ist erst ab Kapitel 9 zu öffnen (vorher ist die Tür verrammelt)
   const usable = (s, now) => (s.kind !== 'apotheke' || story.state.ch >= WOUNDS_CH) && ready(st, s.id, now);
   function open(spot) {
@@ -72,6 +102,10 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       const d = Math.hypot(s.x - p.x, s.z - p.z);
       if (d < bd && usable(s)) { best = s; bd = d; }
     }
+    if (!player.dead) for (const pg of pages) {
+      const d = Math.hypot(pg.x - p.x, pg.z - p.z);
+      if (d < bd && pageOpen(pg)) { best = pg; bd = d; }
+    }
     if (best !== searching) { searching = best; progress = 0; }
     if (!best) { ring.classList.add('off'); return; }
     const scared = danger(best.x, best.z, zombies.list);
@@ -82,7 +116,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     ring.firstChild.style.setProperty('--p', Math.min(1, progress / SEARCH));
     ring.lastChild.textContent = scared ? '⚠ Zombie in der Nähe' : 'Durchsuchen …';
     ring.classList.toggle('bad', scared);
-    if (progress >= SEARCH) { open(best); searching = null; progress = 0; ring.classList.add('off'); }
+    if (progress >= SEARCH) { if (best.note) foundPage(best); else open(best); searching = null; progress = 0; ring.classList.add('off'); }
   }
 
   // ---------- SOS-Licht auf dem Wasserturm (auch von Weitem sichtbar, ohne Nebel) ----------
@@ -112,7 +146,8 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   scene.add(cross);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0x3fe07a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   halo.position.copy(cross.position); halo.scale.setScalar(0.8); scene.add(halo);
-  const PLACES = { turm: tower, camp, apotheke: { x: pharmacy.door[0], z: pharmacy.door[1] } };
+  const PLACES = { turm: tower, camp, apotheke: { x: pharmacy.door[0], z: pharmacy.door[1] }, amt: pages[0], auto: pages[1],
+    albrecht: albrecht ?? { x: notes.albrecht.x, z: notes.albrecht.z } };   // der Pfeil zeigt auf ihn selbst, nicht auf seinen Startplatz
   let treatT = 0;
   let target = null, check = 0;
 
@@ -183,6 +218,10 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       if (!story.seen('medizin')) for (const sp of spots) if (sp.kind === 'apotheke') delete st.taken[sp.id];
       if (story.seen('medizin') && Math.hypot(p.x - camp.x, p.z - camp.z) < camp.r && story.event('zurueck')) base.say('🏕️ Zurück in der Zuflucht. Lena wartet an der Krankenstation.');
     }
+    if (ch === 'notizen' && !player.dead) {
+      if (['seite2', 'seite3', 'seite4'].every(story.seen) && Math.hypot(p.x - camp.x, p.z - camp.z) < camp.r && story.event('viktor'))
+        base.say('🔥 Viktor sitzt am Feuer und liest die Seiten. Lange sagt er nichts.');
+    }
     // Petrovs erscheinen, sobald sie befreit sind (beim Neuladen direkt hinter der Spielfigur bzw. am Feuer)
     if (!family && !loading && story.seen('befreit')) makeFamily(story.seen('heim') ? i => HOME[i] : dTower < TOWER_AREA + 2 ? atTower : behind);
     target = story.target;
@@ -206,7 +245,22 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     if (visit && !fight.wounds) story.event('versorgt');
   }
 
+  // Kapitel 10: vor dem Funkturm stehen bleiben (nachdem Viktor die Seiten hat)
+  function radio(dt) {
+    const p = player.position;
+    const ok = story.chapter === 'notizen' && story.seen('viktor') && !story.seen('funk') && !player.dead &&
+      base.state.buildings.some(b => b.type === 'funkturm' && b.level >= 1 && Math.hypot(b.x - p.x, b.z - p.z) < 1.0);
+    if (!ok) { funkT = 0; return; }
+    if ((funkT += dt) >= 1.5 && story.event('funk')) base.say('📡 Emil funkt den Leuchtturm an … nur Rauschen. „Heute Nacht versuchen wir es wieder.“');
+  }
+
   return {
+    // Ein Infizierter wurde besiegt: Dr. Albrecht trägt die letzte Seite bei sich
+    killed(z) {
+      if (z?.tag !== 'albrecht' || story.chapter !== 'notizen' || !story.event('seite4')) return;
+      base.say('📄 In der Kitteltasche steckt die letzte Seite. Auf dem Namensschild steht: Dr. H. Albrecht.');
+      unread = 'seite4'; showPage();
+    },
     update(dt) {
       // Funken über vollen Kisten: schweben und drehen sich, nur in der Nähe sichtbar
       const t = performance.now() / 1000, p = player.position, now = Date.now();
@@ -230,7 +284,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       beacon.material.opacity = on ? 1 : 0.08; bulb.material.color.setHex(on ? 0xffa080 : 0x552018);
 
       halo.material.opacity = 0.55 + Math.sin(t * 2) * 0.25;
-      if ((check += dt) > 0.25) { check = 0; storyStep(); }
+      if ((check += dt) > 0.25) { check = 0; storyStep(); showPage(); }
 
       // Pfeil: liegt am Rand des Angriffskreises und zeigt zum Ziel
       const goal = target && PLACES[target];
@@ -251,6 +305,11 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       }
 
       treat(dt);
+      radio(dt);
+      // Zettel funkeln, solange sie gesucht werden; Licht über Dr. Albrecht
+      pages.forEach((pg, i) => { paper[i].visible = pageOpen(pg) && Math.hypot(pg.x - p.x, pg.z - p.z) < 14; paper[i].material.opacity = 0.6 + Math.sin(t * 3 + i) * 0.3; });
+      doc.visible = !!albrecht && !albrecht.dead && story.chapter === 'notizen' && !story.seen('seite4');
+      if (doc.visible) { doc.position.set(albrecht.x, 0.5, albrecht.z); doc.material.opacity = 0.55 + Math.sin(t * 2.5) * 0.3; }
       if (family) moveFamily(dt, story.seen('heim'));
     },
     get state() { return st; },

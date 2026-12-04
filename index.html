@@ -28,13 +28,51 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #load i{display:block;width:180px;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
 #load i b{display:block;height:100%;width:0;background:var(--ember);transition:width .2s}
 #err{position:fixed;inset:auto 16px 16px;display:none;background:#5a1d1d;padding:12px;border-radius:12px}
+/* ---------- Etappe 2: Bauen ---------- */
+.bui button{font:inherit;color:inherit;border:0;cursor:pointer}
+.res{position:fixed;top:calc(env(safe-area-inset-top) + 10px);right:max(10px,env(safe-area-inset-right));display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:calc(100% - 150px)}
+.res span{background:var(--panel);padding:4px 9px;border-radius:999px;font-size:13px;white-space:nowrap}
+.res b{font-variant-numeric:tabular-nums}
+.crew{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 92px);font-size:12px;background:var(--panel);padding:3px 8px;border-radius:999px}
+.bbtn{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 16px);width:68px;height:68px;border-radius:50%;
+  background:var(--ember)!important;color:#2a1608!important;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.bbtn b{font-size:24px;line-height:1}.bbtn span{font-size:11px;font-weight:700}
+.bbtn.off{display:none}
+.menu{position:fixed;left:0;right:0;bottom:0;max-height:72vh;display:flex;flex-direction:column;background:rgba(22,24,22,.94);border-radius:18px 18px 0 0;
+  padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);transition:transform .25s;box-shadow:0 -6px 24px rgba(0,0,0,.5)}
+.menu.off{transform:translateY(105%)}
+.mhead{display:flex;justify-content:space-between;align-items:center;padding:0 4px 10px;font-size:18px}
+.x{background:rgba(255,255,255,.1)!important;width:34px;height:34px;border-radius:50%}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.card{text-align:left;background:rgba(255,255,255,.07)!important;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:3px}
+.card i{font-style:normal;font-size:26px}.card small{opacity:.7;font-size:12px;line-height:1.3}
+.card em{font-style:normal;font-size:12px;display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:4px}
+.card u{text-decoration:none;font-size:11px;opacity:.65}
+.card.no{opacity:.5}
+.lack{color:#ff7b6b}
+.place{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:rgba(22,24,22,.92);padding:10px 12px calc(env(safe-area-inset-bottom) + 10px)}
+.place.off,.near.off,.toast.off{display:none}
+.pinfo{flex:1 1 180px;display:flex;flex-direction:column}.pinfo span{font-size:12px;opacity:.8}
+.place button{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.12)}
+.place .ok{background:#4f9a4a;font-weight:700}.place .ok:disabled{opacity:.4}
+.near{position:fixed;left:max(12px,env(safe-area-inset-left));right:96px;bottom:calc(env(safe-area-inset-bottom) + 16px);max-width:520px;background:var(--panel);
+  border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.ninfo{flex:1;display:flex;flex-direction:column;font-size:12px}.ninfo b{font-size:15px}.ninfo span{opacity:.75}.ninfo em{font-style:normal;color:#ffb36b}
+.near .up{background:#4f9a4a;border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;align-items:center;font-weight:700;white-space:nowrap}
+.near .up small{font-weight:400;font-size:11px}.near .up:disabled{background:rgba(255,255,255,.12);opacity:.7}
+.near .busy{font-size:13px;opacity:.8;white-space:nowrap}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:rgba(20,22,20,.9);padding:8px 14px;border-radius:12px;font-size:14px;white-space:nowrap;pointer-events:none}
+.labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;background:rgba(20,22,20,.85);padding:3px 8px 5px;border-radius:8px;font-size:12px;white-space:nowrap}
+.tag i{display:block;height:4px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}.tag i b{display:block;height:100%;background:var(--ember)}
+@media (max-width:560px){.ninfo small{display:none}.res span{padding:3px 7px;font-size:12px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 1 · Gelände</span></div>
-<div id="hint">Ziehen: laufen · Zwei Finger: zoomen &amp; drehen</div>
+<div class="top"><b>Zuflucht</b><span>Etappe 2 · Bauen</span></div>
+<div id="hint">Ziehen: laufen · 🔨 unten rechts: bauen</div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>
 <div id="err"></div>

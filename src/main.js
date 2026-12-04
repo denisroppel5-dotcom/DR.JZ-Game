@@ -8,6 +8,7 @@ import { createPlayer } from './player.js';
 import { loadModel, parts, windTime } from './assets.js';
 import { createZombies } from './zombies.js';
 import { buildStructures, MATERIALS } from './buildings.js';
+import { createBuilding } from './building.js';
 
 const $ = id => document.getElementById(id);
 
@@ -391,6 +392,19 @@ world.circle(tower.position.x, tower.position.z, 0.38);
 world.circle(0, 0, 0.32); // Lagerfeuer
 world.ring(0, 0, WALL_R, 0.12, GATE, 0.26);
 
+// Bauplatz (Etappe 2): innerhalb der Palisade, aber nicht auf Zelten, Vorräten, Feuer und dem Weg vom Tor zum Feuer
+const buildArea = {
+  r: WALL_R - 0.3,
+  blocked: [
+    { x: 0, z: 0, r: 0.6 }, { x: 0, z: 0.75, r: 0.2 },                                       // Feuer, Sofa
+    ...[[1.7, 0.4], [0.6, 1.8], [1.4, -1.3], [-1.8, 1.2]].map(([x, z]) => ({ x, z, r: 0.42 })), // Zelte
+    ...[[-0.9, -1.6], [-1.15, -1.45], [2.1, -0.5], [-2.2, -0.3], [2.2, 0.1], [2.35, 0.3], [-0.2, 2.3], [-2.0, 0.1], [-1.0, -1.25], [2.0, -0.9], [0.2, -2.3]]
+      .map(([x, z]) => ({ x, z, r: 0.15 })),                                                     // Truhen, Fässer, Paletten, Reifen
+    { x: -1.3, z: 2.2, r: 0.4 }, { x: tower.position.x, z: tower.position.z, r: 0.5 },          // Wasserturm, Wachturm am Tor
+    ...Array.from({ length: 14 }, (_, i) => { const d = WALL_R + 0.3 - i * 0.33; return { x: Math.cos(GATE) * d, z: Math.sin(GATE) * d, r: 0.4 }; }), // Weg
+  ],
+};
+
 // Lagerfeuer: Steinkreis, Holzscheite, Flammen
 const fire = new THREE.Group(); camp.add(fire);
 for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; place(`nature/Rock_${1 + (i % 5)}`, mat4(Math.cos(a) * 0.28, 0.03, Math.sin(a) * 0.28, 0, rand(0, 6), 0, M * 1.1)); }
@@ -456,6 +470,11 @@ for (const c of cells) {
 const zombies = createZombies(scene, world, groundY, zombieModels, zSpots, rand);
 controls.snap(player.position);
 
+// Bauen (Etappe 2). Zum Testen: ?schnell = zehnmal so schnell bauen, ?neu = Spielstand löschen
+const params = new URLSearchParams(location.search);
+const base = createBuilding({ scene, camera, world, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu') });
+if (params.has('debug')) window.zuflucht = { base, player, buildArea }; // zum Untersuchen in der Browser-Konsole
+
 // ---------- Größe, Schleife ----------
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -475,6 +494,7 @@ renderer.setAnimationLoop(() => {
   player.update(dt, mx, mz);
   zombies.update(dt, player.position);
   controls.update(dt, player.position);
+  base.update();
   windTime.value = t;
 
   // Schattenbereich folgt der Kamera (auf Texel gerastert, damit Schatten nicht flimmern)

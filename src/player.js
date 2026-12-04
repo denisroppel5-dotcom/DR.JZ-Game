@@ -40,6 +40,7 @@ export function createPlayer(scene, world, groundY, start, gltf) {
   let facing = 0;
   return {
     position: root.position,
+    get facing() { return facing; },   // Blickrichtung (Winkel um Y), z. B. für die Bau-Vorschau
     update(dt, mx, mz) {         // mx/mz: gewünschte Laufrichtung in Weltkoordinaten, Länge 0…1
       const len = Math.min(1, Math.hypot(mx, mz));
       if (len > 0.05) {

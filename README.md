@@ -40,6 +40,7 @@ Tipp: Mit `index.html?cam=14,14,8` startet die Spielfigur an einer bestimmten St
 | `src/assets.js` | Lädt die Quaternius-Modelle (Bäume, Requisiten, Autos, Figur) und ordnet die Texturen zu |
 | `src/controls.js` | Steuerung: Daumen-Stick, Zoomen/Drehen, Tastatur; Kamera folgt der Figur |
 | `src/player.js` | Spielfigur mit Laufanimation |
+| `src/zombies.js` | Zombies: schlurfen umher, folgen dir, wenn du ihnen zu nahe kommst |
 | `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |
 | `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen, Gebäude, Orte im Wald) – ohne 3D, testbar |
 | `assets/models/` | 3D-Modelle (siehe `CREDITS.md`) |

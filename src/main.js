@@ -1,17 +1,19 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { generateMap, rng, zoneAt, CAMP_R, SIZE } from './map.js';
 import { createControls } from './controls.js';
 import { createWorld } from './collision.js';
 import { createPlayer } from './player.js';
 import { loadModel, parts, windTime } from './assets.js';
+import { createZombies } from './zombies.js';
 import { buildStructures, MATERIALS } from './buildings.js';
 
 const $ = id => document.getElementById(id);
 
 // ---------- Renderer, Szene, Licht ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // iPhone hat 3× – 1,5× sieht fast gleich aus und ist viel schneller
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -20,20 +22,20 @@ renderer.toneMappingExposure = 1.05;
 const FOG = 0x8fa3a8;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(FOG);
-scene.fog = new THREE.FogExp2(FOG, 0.02);
+scene.fog = new THREE.Fog(FOG, 12, 28); // Dunst verdeckt die Sichtgrenze
 
-const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 80);
-const controls = createControls(camera, renderer.domElement, { joy: $('joy'), knob: $('knob') });
+const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 30);
+const controls = createControls(camera, renderer.domElement, { joy: $('joy'), knob: $('knob'), maxDist: 9 }); // Grenze fürs Rauszoomen
 const world = createWorld(); // Hindernisse für die Spielfigur
 
 scene.add(new THREE.HemisphereLight(0xb8d4ec, 0x4a3f2c, 1.25));
 // Tiefe Abendsonne aus Westen: lange Schatten, warmes Licht auf den Ruinen
 const sun = new THREE.DirectionalLight(0xffc896, 3.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.02;
-Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 });
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 });
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3(-18, 22, 8);
 
@@ -84,6 +86,7 @@ await Promise.all(MODELS.map(name => loader.loadAsync(`assets/models/${name}.glb
 })));
 
 const survivor = await loadModel(loader, 'survivor');
+const zombieModels = await Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n)));
 
 // Quaternius-Modelle (Meter) → Spielwelt: Figur 1,8 m = 0,26 Einheiten
 const M = 0.145;
@@ -94,7 +97,7 @@ const QMODELS = [
   ...['Bush', 'Bush_Large', 'Bush_Small', 'Bush_Flowers', 'Grass_Small', 'Grass_Large'].map(n => 'nature/' + n),
   'Vehicle_Pickup', 'Vehicle_Sports', 'Vehicle_Truck', 'Container_Green', 'Container_Red', 'Barrel', 'Couch', 'FireHydrant',
   'Pallet', 'Pallet_Broken', 'PlasticBarrier', 'TrafficBarrier_1', 'TrafficBarrier_2', 'TrafficCone_1', 'TrashBag_1', 'TrashBag_2',
-  'Wheels_Stack', 'CinderBlock', 'Blood_1', 'Blood_2', 'Pipes', 'StreetLights', 'WaterTower',
+  'Wheels_Stack', 'CinderBlock', 'Blood_1', 'Blood_2', 'Pipes', 'StreetLights', 'WaterTower', 'Chest',
 ];
 // Häuser: Grundfläche im Modell (ohne Balkone/Treppen) in Modelleinheiten
 const SMALL = ['1Story_GableRoof', '1Story_RoundRoof', '2Story', '2Story_Balcony', '2Story_Columns', '2Story_GableRoof', '2Story_RoundRoof', '2Story_Stairs', '3Story_Balcony'];
@@ -102,27 +105,31 @@ const SHOP = ['1Story_Sign', '2Story_Sign', '2Story_2', '2Story_Center', '3Story
 const WIDE = ['2Story_Wide', '2Story_Wide_2Doors', '4Story_Wide_2Doors', '4Story_Wide_2Doors_Roof'];
 const BW = n => (n.includes('2Doors') ? 6.82 : n.includes('Wide') ? 3.82 : 2.16);
 const COLORS = ['Light', 'Light2', 'Grey', 'Red', 'Yellow', 'Blue', 'Dark', 'Green', 'DarkBlue'];
-QMODELS.push(...[...SMALL, ...SHOP, ...WIDE].map(n => 'bld/' + n));
+const TALL = [['3Story_Balcony', 4.21], ['4Story', 5.09], ['4Story_Center', 5.09], ['6Story_Stack', 7.8]];
+QMODELS.push(...[...SMALL, ...SHOP, ...WIDE, ...TALL.map(t => t[0])].map(n => 'bld/' + n));
 const qparts = {};
 await Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })));
 // Sammeln, am Ende pro Modellteil ein InstancedMesh
-// In 8×8-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
+// In 4×4-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
 const placed = {};
 function place(name, m, opts = {}) {
-  const k = name + '|' + (opts.color || '') + '|' + Math.floor(m.elements[12] / 8) + ',' + Math.floor(m.elements[14] / 8);
+  const k = name + '|' + (opts.color || '') + '|' + Math.floor(m.elements[12] / 4) + ',' + Math.floor(m.elements[14] / 4);
   (placed[k] ??= { name, mats: [], opts }).mats.push(m);
 }
 // Hausfarben: gleiche Modelle, andere Fassadentextur; leicht ergraut, weil die Stadt verlassen ist
 const wallMat = {};
-const facade = c => (wallMat[c] ??= new THREE.MeshStandardMaterial({ map: Object.assign(new THREE.TextureLoader().load(`assets/q/tex/Texture_${c}.png`), { flipY: false, colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false }), color: 0xd6cfc4, roughness: 0.9 }));
+// 'Burnt' = ausgebrannte Ruine: dunkle Fassade, verrußt
+const facade = c => (wallMat[c] ??= new THREE.MeshStandardMaterial({ map: Object.assign(new THREE.TextureLoader().load(`assets/q/tex/Texture_${c === 'Burnt' ? 'Dark' : c}.png`), { flipY: false, colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false }), color: c === 'Burnt' ? 0x5e5750 : 0xd6cfc4, roughness: 0.9 }));
 function flushPlaced() {
   for (const { name, mats, opts } of Object.values(placed))
-    for (const p of qparts[name]) instanced(p.geometry, opts.color ? facade(opts.color) : p.material, mats.map(m => m.clone().multiply(p.matrix)), null, opts)?.computeBoundingSphere();
+    for (const p of qparts[name]) instanced(p.geometry, opts.color ? facade(opts.color) : p.material, mats.map(m => m.clone().multiply(p.matrix)), null,
+      { cast: /Tree|bld\/|Vehicle|Container|WaterTower|StreetLights/.test(name) }, ) // Kleinkram wirft keinen Schatten (spart viel)
+      ?.computeBoundingSphere();
 }
 // Haus so einpassen, dass es die Grundfläche w×d füllt (Vorderseite = +z vor der Drehung ry)
-function house(name, x, z, w, d, ry) {
+function house(name, x, z, w, d, ry, sy, color = COLORS[Math.floor(R() * COLORS.length)]) {
   const sx = w / BW(name), sz = d / 2.16;
-  place('bld/' + name, mat4(x, 0, z, 0, ry, 0, sx, (sx + sz) / 2, sz), { color: COLORS[Math.floor(R() * COLORS.length)] });
+  place('bld/' + name, mat4(x, 0, z, 0, ry, 0, sx, sy ?? (sx + sz) / 2, sz), { color });
 }
 
 const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 0.92]);
@@ -130,8 +137,10 @@ const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 
 // ---------- Karte aus Kacheln ----------
 const { cells, structures, pois } = generateMap(7);
 const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
+// Keine Graslücken in der Stadt: jedes leere Stadtfeld wird Gehweg
+for (const c of cells) if (c.zone === 'city' && !c.model) { c.model = 'pavement'; c.k = 0; }
 const byModel = {};
-for (const c of cells) if (c.model && !c.model.startsWith('building')) (byModel[c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
+for (const c of cells) if (c.model) (byModel[c.model.startsWith('building') ? 'pavement' : c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
 for (const [name, list] of Object.entries(byModel)) {
   const src = meshes[name];
   const material = src.material.clone();
@@ -140,12 +149,17 @@ for (const [name, list] of Object.entries(byModel)) {
 }
 
 // ---------- Eigene Gebäude: Hochhäuser, Wohnblocks, Einfamilienhäuser, Hütten, Camps ----------
-const built = buildStructures(structures.filter(s => s.type === 'tower' || s.ruin), pois);
+const built = buildStructures([], pois);
 const pickOf = list => list[Math.floor(R() * list.length)];
 for (const s of structures) {
-  if (s.type === 'tower' || s.ruin) continue;
   const ry = (s.k - 2) * Math.PI / 2;
-  if (s.type === 'house') house(pickOf(SMALL), s.x, s.z, s.w, s.d, ry);
+  if (s.ruin) { // ausgebrannt: niedriges Haus, Schutt drumherum
+    house(pickOf(s.type === 'house' ? SMALL : SHOP), s.x, s.z, Math.min(s.w, s.d), Math.min(s.w, s.d), ry, undefined, 'Burnt');
+    built.rubble.push([s.x, s.z, Math.max(s.w, s.d) * 0.6]);
+  } else if (s.type === 'tower') { // Hochhaus: das Modell, dessen Höhe am besten passt, dann auf s.h gestreckt
+    const [name, mh] = TALL.reduce((a, b) => (Math.abs(b[1] * 0.74 - s.h) < Math.abs(a[1] * 0.74 - s.h) ? b : a));
+    house(name, s.x, s.z, s.w, s.d, ry, s.h / mh, pickOf(['Light', 'Light2', 'Grey', 'Red', 'Dark', 'DarkBlue']));
+  } else if (s.type === 'house') house(pickOf(SMALL), s.x, s.z, s.w, s.d, ry);
   else if (s.d < 1) house(pickOf(WIDE), s.x, s.z, s.w, s.d, ry);
   else for (const side of [1, -1]) { // ganzer Block: zwei Häuserzeilen Rücken an Rücken
     const ox = Math.sin(ry) * side * s.d / 4, oz = Math.cos(ry) * side * s.d / 4;
@@ -180,14 +194,17 @@ function pathDist(x, z) {
 }
 const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z * 1.3 - x * 0.4) * 0.3 + Math.sin((x + z) * 3.1) * 0.2;
 {
-  const geo = new THREE.PlaneGeometry(200, 200, 400, 400); geo.rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(200, 200, 250, 250); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
-  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), ashy = new THREE.Color(0x6e6e5c);
+  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), ashy = new THREE.Color(0x6e6e5c), gravel = new THREE.Color(0x77736a);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), n = noise(x, z), d = Math.hypot(x, z), zone = zoneAt(Math.round(x), Math.round(z));
     c.copy(grass).lerp(dry, THREE.MathUtils.clamp(n * 0.6 + 0.2, 0, 1) * 0.5);
     if (zone === 'forest' || Math.max(Math.abs(x), Math.abs(z)) > SIZE / 2) c.lerp(moss, 0.55 + n * 0.15);
-    if (zone === 'city') c.lerp(ashy, cellAt.get(Math.round(x) + ',' + Math.round(z))?.garden ? 0.1 : 0.6);
+    // Weicher Übergang am Stadtrand: Kies/Schotter läuft in die Wiese aus statt harter Kante
+    let city = 0;
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) city += zoneAt(Math.round(x) + dx, Math.round(z) + dz) === 'city' ? 1 : 0;
+    c.lerp(gravel, THREE.MathUtils.smoothstep(city / 25 + n * 0.08, 0.05, 0.6) * 0.85);
     for (const p of pois) c.lerp(mud, 0.75 * THREE.MathUtils.smoothstep(1.6 + n * 0.3, 0.9, Math.hypot(x - p.x, z - p.z))); // Lichtung um Hütten/Camps
     c.lerp(mud, THREE.MathUtils.smoothstep(CAMP_R + 0.4 + n * 0.3, CAMP_R - 0.4, d)); // festgetretene Erde in der Zuflucht
     c.lerp(mud, 0.8 * THREE.MathUtils.smoothstep(0.45, 0.15, pathDist(x, z) + n * 0.06)); // Trampelpfad
@@ -195,7 +212,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const g = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  g.receiveShadow = true; scene.add(g);
+  g.position.y = -0.02; g.receiveShadow = true; scene.add(g); // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
 }
 
 // ---------- Bäume, Büsche, Steine, Gras (Quaternius-Modelle, CC0) ----------
@@ -213,6 +230,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   const pick = pre => `nature/${pre}_${VAR[pre][Math.floor(R() * VAR[pre].length)]}`;
   for (const [x, z, zone] of spots) {
     const v = R(), forest = zone === 'forest';
+    if (forest && R() < 0.3) continue; // etwas lichter: die Bäume sind größer als früher
     const name = forest
       ? (v < 0.55 ? pick('PineTree') : v < 0.8 ? pick('NormalTree') : v < 0.9 ? pick('BirchTree') : v < 0.96 ? pick('MapleTree') : pick('DeadTree'))
       : (v < 0.2 ? pick('PineTree') : v < 0.55 ? pick('NormalTree') : v < 0.75 ? pick('BirchTree') : v < 0.88 ? pick('MapleTree') : pick('DeadTree'));
@@ -262,21 +280,12 @@ for (const c of cells) {
   else if (v < 0.08) { const x = c.x + rand(-0.4, 0.4), z = c.z + rand(-0.4, 0.4); place('StreetLights', mat4(x, 0.055, z, 0, Math.floor(R() * 4) * Math.PI / 2, R() < 0.15 ? 0.25 : 0, M * 0.9)); world.circle(x, z, 0.03); }
 }
 
-const rubble = [], rubbleCol = [];
-for (const [rx, rz, rr] of built.rubble) for (let i = 0; i < 40; i++) {
-  const a = rand(0, 7), d = rr * (0.6 + R() * 0.6), s = rand(0.04, 0.14);
-  rubble.push(mat4(rx + Math.cos(a) * d, s * 0.4, rz + Math.sin(a) * d, rand(0, 3), rand(0, 3), rand(0, 3), s, s * rand(0.5, 1), s));
-  rubbleCol.push(R() < 0.7 ? 0x8a867e : 0x9a7a62);
-}
-for (const c of cells) {
-  const n = c.ruin ? 26 : c.model?.startsWith('road') ? (R() < 0.35 ? 3 : 0) : c.model === 'pavement' ? 2 : 0;
-  for (let i = 0; i < n; i++) {
-    const s = c.ruin ? rand(0.05, 0.16) : rand(0.03, 0.07), rr = c.ruin ? Math.sqrt(R()) * 0.42 : 0.45, a = rand(0, 7);
-    rubble.push(mat4(c.x + Math.cos(a) * rr * (c.ruin ? 1 : R()), s * 0.4, c.z + Math.sin(a) * rr * (c.ruin ? 1 : R()), rand(0, 3), rand(0, 3), rand(0, 3), s, s * rand(0.5, 1), s));
-    rubbleCol.push(R() < 0.7 ? 0x7d7a74 : 0x8a6b55);
-  }
-}
-instanced(new THREE.DodecahedronGeometry(1, 0), std(0xffffff, { flatShading: true }), rubble, rubbleCol);
+// Schutt: Steinbrocken und Ziegel um Ruinen und auf den Straßen
+const debris = (x, z, big) => place(R() < 0.75 ? `nature/Rock_${1 + Math.floor(R() * 2)}` : 'CinderBlock',
+  mat4(x, big ? 0 : 0.05, z, rand(0, 0.5), rand(0, 6), rand(0, 0.5), M * (big ? rand(0.25, 0.6) : rand(0.12, 0.25))));
+for (const [rx, rz, rr] of built.rubble) for (let i = 0; i < 18; i++) { const a = rand(0, 7), d = rr * (0.6 + R() * 0.6); debris(rx + Math.cos(a) * d, rz + Math.sin(a) * d, true); }
+for (const c of cells) if (c.ruin) for (let i = 0; i < 10; i++) debris(c.x + rand(-0.4, 0.4), c.z + rand(-0.4, 0.4), true);
+for (const c of cells) if (c.model?.startsWith('road') && R() < 0.3) debris(c.x + rand(-0.45, 0.45), c.z + rand(-0.45, 0.45), false);
 
 // Gassen: Container, Müllsäcke, Paletten, Sofas, Reifen, Fässer
 for (const c of cells) {
@@ -294,41 +303,38 @@ for (const c of cells) {
 }
 
 // Unkraut wuchert durch Asphalt und Pflaster
-const weeds = [];
 for (const c of cells) {
   if (!(c.model?.startsWith('road') || c.model === 'pavement' || c.ruin)) continue;
-  const n = R() < 0.55 ? Math.floor(rand(2, 7)) : 0;
-  for (let i = 0; i < n; i++) weeds.push(mat4(c.x + rand(-0.45, 0.45), 0.05, c.z + rand(-0.45, 0.45), rand(-0.3, 0.3), rand(0, 6), rand(-0.3, 0.3), rand(0.04, 0.08), rand(0.08, 0.16), rand(0.04, 0.08)));
+  const n = R() < 0.55 ? Math.floor(rand(2, 6)) : 0;
+  for (let i = 0; i < n; i++) place(R() < 0.7 ? 'nature/Grass_Small' : 'nature/Grass_Large', mat4(c.x + rand(-0.45, 0.45), 0.055, c.z + rand(-0.45, 0.45), 0, rand(0, 6), 0, M * rand(0.5, 0.9)), { cast: false });
 }
-instanced(new THREE.ConeGeometry(1, 1, 4), std(0x56653a, { flatShading: true }), weeds, null, { cast: false });
 
 // ---------- Die Zuflucht ----------
 const camp = new THREE.Group(); scene.add(camp);
+// Holz mit echter Rindentextur statt flacher Farbflächen
+const woodTex = (f, rx, ry) => { const t = new THREE.TextureLoader().load('assets/q/tex/' + f); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
+const bark = new THREE.MeshStandardMaterial({ map: woodTex('PineTree_Bark.jpg', 1, 3), color: 0xb09a86, roughness: 0.95 });
+const plank = new THREE.MeshStandardMaterial({ map: woodTex('NormalTree_Bark.jpg', 4, 0.5), color: 0xc0a080, roughness: 0.9 });
 
-// Palisade aus angespitzten Pfählen, mit Tor Richtung Stadt (Nordwesten)
+// Palisade aus angespitzten Rundhölzern, mit Tor Richtung Stadt (Nordwesten)
 const GATE = Math.atan2(-1, -1), WALL_R = CAMP_R - 0.35;
-const stakes = [], stakeCol = [], planks = [], plankCol = [];
-for (let a = 0; a < Math.PI * 2; a += 0.085) {
+const stakes = [], stakeCol = [], planks = [];
+for (let a = 0; a < Math.PI * 2; a += 0.075) {
   if (Math.abs(Math.atan2(Math.sin(a - GATE), Math.cos(a - GATE))) < 0.28) continue;
   const h = rand(0.42, 0.62), x = Math.cos(a) * WALL_R, z = Math.sin(a) * WALL_R;
-  stakes.push(mat4(x, h / 2 + 0.05, z, Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12, 0.045, h, 0.045));
-  stakeCol.push(new THREE.Color(0x6b4a2e).offsetHSL(0, 0, rand(-0.06, 0.04)));
+  stakes.push(mat4(x, h / 2 + 0.05, z, Math.sin(a) * 0.08, rand(0, 6), -Math.cos(a) * 0.08, 0.04, h, 0.04));
+  stakeCol.push(new THREE.Color(1, 1, 1).multiplyScalar(rand(0.8, 1.1)));
 }
 for (let a = 0; a < Math.PI * 2; a += 0.34) {
   if (Math.abs(Math.atan2(Math.sin(a + 0.17 - GATE), Math.cos(a + 0.17 - GATE))) < 0.52) continue;
-  for (const y of [0.18, 0.36]) {
-    planks.push(mat4(Math.cos(a + 0.17) * (WALL_R - 0.05), y, Math.sin(a + 0.17) * (WALL_R - 0.05), 0, -a - 0.17 + Math.PI / 2, rand(-0.08, 0.08), 1.02, 0.06, 0.03));
-    plankCol.push(new THREE.Color(0x7c5a3a).offsetHSL(0, 0, rand(-0.05, 0.05)));
-  }
+  for (const y of [0.18, 0.36]) planks.push(mat4(Math.cos(a + 0.17) * (WALL_R - 0.05), y, Math.sin(a + 0.17) * (WALL_R - 0.05), 0, -a - 0.17 + Math.PI / 2, rand(-0.06, 0.06), 1.02, 0.06, 0.03));
 }
-const stakeGeo = new THREE.CylinderGeometry(1, 1, 1, 5);
-const tipGeo = new THREE.ConeGeometry(1, 1, 5);
-instanced(stakeGeo, std(0xffffff, { flatShading: true }), stakes, stakeCol);
-instanced(tipGeo, std(0xffffff, { flatShading: true }), stakes.map((m, i) => {
-  const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); m.decompose(p, q, s);
-  return new THREE.Matrix4().compose(p.add(new THREE.Vector3(0, s.y / 2 + 0.06, 0).applyQuaternion(q)), q, new THREE.Vector3(s.x, 0.12, s.z));
+instanced(new THREE.CylinderGeometry(1, 1, 1, 10), bark, stakes, stakeCol);
+instanced(new THREE.ConeGeometry(1, 1, 10), bark, stakes.map(m => {
+  const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); m.decompose(p, q, sc);
+  return new THREE.Matrix4().compose(p.add(new THREE.Vector3(0, sc.y / 2 + 0.05, 0).applyQuaternion(q)), q, new THREE.Vector3(sc.x, 0.1, sc.z));
 }), stakeCol);
-instanced(new THREE.BoxGeometry(1, 1, 1), std(0xffffff), planks, plankCol);
+instanced(new THREE.BoxGeometry(1, 1, 1), plank, planks);
 
 // Sandsäcke links und rechts vom Tor
 const bags = [];
@@ -339,54 +345,64 @@ for (const side of [-1, 1]) {
     bags.push(mat4(Math.cos(a) * r, 0.1 + row * 0.08, Math.sin(a) * r, 0, -a + rand(-0.2, 0.2), 0, 0.13, 0.07, 0.08));
   }
 }
-instanced(new THREE.SphereGeometry(1, 8, 6), std(0x8c7c5c), bags);
+instanced(new THREE.SphereGeometry(1, 14, 10), std(0x8c7c5c), bags);
 
-// Zelte
-const tentGeo = new THREE.ConeGeometry(0.32, 0.38, 4); tentGeo.rotateY(Math.PI / 4); tentGeo.translate(0, 0.3, 0);
+// Tunnelzelte aus Stoff: halbe Röhre mit runden Enden, weich schattiert
+const tentGeo = (() => {
+  const body = new THREE.CylinderGeometry(0.3, 0.3, 0.7, 20, 1, true, Math.PI / 2, Math.PI); body.rotateX(Math.PI / 2);
+  const cap = new THREE.CircleGeometry(0.3, 20, 0, Math.PI);
+  const front = cap.clone().translate(0, 0, 0.35), back = cap.clone().rotateY(Math.PI).translate(0, 0, -0.35);
+  const g = mergeGeometries([body.toNonIndexed(), front.toNonIndexed(), back.toNonIndexed()]);
+  g.scale(1, 0.85, 1); return g;
+})();
+const door = new THREE.CircleGeometry(0.12, 16, 0, Math.PI); door.translate(0, 0, 0.352);
 [[1.7, 0.4, 0x7d7356], [0.6, 1.8, 0x5f6a4a], [1.4, -1.3, 0x8a6f4d], [-1.8, 1.2, 0x6a6150]].forEach(([x, z, col]) => {
-  const t = new THREE.Mesh(tentGeo, std(col, { flatShading: true }));
-  t.position.set(x, 0.06, z); t.rotation.y = Math.atan2(x, z); t.scale.set(1, 1, 1.5);
-  t.castShadow = t.receiveShadow = true; camp.add(t);
-  world.circle(x, z, 0.3);
+  const t = new THREE.Group();
+  const cloth = new THREE.Mesh(tentGeo, std(col, { side: THREE.DoubleSide, roughness: 1 }));
+  const d = new THREE.Mesh(door, std(0x1e1a16));
+  cloth.castShadow = cloth.receiveShadow = true; t.add(cloth, d);
+  t.position.set(x, 0.05, z); t.rotation.y = Math.atan2(-x, -z); // Eingang zum Feuer
+  camp.add(t);
+  world.circle(x, z, 0.32);
 });
 
-// Kisten und Fässer
-const crates = [], barrels = [];
-[[-0.9, -1.6], [-1.15, -1.45], [-1.0, -1.5, 0.22], [2.1, -0.5], [-2.2, -0.3]].forEach(([x, z, y = 0]) => crates.push(mat4(x, 0.07 + y * 0.6, z, 0, rand(0, 1.5), 0, 0.14)) && world.circle(x, z, 0.1));
-[[2.2, 0.1], [2.35, 0.3], [-0.2, 2.3], [-2.0, 0.1]].forEach(([x, z]) => barrels.push(mat4(x, 0.17, z, 0, 0, 0, 0.1, 0.2, 0.1)));
-instanced(new THREE.BoxGeometry(1, 1, 1), std(0x8a6a44), crates);
-instanced(new THREE.CylinderGeometry(1, 1, 1, 10), std(0x4f5b4e, { metalness: 0.3, roughness: 0.6 }), barrels);
+// Vorräte: Truhen, Fässer, Paletten, Reifen, ein altes Sofa am Feuer
+[[-0.9, -1.6], [-1.15, -1.45], [2.1, -0.5], [-2.2, -0.3]].forEach(([x, z]) => { place('Chest', mat4(x, 0.05, z, 0, rand(0, 6), 0, M * 1.1)); world.circle(x, z, 0.06); });
+[[2.2, 0.1], [2.35, 0.3], [-0.2, 2.3], [-2.0, 0.1]].forEach(([x, z]) => { place('Barrel', mat4(x, 0.05, z, 0, rand(0, 6), 0, M * 1.1)); world.circle(x, z, 0.06); });
+place('Pallet', mat4(-1.0, 0.05, -1.25, 0, 0.3, 0, M)); place('Pallet_Broken', mat4(2.0, 0.05, -0.9, 0, 1.2, 0, M));
+place('Wheels_Stack', mat4(0.2, 0.05, -2.3, 0, 0, 0, M)); world.circle(0.2, -2.3, 0.06);
+place('Couch', mat4(0, 0.05, 0.75, 0, Math.PI, 0, M)); world.circle(0, 0.75, 0.12);
+place('WaterTower', mat4(-1.3, 0.05, 2.2, 0, 0.4, 0, M * 0.8)); world.circle(-1.3, 2.2, 0.2);
 
 // Wachturm am Tor
 const tower = new THREE.Group(); camp.add(tower);
-const wood = std(0x6b4b30, { flatShading: true });
-const box = (w, h, d, x, y, z, m = wood) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; tower.add(b); return b; };
-for (const [x, z] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) box(0.06, 1.4, 0.06, x, 0.75, z);
+const box = (w, h, d, x, y, z, m = plank) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; tower.add(b); return b; };
+const post = (h, x, y, z, r = 0.035) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 10), bark); b.position.set(x, y, z); b.castShadow = true; tower.add(b); };
+for (const [x, z] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) post(1.4, x, 0.75, z);
 box(0.7, 0.06, 0.7, 0, 1.3, 0);
 for (const [x, z, w, d] of [[0, -0.33, 0.7, 0.04], [0, 0.33, 0.7, 0.04], [-0.33, 0, 0.04, 0.7], [0.33, 0, 0.04, 0.7]]) box(w, 0.2, d, x, 1.43, z);
-const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.35, 4), std(0x4a4436, { flatShading: true }));
+const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.35, 4), std(0x4a4436));
 roof.rotation.y = Math.PI / 4; roof.position.y = 1.95; roof.castShadow = true; tower.add(roof);
-for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) box(0.04, 0.42, 0.04, x, 1.66, z);
-const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
+for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) post(0.42, x, 1.66, z, 0.02);
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
 lamp.position.set(0, 1.62, 0); tower.add(lamp);
 tower.position.set(Math.cos(GATE + 0.55) * (WALL_R - 0.5), 0.05, Math.sin(GATE + 0.55) * (WALL_R - 0.5));
 world.circle(tower.position.x, tower.position.z, 0.38);
 world.circle(0, 0, 0.32); // Lagerfeuer
 world.ring(0, 0, WALL_R, 0.12, GATE, 0.26);
 
-// Lagerfeuer
+// Lagerfeuer: Steinkreis, Holzscheite, Flammen
 const fire = new THREE.Group(); camp.add(fire);
-const stones = [];
-for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; stones.push(mat4(Math.cos(a) * 0.28, 0.1, Math.sin(a) * 0.28, rand(0, 3), rand(0, 3), 0, 0.07)); }
-instanced(new THREE.DodecahedronGeometry(1, 0), std(0x77736b, { flatShading: true }), stones);
+for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; place(`nature/Rock_${1 + (i % 5)}`, mat4(Math.cos(a) * 0.28, 0.03, Math.sin(a) * 0.28, 0, rand(0, 6), 0, M * 1.1)); }
 for (const a of [0.3, 1.9, 3.5]) {
-  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 6), std(0x4a3322));
+  const log = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 10), bark);
   log.rotation.set(Math.PI / 2 - 0.35, a, 0, 'YXZ'); log.position.y = 0.14; log.castShadow = true; fire.add(log);
 }
-const flameMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false });
+const flameMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.7, depthWrite: false });
 const flames = [[0xff6a1f, 0.16, 0.42], [0xffa53a, 0.11, 0.32], [0xffe08a, 0.06, 0.2]].map(([c, r, h]) => {
-  const f = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), flameMat(c));
-  f.position.y = 0.14 + h / 2; fire.add(f); return f;
+  const f = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), flameMat(c));
+  f.geometry.translate(0, 1, 0); f.scale.set(r, h / 2, r); // Tropfenform statt Kegel
+  f.position.y = 0.12; fire.add(f); return f;
 });
 const fireLight = new THREE.PointLight(0xff8a3d, 3, 6, 1.8);
 fireLight.position.y = 0.6; fire.add(fireLight);
@@ -429,6 +445,15 @@ const player = createPlayer(scene, world, groundY, [sx, sz], survivor);
 if (sd) controls.dist = sd;
 if (sa != null && !isNaN(sa)) controls.angle = sa;
 player.update(0, 0, 0);
+
+// Zombies: viele in den Straßen und Gassen der Stadt, einzelne im Wald
+const zSpots = [];
+for (const c of cells) {
+  if (Math.hypot(c.x, c.z) < CAMP_R + 3) continue;
+  const street = c.alley || c.model?.startsWith('road');
+  if ((street && R() < 0.06) || (c.zone === 'forest' && !c.trees && R() < 0.05)) zSpots.push([c.x + rand(-0.3, 0.3), c.z + rand(-0.3, 0.3)]);
+}
+const zombies = createZombies(scene, world, groundY, zombieModels, zSpots, rand);
 controls.snap(player.position);
 
 // ---------- Größe, Schleife ----------
@@ -441,23 +466,26 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
+// ?debug zeigt Zeichenaufrufe, Dreiecke und Bilder pro Sekunde
+const stats = new URLSearchParams(location.search).has('debug') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;top:8px;color:#fff;font:12px monospace;background:#0008;padding:4px;z-index:9' })) : null;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const [mx, mz] = controls.move();
   player.update(dt, mx, mz);
+  zombies.update(dt, player.position);
   controls.update(dt, player.position);
   windTime.value = t;
 
   // Schattenbereich folgt der Kamera (auf Texel gerastert, damit Schatten nicht flimmern)
-  const tx = controls.target, snap = 32 / 2048;
+  const tx = controls.target, snap = 16 / 1024;
   sun.target.position.set(Math.round(tx.x / snap) * snap, 0, Math.round(tx.z / snap) * snap);
   sun.position.copy(sun.target.position).add(SUN_OFFSET);
 
   // Feuer flackert
   const fl = 0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07 + Math.sin(t * 23.1) * 0.04;
   fireLight.intensity = 3 * fl;
-  flames.forEach((f, i) => { f.scale.set(1, fl + Math.sin(t * (9 + i * 3)) * 0.12, 1); f.rotation.y = t * (1 + i); });
+  flames.forEach((f, i) => { f.userData.h ??= f.scale.y; f.scale.y = f.userData.h * (fl + Math.sin(t * (9 + i * 3)) * 0.12); f.rotation.y = t * (1 + i); });
   lamp.material.color.setScalar(0.8 + fl * 0.2).multiply(new THREE.Color(0xffc070));
   const ep = emberGeo.attributes.position;
   for (let i = 0; i < EMBERS; i++) {
@@ -480,6 +508,7 @@ renderer.setAnimationLoop(() => {
   ap.needsUpdate = true;
 
   renderer.render(scene, camera);
+  if (stats) stats.textContent = `${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · ${(1 / Math.max(dt, 1e-3)).toFixed(0)} fps`;
 });
 
 // Ladebildschirm ausblenden, Hinweis nach erster Bewegung ausblenden

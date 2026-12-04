@@ -24,6 +24,7 @@ const $ = id => document.getElementById(id);
 
 // ---------- Renderer, Szene, Licht ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -51,6 +52,10 @@ sun.shadow.bias = -0.0003;
 sun.shadow.normalBias = 0.015;
 const SHADOW_R = 10; // Schattenbereich: ±10 Einheiten um die Bildmitte
 Object.assign(sun.shadow.camera, { left: -SHADOW_R, right: SHADOW_R, top: SHADOW_R, bottom: -SHADOW_R, near: 1, far: 60 });
+// Ebene 1 = nur Schatten (grobe Kopien von Bäumen, Häusern, Autos). three.js prüft im Schatten-Durchgang die Ebenen
+// der Hauptkamera – deshalb Ebene 1 genau für diesen Durchgang zuschalten (das Bild selbst ist da schon einsortiert).
+{ const shadowRender = renderer.shadowMap.render;
+  renderer.shadowMap.render = function (lights, sc, cam) { cam.layers.enable(1); try { shadowRender.call(this, lights, sc, cam); } finally { cam.layers.disable(1); } }; }
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3(-18, 22, 8);
 // Drehung der Schattenkamera (schaut wie die Sonne): damit wird ihr Mittelpunkt im Licht-Raum auf ganze
@@ -137,20 +142,60 @@ const [, survivor, infected] = await Promise.all([loadingRoads, loadingSurvivor,
   Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })))]);
 // Sammeln, am Ende pro Modellteil ein InstancedMesh
 // In 4×4-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
-const placed = {};
+// Schatten: große, schattenwerfende Modelle (Bäume, Häuser, Autos …) haben zusätzlich EINE Schatten-Gruppe pro
+// Modellteil, die nur die Sonne sieht (Ebene 1) und nur enthält, was gerade im Schattenbereich steht.
+// Vorher zeichnete der Schatten-Durchgang jedes 4×4-Feld einzeln: im Wald ~750 Aufrufe pro Bild, jetzt ~30.
+const placed = {}, casters = {}, CASTS = /Tree|bld\/|Vehicle|Container|WaterTower|StreetLights/, SHADOW_LAYER = 1;
 function place(name, m, opts = {}) {
   const k = name + '|' + (opts.color || '') + '|' + Math.floor(m.elements[12] / 4) + ',' + Math.floor(m.elements[14] / 4);
   (placed[k] ??= { name, mats: [], opts }).mats.push(m);
+  if (CASTS.test(name)) (casters[name] ??= []).push(m);
 }
 // Hausfarben: gleiche Modelle, andere Fassadentextur; leicht ergraut, weil die Stadt verlassen ist
 const wallMat = {};
 // 'Burnt' = ausgebrannte Ruine: dunkle Fassade, verrußt
 const facade = c => (wallMat[c] ??= new THREE.MeshStandardMaterial({ map: Object.assign(new THREE.TextureLoader().load(`assets/q/tex/Texture_${c === 'Burnt' ? 'Dark' : c}.png`), { flipY: false, colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false }), color: c === 'Burnt' ? 0x5e5750 : 0xd6cfc4, roughness: 0.9 }));
+const shadowGroups = [];
+let shadowAt = null;
+// Schatten-Gruppen neu packen, wenn sich der Schattenbereich (Mitte c im Sonnen-Raum) um mehr als 1 bewegt hat.
+// Rand 2,5: Kronen ragen über den Fußpunkt hinaus, bis zum nächsten Packen läuft man ein Stück. Unten (Sonnen-Raum)
+// 3 mehr: Hohes, das knapp außerhalb steht, wirft seinen Schatten von dort hinein.
+function packShadows(c) {
+  if (shadowAt && Math.abs(c.x - shadowAt.x) < 0.75 && Math.abs(c.y - shadowAt.y) < 0.75) return;
+  shadowAt = { x: c.x, y: c.y };
+  const R = SHADOW_R + 2.5;
+  for (const g of shadowGroups) {
+    const dst = g.mesh.instanceMatrix.array;
+    let n = 0;
+    for (let i = 0; i < g.ls.length / 2; i++)
+      if (Math.abs(g.ls[i * 2] - c.x) < R && g.ls[i * 2 + 1] - c.y < R && g.ls[i * 2 + 1] - c.y > -R - 3) dst.set(g.src.subarray(i * 16, i * 16 + 16), n++ * 16);
+    g.mesh.count = n;
+    g.mesh.instanceMatrix.clearUpdateRanges(); g.mesh.instanceMatrix.addUpdateRange(0, n * 16);
+    g.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
 function flushPlaced() {
   for (const { name, mats, opts } of Object.values(placed))
-    for (const p of qparts[name]) instanced(p.geometry, opts.color ? facade(opts.color) : p.material, mats.map(m => m.clone().multiply(p.matrix)), null,
-      { cast: /Tree|bld\/|Vehicle|Container|WaterTower|StreetLights/.test(name) }, ) // Kleinkram wirft keinen Schatten (spart viel)
-      ?.computeBoundingSphere();
+    for (const p of qparts[name]) {
+      const m = instanced(p.geometry, opts.color ? facade(opts.color) : p.material, mats.map(m => m.clone().multiply(p.matrix)), null, { cast: false });
+      if (m) { m.computeBoundingSphere(); m.name = name; }
+    }
+  // Schatten-Gruppen (Kleinkram wirft gar keinen Schatten, spart viel)
+  const P = new THREE.Vector3();
+  for (const [name, mats] of Object.entries(casters)) {
+    // Lage im Sonnen-Raum (x, y quer zum Sonnenstrahl) steht fest → einmal ausrechnen
+    const ls = new Float32Array(mats.length * 2);
+    mats.forEach((m, i) => { P.setFromMatrixPosition(m).applyMatrix4(SUN_ROT_INV); ls[i * 2] = P.x; ls[i * 2 + 1] = P.y; });
+    for (const p of qparts[name]) {
+      const src = new Float32Array(mats.length * 16), M4 = new THREE.Matrix4();
+      mats.forEach((m, i) => M4.multiplyMatrices(m, p.matrix).toArray(src, i * 16));
+      const mesh = instanced(p.geometry, p.material, [M4], null, { cast: true, receive: false });
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(mats.length * 16), 16);
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.count = 0; mesh.frustumCulled = false; mesh.layers.set(SHADOW_LAYER); mesh.name = name + ' (Schatten)';
+      shadowGroups.push({ mesh, src, ls });
+    }
+  }
 }
 // Haus so einpassen, dass es die Grundfläche w×d füllt (Vorderseite = +z vor der Drehung ry)
 // Höhe eines Hausmodells in Modelleinheiten (aus den Dreiecken berechnet, einmal pro Modell)
@@ -524,7 +569,7 @@ for (const c of cells) {
 }
 // Wachen am Wasserturm: eine Gruppe Infizierter drängt sich um den Turm
 for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, d = 0.9 + (i % 3) * 0.6; zSpots.push([site.x + Math.cos(a) * d, site.z + Math.sin(a) * d]); }
-const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand, { horde: 12, camp: { x: 0, z: 0, r: WALL_R }, wallEvery: WALL.every }); // + schlafende Horde für Kapitel 8
+const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand, { horde: 12, camp: { x: 0, z: 0, r: WALL_R }, wallEvery: WALL.every, camera }); // + schlafende Horde für Kapitel 8
 controls.snap(player.position);
 
 // Bauen (Etappe 2). Zum Testen: ?schnell = zehnmal so schnell bauen, ?neu = Spielstand löschen
@@ -592,6 +637,7 @@ renderer.setAnimationLoop(() => {
   const fx = tx.x - camera.position.x, fz = tx.z - camera.position.z, fl0 = Math.hypot(fx, fz) || 1;
   SV.set(tx.x + fx / fl0 * 2, 0, tx.z + fz / fl0 * 2).applyMatrix4(SUN_ROT_INV);
   SV.x = Math.round(SV.x / texel) * texel; SV.y = Math.round(SV.y / texel) * texel;
+  packShadows(SV);
   SV.applyMatrix4(SUN_ROT);
   sun.target.position.copy(SV);
   sun.position.copy(SV).add(SUN_OFFSET);
@@ -622,6 +668,7 @@ renderer.setAnimationLoop(() => {
   ap.needsUpdate = true;
 
   const js1 = performance.now();
+  renderer.info.reset(); // von Hand: so zählt der Schatten-Durchgang mit (sonst setzt three.js erst danach zurück)
   renderer.render(scene, camera);
   if (stats) stats.textContent = `${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · Spiel ${(js1 - js0).toFixed(1)} ms + Zeichnen ${(performance.now() - js1).toFixed(1)} ms · Grafik ${quality.level}`;
 });

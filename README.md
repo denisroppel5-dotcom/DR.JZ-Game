@@ -27,14 +27,18 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 npm test
 ```
 
-Prüft, dass die Straßen der Karte nahtlos zusammenpassen und die Karte für alle gleich aussieht.
+Prüft, dass die Straßen nahtlos zusammenpassen, es alle Haustypen gibt, die Orte im Wald weit auseinanderliegen und die Karte für alle gleich aussieht.
+
+Tipp: Mit `index.html?cam=14,14,8` startet die Kamera an einer bestimmten Stelle (x, z, Abstand).
 
 ## Ordner
 
 | Ordner | Inhalt |
 |---|---|
-| `src/main.js` | Szene, Licht, Zuflucht, Bäume, Effekte |
+| `src/main.js` | Szene, Licht, Zuflucht, Effekte |
+| `src/buildings.js` | Hochhäuser, Wohnblocks, Einfamilienhäuser, Waldhütten, verlassene Camps |
+| `src/trees.js` | Baumarten (Fichte, Tanne, Eiche, Birke, Herbstbaum, tot) mit Wind |
 | `src/controls.js` | Kamera-Steuerung (Touch, Maus, Tastatur) |
-| `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen) – ohne 3D, testbar |
+| `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen, Gebäude, Orte im Wald) – ohne 3D, testbar |
 | `assets/models/` | 3D-Modelle (siehe `CREDITS.md`) |
 | `vendor/` | Three.js (3D-Engine), lokal mitgeliefert |

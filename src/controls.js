@@ -108,5 +108,7 @@ export function createControls(camera, el, { bounds = 15, minDist = 7, maxDist =
     target, update,
     set onFirstInput(fn) { onFirst = fn; },
     get dist() { return dist; },
+    set dist(v) { dist = v; },
+    set angle(v) { az = v; },
   };
 }

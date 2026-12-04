@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { generateMap, rng, zoneAt, CAMP_R, SIZE } from './map.js';
 import { createControls } from './controls.js';
+import { TREES, treeMaterial, windTime } from './trees.js';
+import { buildStructures, MATERIALS } from './buildings.js';
 
 const $ = id => document.getElementById(id);
 
@@ -13,17 +15,17 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
-const FOG = 0x717c7c;
+const FOG = 0x8fa3a8;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(FOG);
-scene.fog = new THREE.FogExp2(FOG, 0.03);
+scene.fog = new THREE.FogExp2(FOG, 0.02);
 
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 200);
-const controls = createControls(camera, renderer.domElement);
+const controls = createControls(camera, renderer.domElement, { bounds: SIZE / 2 - 1, maxDist: 40 });
 
-scene.add(new THREE.HemisphereLight(0x9fb2c4, 0x3a3326, 0.95));
+scene.add(new THREE.HemisphereLight(0xb8d4ec, 0x4a3f2c, 1.25));
 // Tiefe Abendsonne aus Westen: lange Schatten, warmes Licht auf den Ruinen
-const sun = new THREE.DirectionalLight(0xffb27a, 3.1);
+const sun = new THREE.DirectionalLight(0xffc896, 3.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0004;
@@ -79,10 +81,11 @@ await Promise.all(MODELS.map(name => loader.loadAsync(`assets/models/${name}.glb
   g.scene.traverse(o => { if (o.isMesh) meshes[name] = o; });
 })));
 
-const texUrban = weather(meshes['pavement'].material.map, 0.32, 0.78, [1, 0.97, 0.92]);
+const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 0.92]);
 
 // ---------- Karte aus Kacheln ----------
-const cells = generateMap(7);
+const { cells, structures, pois } = generateMap(7);
+const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
 const byModel = {};
 for (const c of cells) if (c.model) (byModel[c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
 for (const [name, list] of Object.entries(byModel)) {
@@ -90,7 +93,19 @@ for (const [name, list] of Object.entries(byModel)) {
   const material = src.material.clone();
   material.map = texUrban;
   const flat = name === 'pavement' || name.startsWith('road');
-  instanced(src.geometry, material, list.map(m => m.multiply(src.matrixWorld)), null, { cast: !flat, receive: true });
+  const house = name.startsWith('building');
+  const mats = list.map(m => (house ? m.multiply(new THREE.Matrix4().makeScale(1, rand(0.95, 1.25), 1)) : m).multiply(src.matrixWorld));
+  // Häuser leicht unterschiedlich einfärben, damit die große Stadt nicht wie kopiert aussieht
+  const tints = house ? mats.map(() => [0xffffff, 0xffe2c8, 0xdce8ff, 0xffd2cc, 0xe4f2d2, 0xf2e8d0][Math.floor(R() * 6)]) : null;
+  instanced(src.geometry, material, mats, tints, { cast: !flat, receive: true });
+}
+
+// ---------- Eigene Gebäude: Hochhäuser, Wohnblocks, Einfamilienhäuser, Hütten, Camps ----------
+const built = buildStructures(structures, pois);
+for (const [k, geo] of Object.entries(built.geos)) {
+  const m = new THREE.Mesh(geo, MATERIALS[k]);
+  m.castShadow = m.receiveShadow = true;
+  scene.add(m);
 }
 
 // ---------- Boden: eine durchgehende Fläche mit Farbverläufen statt Kachelraster ----------
@@ -107,14 +122,15 @@ function pathDist(x, z) {
 }
 const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z * 1.3 - x * 0.4) * 0.3 + Math.sin((x + z) * 3.1) * 0.2;
 {
-  const geo = new THREE.PlaneGeometry(140, 140, 280, 280); geo.rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(200, 200, 400, 400); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
-  const grass = new THREE.Color(0x56703e), moss = new THREE.Color(0x3c4e2f), dry = new THREE.Color(0x7a7448), mud = new THREE.Color(0x5e4c3a), ashy = new THREE.Color(0x5a5a4c);
+  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), ashy = new THREE.Color(0x6e6e5c);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), n = noise(x, z), d = Math.hypot(x, z), zone = zoneAt(Math.round(x), Math.round(z));
     c.copy(grass).lerp(dry, THREE.MathUtils.clamp(n * 0.6 + 0.2, 0, 1) * 0.5);
     if (zone === 'forest' || Math.max(Math.abs(x), Math.abs(z)) > SIZE / 2) c.lerp(moss, 0.55 + n * 0.15);
-    if (zone === 'city') c.lerp(ashy, 0.6);
+    if (zone === 'city') c.lerp(ashy, cellAt.get(Math.round(x) + ',' + Math.round(z))?.garden ? 0.1 : 0.6);
+    for (const p of pois) c.lerp(mud, 0.75 * THREE.MathUtils.smoothstep(1.6 + n * 0.3, 0.9, Math.hypot(x - p.x, z - p.z))); // Lichtung um Hütten/Camps
     c.lerp(mud, THREE.MathUtils.smoothstep(CAMP_R + 0.4 + n * 0.3, CAMP_R - 0.4, d)); // festgetretene Erde in der Zuflucht
     c.lerp(mud, 0.8 * THREE.MathUtils.smoothstep(0.45, 0.15, pathDist(x, z) + n * 0.06)); // Trampelpfad
     c.toArray(col, i * 3);
@@ -124,57 +140,52 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   g.receiveShadow = true; scene.add(g);
 }
 
-// ---------- Bäume: dichter Nadelwald, dazwischen Laubbäume und abgestorbene Stämme ----------
+// ---------- Bäume: Fichten, Tannen, Eichen, Birken, ein paar Herbstbäume und tote Stämme ----------
 {
   const spots = [];
   for (const c of cells) for (let i = 0; i < (c.trees || 0); i++) {
-    const x = c.x + rand(-0.45, 0.45), z = c.z + rand(-0.45, 0.45);
+    const x = c.x + rand(-0.42, 0.42), z = c.z + rand(-0.42, 0.42);
     if (Math.hypot(x, z) > CAMP_R + 0.5 && pathDist(x, z) > 0.5) spots.push([x, z, c.zone]);
   }
   // Wald rund um die Karte, damit der Rand nie leer wirkt
-  for (let x = -30; x <= 30; x++) for (let z = -30; z <= 30; z++)
-    if (Math.max(Math.abs(x + 0.5), Math.abs(z + 0.5)) > SIZE / 2) for (let i = 0; i < 3; i++) if (R() < 0.75) spots.push([x + R(), z + R(), 'forest']);
+  const E2 = SIZE / 2 + 12;
+  for (let x = -E2; x < E2; x++) for (let z = -E2; z < E2; z++)
+    if (Math.max(Math.abs(x + 0.5), Math.abs(z + 0.5)) > SIZE / 2) for (let i = 0; i < 2; i++) if (R() < 0.8) spots.push([x + R(), z + R(), 'forest']);
 
-  const trunk = [], c1 = [], c2 = [], c3 = [], pineCol = [], crown = [], crownCol = [], dead = [];
+  const lists = {};
+  const add = (kind, variant, m, col) => { const k = kind + variant; (lists[k] ??= { geo: TREES[kind][variant], mats: [], cols: [] }).mats.push(m); lists[k].cols.push(col); };
   for (const [x, z, zone] of spots) {
-    const v = R(), h = zone === 'forest' ? rand(0.75, 1.45) : rand(0.55, 1.05);
-    if (v < (zone === 'forest' ? 0.75 : 0.35)) {           // Tanne
-      const w = h * rand(0.32, 0.4), yaw = rand(0, 6), col = new THREE.Color().setHSL(rand(0.27, 0.33), rand(0.25, 0.4), rand(0.17, 0.27));
-      trunk.push(mat4(x, h * 0.12, z, 0, 0, 0, 0.05 * h, h * 0.24, 0.05 * h));
-      c1.push(mat4(x, h * 0.42, z, 0, yaw, 0, w, h * 0.45, w));
-      c2.push(mat4(x, h * 0.64, z, 0, yaw + 1, 0, w * 0.75, h * 0.38, w * 0.75));
-      c3.push(mat4(x, h * 0.84, z, 0, yaw + 2, 0, w * 0.48, h * 0.3, w * 0.48));
-      pineCol.push(col);
-    } else if (v < 0.93) {                                  // Laubbaum
-      const r = h * rand(0.28, 0.36);
-      trunk.push(mat4(x, h * 0.2, z, 0, 0, 0, 0.05 * h, h * 0.4, 0.05 * h));
-      crown.push(mat4(x, h * 0.55, z, rand(0, 3), rand(0, 3), 0, r, r * rand(0.85, 1.1), r));
-      crownCol.push(new THREE.Color().setHSL(rand(0.13, 0.25), rand(0.3, 0.45), rand(0.22, 0.32)));
-    } else {                                                // abgestorbener Baum
-      dead.push(mat4(x, h * 0.35, z, rand(-0.12, 0.12), rand(0, 6), rand(-0.12, 0.12), 0.05 * h, h * 0.7, 0.05 * h));
+    const v = R(), forest = zone === 'forest';
+    const kind = forest
+      ? (v < 0.5 ? 'spruce' : v < 0.7 ? 'fir' : v < 0.87 ? 'oak' : v < 0.94 ? 'birch' : v < 0.97 ? 'autumn' : 'dead')
+      : (v < 0.25 ? 'spruce' : v < 0.62 ? 'oak' : v < 0.8 ? 'birch' : v < 0.9 ? 'autumn' : 'dead');
+    const h = forest ? rand(0.75, 1.25) : rand(0.6, 1.0), w = h * rand(0.85, 1.15);
+    const variant = Math.floor(R() * TREES[kind].length);
+    add(kind, variant, mat4(x, 0, z, rand(-0.04, 0.04), rand(0, 6.3), rand(-0.04, 0.04), w, h, w),
+      new THREE.Color().setHSL(rand(-0.02, 0.02) + 1, 0, 1).multiplyScalar(rand(0.85, 1.12)));
+  }
+  // Büsche
+  for (let i = 0; i < 5000; i++) {
+    const x = rand(-SIZE / 2 - 4, SIZE / 2 + 4), z = rand(-SIZE / 2 - 4, SIZE / 2 + 4), zone = zoneAt(Math.round(x), Math.round(z));
+    if (zone === 'city' && R() < 0.85 || Math.hypot(x, z) < CAMP_R + 0.4 || pathDist(x, z) < 0.4) continue;
+    if (R() < 0.35) { const r = rand(0.1, 0.22); add('bush', Math.floor(R() * 2), mat4(x, 0, z, 0, rand(0, 6), 0, r, r * rand(0.7, 1), r), new THREE.Color(1, 1, 1).multiplyScalar(rand(0.85, 1.1))); }
+  }
+  const tm = treeMaterial();
+  for (const { geo, mats, cols } of Object.values(lists)) instanced(geo, tm, mats, cols);
+
+  // Steine und Grasbüschel auf der Wiese
+  const rock = [], tuft = [], tuftCol = [];
+  for (let i = 0; i < 9000; i++) {
+    const x = rand(-SIZE / 2, SIZE / 2), z = rand(-SIZE / 2, SIZE / 2), zone = zoneAt(Math.round(x), Math.round(z));
+    if (zone === 'city' || Math.hypot(x, z) < CAMP_R + 0.3 || pathDist(x, z) < 0.35) continue;
+    if (R() < 0.05) { const r = rand(0.05, 0.14); rock.push(mat4(x, r * 0.3, z, rand(0, 3), rand(0, 3), rand(0, 3), r, r * 0.6, r)); }
+    else if (zone !== 'forest' || R() < 0.3) {
+      tuft.push(mat4(x, 0.04, z, rand(-0.2, 0.2), rand(0, 6), rand(-0.2, 0.2), rand(0.03, 0.05), rand(0.07, 0.14), rand(0.03, 0.05)));
+      tuftCol.push(new THREE.Color().setHSL(rand(0.18, 0.27), rand(0.4, 0.55), rand(0.28, 0.38)));
     }
   }
-  const bark = std(0x4a3a2a, { flatShading: true }), leaf = std(0xffffff, { flatShading: true });
-  const cone = new THREE.ConeGeometry(1, 1, 7);
-  instanced(new THREE.CylinderGeometry(0.6, 1, 1, 5), bark, [...trunk, ...dead]);
-  instanced(cone, leaf, c1, pineCol);
-  instanced(cone, leaf, c2, pineCol.map(c => c.clone().offsetHSL(0, 0, 0.03)));
-  instanced(cone, leaf, c3, pineCol.map(c => c.clone().offsetHSL(0, 0, 0.06)));
-  instanced(new THREE.IcosahedronGeometry(1, 0), leaf, crown, crownCol);
-
-  // Büsche, Steine und Grasbüschel beleben die Wiese
-  const bush = [], bushCol = [], rock = [], tuft = [];
-  for (let i = 0; i < 2600; i++) {
-    const x = rand(-22, 22), z = rand(-22, 22), zone = zoneAt(Math.round(x), Math.round(z)), d = Math.hypot(x, z);
-    if (zone === 'city' || d < CAMP_R + 0.3 || pathDist(x, z) < 0.35) continue;
-    const v = R();
-    if (v < 0.12) { const r = rand(0.08, 0.2); bush.push(mat4(x, r * 0.6, z, rand(0, 3), rand(0, 3), 0, r, r * 0.8, r)); bushCol.push(new THREE.Color().setHSL(rand(0.2, 0.3), 0.35, rand(0.18, 0.28))); }
-    else if (v < 0.16 && zone !== 'forest') { const r = rand(0.05, 0.14); rock.push(mat4(x, r * 0.3, z, rand(0, 3), rand(0, 3), rand(0, 3), r, r * 0.6, r)); }
-    else if (zone !== 'forest') tuft.push(mat4(x, 0.04, z, rand(-0.2, 0.2), rand(0, 6), rand(-0.2, 0.2), rand(0.03, 0.05), rand(0.06, 0.12), rand(0.03, 0.05)));
-  }
-  instanced(new THREE.IcosahedronGeometry(1, 0), leaf, bush, bushCol);
-  instanced(new THREE.DodecahedronGeometry(1, 0), std(0x7b7870, { flatShading: true }), rock);
-  instanced(new THREE.ConeGeometry(1, 1, 3), std(0x6a7a3e, { flatShading: true }), tuft, null, { cast: false });
+  instanced(new THREE.DodecahedronGeometry(1, 0), std(0x8a867c, { flatShading: true }), rock);
+  instanced(new THREE.ConeGeometry(1, 1, 3), std(0xffffff, { flatShading: true }), tuft, tuftCol, { cast: false });
 }
 
 // ---------- Verfall: Autowracks, Schutt, Unkraut ----------
@@ -194,6 +205,11 @@ instanced(new THREE.BoxGeometry(0.24, 0.12, 0.46), std(0xffffff, { roughness: 0.
 instanced(new THREE.BoxGeometry(0.21, 0.1, 0.24), std(0xffffff, { roughness: 0.6 }), carTop, carCol.map(c => new THREE.Color(c).multiplyScalar(0.7)));
 
 const rubble = [], rubbleCol = [];
+for (const [rx, rz, rr] of built.rubble) for (let i = 0; i < 40; i++) {
+  const a = rand(0, 7), d = rr * (0.6 + R() * 0.6), s = rand(0.04, 0.14);
+  rubble.push(mat4(rx + Math.cos(a) * d, s * 0.4, rz + Math.sin(a) * d, rand(0, 3), rand(0, 3), rand(0, 3), s, s * rand(0.5, 1), s));
+  rubbleCol.push(R() < 0.7 ? 0x8a867e : 0x9a7a62);
+}
 for (const c of cells) {
   const n = c.ruin ? 26 : c.model?.startsWith('road') ? (R() < 0.35 ? 3 : 0) : c.model === 'pavement' ? 2 : 0;
   for (let i = 0; i < n; i++) {
@@ -339,6 +355,7 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   controls.update(dt);
+  windTime.value = t;
 
   // Schattenbereich folgt der Kamera (auf Texel gerastert, damit Schatten nicht flimmern)
   const tx = controls.target, snap = 32 / 2048;
@@ -378,4 +395,7 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   $('load').classList.add('off');
   document.documentElement.dataset.ready = '1';
 }));
+// Startansicht per Adresse festlegen (zum Testen): index.html?cam=x,z,abstand,winkel
+const camParam = new URLSearchParams(location.search).get('cam');
+if (camParam) { const [x, z, d, a] = camParam.split(',').map(Number); controls.target.set(x, 0, z); if (d) controls.dist = d; if (a != null && !isNaN(a)) controls.angle = a; }
 controls.onFirstInput = () => setTimeout(() => $('hint').classList.add('off'), 1500);

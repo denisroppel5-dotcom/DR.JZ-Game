@@ -46,6 +46,32 @@ export const TYPES = {
                info: 'Findet Aufträge und neue Überlebende.' },
 };
 
+// Überlebende (ab Kapitel 7): Jeder isst und trinkt pro Minute etwas. Wer ein Bett hat, kann in einem
+// Gebäude arbeiten – jeder Arbeiter macht es um WORK schneller, höchstens MAX_WORKERS pro Gebäude.
+// Sind Nahrung oder Wasser leer, haben alle Hunger und die Arbeiter arbeiten nicht.
+export const EAT = { nahrung: 0.5, wasser: 0.5 };   // pro Person und Minute
+export const WORK = 0.25;
+export const MAX_WORKERS = 2;
+export const CAMP_BEDS = 3;                          // Schlafplätze am Lagerfeuer
+export const BEDS_PER_LEVEL = 3;                     // pro Stufe einer Unterkunft
+export const beds = s => CAMP_BEDS + s.buildings.filter(b => b.type === 'unterkunft').reduce((n, b) => n + BEDS_PER_LEVEL * b.level, 0);
+export const assigned = s => s.buildings.reduce((n, b) => n + (b.workers ?? 0), 0);
+export const freeWorkers = s => Math.max(0, Math.min(s.people ?? 0, beds(s)) - assigned(s));
+export const hungry = s => (s.people ?? 0) > 0 && (s.res.nahrung <= 0 || s.res.wasser <= 0);
+export const canWork = b => !!TYPES[b.type].makes && b.level >= 1;
+
+// Arbeiter in ein Gebäude schicken (delta = +1) oder herausholen (delta = -1)
+export function assign(s, id, delta) {
+  const b = s.buildings.find(b => b.id === id);
+  if (!b || !canWork(b)) return { ok: false, why: 'Hier kann niemand arbeiten' };
+  const w = (b.workers ?? 0) + delta;
+  if (w < 0) return { ok: false, why: 'Hier arbeitet niemand' };
+  if (w > MAX_WORKERS) return { ok: false, why: `Höchstens ${MAX_WORKERS} Arbeiter pro Gebäude` };
+  if (delta > 0 && freeWorkers(s) < delta) return { ok: false, why: (s.people ?? 0) > beds(s) ? 'Niemand frei – es fehlen Betten (Unterkunft bauen)' : 'Niemand frei' };
+  b.workers = w;
+  return { ok: true, building: b };
+}
+
 // Kosten und Bauzeit wachsen mit jeder Stufe
 export function cost(type, level) {
   const out = {};
@@ -54,17 +80,20 @@ export function cost(type, level) {
 }
 export const buildSeconds = (type, level) => Math.round(TYPES[type].secs * 1.8 ** (level - 1));
 
-// Produktion pro Minute eines Gebäudes auf einer Stufe (Stufe 0 = noch im Bau → nichts)
-export function production(type, level) {
+// Produktion pro Minute eines Gebäudes auf einer Stufe (Stufe 0 = noch im Bau → nichts), mit Arbeitern schneller
+export function production(type, level, workers = 0) {
   const out = {};
   if (level < 1) return out;
-  for (const [r, n] of Object.entries(TYPES[type].makes ?? {})) out[r] = Math.round(n * 1.5 ** (level - 1) * 10) / 10;
+  for (const [r, n] of Object.entries(TYPES[type].makes ?? {})) out[r] = Math.round(n * 1.5 ** (level - 1) * (1 + WORK * workers) * 10) / 10;
   return out;
 }
-// Summe aller Gebäude pro Minute
+// Was ein Gebäude gerade wirklich liefert (bei Hunger ohne Arbeiter)
+export const output = (s, b) => production(b.type, b.level, hungry(s) ? 0 : b.workers ?? 0);
+// Summe aller Gebäude pro Minute, abzüglich dessen, was die Überlebenden essen und trinken (kann negativ sein)
 export function rates(s) {
   const out = Object.fromEntries(RESOURCES.map(r => [r.id, 0]));
-  for (const b of s.buildings) for (const [r, n] of Object.entries(production(b.type, b.level))) out[r] += n;
+  for (const b of s.buildings) for (const [r, n] of Object.entries(output(s, b))) out[r] += n;
+  for (const [r, n] of Object.entries(EAT)) out[r] = Math.round((out[r] - n * (s.people ?? 0)) * 10) / 10;
   return out;
 }
 export const capacity = (s, r, hq = hqLevel(s)) => Math.round(STORAGE[r] * 1.6 ** (hq - 1));
@@ -74,6 +103,7 @@ export function createBase(now = Date.now()) {
     res: { ...START_RESOURCES },
     last: now,                       // bis wann die Produktion schon gutgeschrieben ist
     nextId: 2,
+    people: 0,                       // Überlebende, die essen und arbeiten (setzt die Story ab Kapitel 7)
     buildings: [{ id: 1, type: 'hq', x: 3.0, z: -1.2, rot: 3, level: 1, job: null, built: now }],
   };
 }
@@ -146,15 +176,20 @@ export function upgrade(s, id, now = Date.now(), speed = 1) {
   return { ok: true, building: b };
 }
 
-// Rohstoffe für die Zeit von s.last bis t gutschreiben (höchstens bis zum Lager-Limit)
+// Rohstoffe für die Zeit von s.last bis t gutschreiben (höchstens bis zum Lager-Limit, nie unter 0).
+// Wird dabei Nahrung oder Wasser leer, ändert sich ab diesem Moment alles (Hunger) → in Abschnitten rechnen.
 function produce(s, t) {
-  const min = Math.max(0, t - s.last) / 60000;
-  if (min > 0) {
+  for (let step = 0; step < 8 && s.last < t; step++) {
     const r = rates(s);
-    for (const k of Object.keys(r)) if (r[k]) {
+    let end = t;
+    for (const k of Object.keys(r)) if (r[k] < 0 && s.res[k] > 0) end = Math.min(end, s.last + s.res[k] / -r[k] * 60000);
+    const min = (end - s.last) / 60000;
+    for (const k of Object.keys(r)) {
       const cap = capacity(s, k);
-      if (s.res[k] < cap) s.res[k] = Math.min(cap, s.res[k] + r[k] * min);
+      if (r[k] > 0 && s.res[k] < cap) s.res[k] = Math.min(cap, s.res[k] + r[k] * min);
+      else if (r[k] < 0) s.res[k] = end === t ? Math.max(0, s.res[k] + r[k] * min) : Math.max(0, Math.round((s.res[k] + r[k] * min) * 1e6) / 1e6);
     }
+    s.last = end;
   }
   s.last = Math.max(s.last, t);
 }
@@ -200,10 +235,11 @@ export function load(text, now = Date.now()) {
     const res = {};
     for (const r of RESOURCES) res[r.id] = Math.max(0, num(d.res?.[r.id], START_RESOURCES[r.id]));
     const buildings = d.buildings.filter(b => TYPES[b.type] && Number.isFinite(b.x) && Number.isFinite(b.z))
-      .map(b => ({ ...b, rot: num(b.rot, 0) % 4, level: Math.min(MAX_LEVEL, Math.max(0, num(b.level, 1))), job: b.job && Number.isFinite(b.job.end) ? b.job : null }));
+      .map(b => ({ ...b, rot: num(b.rot, 0) % 4, level: Math.min(MAX_LEVEL, Math.max(0, num(b.level, 1))), job: b.job && Number.isFinite(b.job.end) ? b.job : null,
+        workers: Math.min(MAX_WORKERS, Math.max(0, Math.floor(num(b.workers, 0)))) }));
     if (!buildings.some(b => b.type === 'hq')) return null;
     const nextId = Math.max(num(d.nextId, 0), ...buildings.map(b => num(b.id, 0) + 1));
-    const s = { res, last: Math.min(num(d.last, now), now), nextId, buildings };
+    const s = { res, last: Math.min(num(d.last, now), now), nextId, people: Math.max(0, Math.floor(num(d.people, 0))), buildings };
     const ms = now - s.last;
     const { done, gained } = advance(s, now);
     return { state: s, away: { ms, done, gained } };

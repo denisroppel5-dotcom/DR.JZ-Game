@@ -143,3 +143,66 @@ test('Zeitanzeige', () => {
   assert.equal(formatTime(0.2), '0:01');
   assert.equal(formatTime(7800), '2 h 10 min');
 });
+
+// ---------- Kapitel 7: Überlebende essen, trinken, schlafen und arbeiten ----------
+import { EAT, WORK, MAX_WORKERS, CAMP_BEDS, BEDS_PER_LEVEL, beds, assigned, freeWorkers, hungry, assign } from '../src/base.js';
+const done = (s, type, x, z) => { const r = build(s, type, x, z, 0, { r: 9, blocked: [] }, T0); assert.ok(r.ok, r.why); tick(s, T0 + 1e7); s.res.nahrung = s.res.wasser = 200; return r.building; };
+
+test('Überlebende essen und trinken jede Minute, nie unter 0', () => {
+  const s = stocked(T0); s.people = 4; s.res.nahrung = 10; s.res.wasser = 100;
+  assert.equal(rates(s).nahrung, -EAT.nahrung * 4);
+  advance(s, T0 + 60e3);
+  assert.equal(s.res.nahrung, 10 - EAT.nahrung * 4);
+  advance(s, T0 + 3600e3);
+  assert.equal(s.res.nahrung, 0);
+  assert.ok(hungry(s));
+  const n = createBase(T0); assert.equal(rates(n).nahrung, 0);   // vor Kapitel 7: niemand isst
+});
+
+test('Betten: Lagerfeuer plus Unterkünfte; nur wer ein Bett hat, kann arbeiten', () => {
+  const s = stocked(T0); s.people = 9;
+  assert.equal(beds(s), CAMP_BEDS);
+  assert.equal(freeWorkers(s), CAMP_BEDS);
+  done(s, 'unterkunft', -2, 2.5);
+  assert.equal(beds(s), CAMP_BEDS + BEDS_PER_LEVEL);
+});
+
+test('Arbeiter machen Gebäude schneller, höchstens 2 pro Gebäude', () => {
+  const s = stocked(T0); s.people = 3;
+  const g = done(s, 'garten', -2, 2.5), w = done(s, 'brunnen', 2, 2.5), hq = s.buildings[0];
+  const base = production('garten', 1).nahrung;
+  assert.ok(assign(s, g.id, 1).ok);
+  assert.equal(rates(s).nahrung, Math.round((base * (1 + WORK) - EAT.nahrung * 3) * 10) / 10);
+  assert.ok(assign(s, g.id, 1).ok);
+  assert.match(assign(s, g.id, 1).why, /Höchstens/);
+  assert.ok(assign(s, w.id, 1).ok);
+  assert.equal(assigned(s), 3);
+  assert.match(assign(s, w.id, 1).why, /Niemand frei/);      // alle 3 Betten belegt
+  assert.equal(assign(s, hq.id, 1).ok, false);               // im Hauptquartier wird nichts hergestellt
+  assert.ok(assign(s, g.id, -1).ok);
+  assert.equal(freeWorkers(s), 1);
+  assert.equal(MAX_WORKERS, 2);
+});
+
+test('Hunger: Ist Nahrung leer, arbeitet niemand – offline genau ab dem Moment', () => {
+  const s = stocked(T0); s.people = 3;
+  const h = done(s, 'holz', -2, 2.5);
+  assign(s, h.id, 2);
+  s.res.nahrung = EAT.nahrung * 3 * 10; s.res.holz = 0; s.last = T0 + 1e7;  // reicht für genau 10 Minuten
+  advance(s, T0 + 1e7 + 30 * 60e3);
+  const per = production('holz', 1).nahrung ?? production('holz', 1).holz;
+  assert.equal(Math.round(s.res.holz), Math.round(10 * per * (1 + 2 * WORK) + 20 * per));
+  assert.equal(s.res.nahrung, 0);
+});
+
+test('Arbeiter und Überlebende werden gespeichert, Unsinn wird bereinigt', () => {
+  const s = stocked(T0); s.people = 9;
+  const g = done(s, 'garten', -2, 2.5); assign(s, g.id, 2);
+  const l = load(save(s), T0 + 1e7).state;
+  assert.equal(l.people, 9);
+  assert.equal(l.buildings.find(b => b.id === g.id).workers, 2);
+  const bad = JSON.parse(save(s)); bad.people = 'x'; bad.buildings[1].workers = 99;
+  const l2 = load(JSON.stringify(bad), T0 + 1e7).state;
+  assert.equal(l2.people, 0);
+  assert.equal(l2.buildings[1].workers, MAX_WORKERS);
+});

@@ -68,6 +68,12 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 @media (max-width:560px){.ninfo small{display:none}.res span{padding:3px 7px;font-size:12px}}
 .res span{cursor:pointer}.res small{display:block;font-size:10px;line-height:1;opacity:.7;text-align:center;margin-top:1px}
 .res span.full{background:rgba(160,80,20,.85)}
+/* Kapitel 7: Überlebende essen und arbeiten */
+.res span.empty{background:rgba(170,40,40,.9)}.res small.neg{color:#ff8d7a;opacity:1;font-weight:700}
+.crew{cursor:pointer}
+.work{display:flex;align-items:center;gap:8px;margin-top:5px}.work span{opacity:1!important;font-size:13px;font-weight:700}
+.work button{width:30px;height:30px;border-radius:50%;background:#4f9a4a;font-size:18px;font-weight:700;line-height:1}
+.work button:disabled{background:rgba(255,255,255,.12);opacity:.6}
 .card strong{color:#9fdc8a;font-weight:600}
 .pop{position:absolute;transform:translate(-50%,-100%);font-weight:800;font-size:15px;color:#fff3c4;text-shadow:0 1px 4px #000;animation:rise 1.6s ease-out forwards}
 @keyframes rise{from{opacity:0;margin-top:6px}15%{opacity:1}to{opacity:0;margin-top:-46px}}
@@ -112,7 +118,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 6 · Erkundung</span><i id="fps"></i></div>
+<div class="top"><b>Zuflucht</b><span>Etappe 7 · Mehr Mäuler</span><i id="fps"></i></div>
 <div id="hint">Ziehen: laufen · Zombies im Kreis werden automatisch geschlagen · 🔨 bauen</div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>

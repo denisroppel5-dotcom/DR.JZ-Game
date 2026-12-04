@@ -44,7 +44,7 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 
 - Beim ersten Start erzählt ein Fenster, wie alles begann. Danach führt **Lena** Schritt für Schritt durch das Spiel: laufen, Bau-Menü öffnen, Holzfällerhütte bauen, Brunnen bauen. Der Knopf, den man als Nächstes drücken soll, leuchtet.
 - Oben links steht das aktuelle **Kapitel** mit seinen Zielen. Antippen klappt die Liste zu oder auf.
-- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–6; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
+- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–7; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
 - Der Story-Fortschritt wird wie der Spielstand im Browser gespeichert. `?neu` startet beides von vorn.
 
 ## Kampf (Etappe 5)
@@ -64,6 +64,14 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - Jeder Schlag bringt etwas ins Lager. Nach ein paar Schlägen fällt der Baum (der Stumpf bleibt), der Felsen zerfällt zu Geröll, der Strauch ist leer. Nach **4–10 Minuten** wächst alles nach.
 - Später übernehmen Gebäude das Sammeln: Holzfällerhütte, **Steinbruch** ⛏️ (neu, ab Kapitel 3) und Gemüsegarten.
 - Ertrag, Schläge und Nachwachszeit stehen oben in `src/gather.js`.
+
+## Überlebende & Arbeiter (Etappe 7)
+
+- Ab **Kapitel 7 – Mehr Mäuler** leben neun Menschen in der Zuflucht. Jeder **isst und trinkt** pro Minute 0,5 🥫 und 0,5 💧. Oben in der Leiste steht, was pro Minute übrig bleibt – **rot**, wenn mehr verbraucht wird, als nachkommt.
+- **Betten:** 3 am Lagerfeuer, jede Unterkunft 3 pro Stufe. Nur wer ein Bett hat, kann arbeiten. Unten rechts steht, wie viele frei sind (Antippen zeigt Details).
+- **Arbeiter einteilen:** vor eine Holzfällerhütte, einen Steinbruch, Garten, Brunnen … stellen und auf **＋** tippen. Jeder Arbeiter macht das Gebäude **25 % schneller**, höchstens 2 pro Gebäude.
+- **Hunger:** Sind Nahrung oder Wasser leer, arbeitet niemand mehr (auch während das Spiel zu ist, ab genau diesem Moment). Dann helfen Beeren pflücken, Gärten bauen oder den Brunnen ausbauen.
+- Die Werte stehen oben in `src/base.js` (`EAT`, `WORK`, `MAX_WORKERS`, Betten).
 
 ## Erkundung (Etappe 6)
 

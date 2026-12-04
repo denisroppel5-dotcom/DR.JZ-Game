@@ -15,6 +15,8 @@ import { createFight } from './fight.js';
 import { createQuality } from './quality.js';
 import { createExplore } from './explore.js';
 import { towerSite, lootSpots } from './loot.js';
+import { createHarvest } from './harvest.js';
+import { harvestSpots, pathDist, STILL } from './gather.js';
 
 const $ = id => document.getElementById(id);
 
@@ -173,6 +175,9 @@ const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
 // Kapitel 6: Der alte Wasserturm steht im Norden der Stadt (statt eines Wohnblocks), dazu Kisten zum Durchsuchen
 const site = towerSite(structures);
 const lootAt = lootSpots({ cells, pois }, site);
+// Sammelstellen: Bäume zum Fällen, Felsen, Beerensträucher (harvest.js) – dort keine Deko-Bäume/-Büsche
+const nodes = harvestSpots({ pois });
+const nearNode = (x, z, d) => nodes.some(n => Math.abs(n.x - x) < d && Math.abs(n.z - z) < d && Math.hypot(n.x - x, n.z - z) < d);
 // Keine Graslücken in der Stadt: jedes leere Stadtfeld wird Gehweg
 for (const c of cells) if (c.zone === 'city' && !c.model) { c.model = 'pavement'; c.k = 0; }
 const byModel = {};
@@ -219,16 +224,7 @@ for (const [k, geo] of Object.entries(built.geos)) {
 
 // ---------- Boden: eine durchgehende Fläche mit Farbverläufen statt Kachelraster ----------
 // Trampelpfad vom Tor der Zuflucht zur Stadt
-const PATH = [[-2.2, -2.2], [-3.2, -3.6], [-4.6, -4.4], [-6, -6]];
-function pathDist(x, z) {
-  let best = 9;
-  for (let i = 1; i < PATH.length; i++) {
-    const [ax, az] = PATH[i - 1], [bx, bz] = PATH[i], dx = bx - ax, dz = bz - az;
-    const t = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
-    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
-  }
-  return best;
-}
+// (Verlauf des Pfads und pathDist stehen in gather.js)
 const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z * 1.3 - x * 0.4) * 0.3 + Math.sin((x + z) * 3.1) * 0.2;
 {
   const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), gravel = new THREE.Color(0x77736a);
@@ -266,7 +262,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   const spots = [];
   for (const c of cells) for (let i = 0; i < (c.trees || 0); i++) {
     const x = c.x + rand(-0.42, 0.42), z = c.z + rand(-0.42, 0.42);
-    if (Math.hypot(x, z) > CAMP_R + 0.5 && pathDist(x, z) > 0.5) spots.push([x, z, c.zone]);
+    if (Math.hypot(x, z) > CAMP_R + 0.5 && pathDist(x, z) > 0.5 && !nearNode(x, z, 0.6)) spots.push([x, z, c.zone]);
   }
   // Wald rund um die Karte, damit der Rand nie leer wirkt
   const E2 = SIZE / 2 + 12;
@@ -287,7 +283,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   const BUSH = ['nature/Bush', 'nature/Bush_Large', 'nature/Bush_Small', 'nature/Bush_Flowers'];
   for (let i = 0; i < 5000; i++) {
     const x = rand(-SIZE / 2 - 4, SIZE / 2 + 4), z = rand(-SIZE / 2 - 4, SIZE / 2 + 4), zone = zoneAt(Math.round(x), Math.round(z));
-    if (zone === 'city' && R() < 0.85 || Math.hypot(x, z) < CAMP_R + 0.4 || pathDist(x, z) < 0.4) continue;
+    if (zone === 'city' && R() < 0.85 || Math.hypot(x, z) < CAMP_R + 0.4 || pathDist(x, z) < 0.4 || nearNode(x, z, 0.35)) continue;
     if (R() < 0.35) place(BUSH[Math.floor(R() * 4)], mat4(x, 0, z, 0, rand(0, 6), 0, M * rand(0.7, 1.2)));
   }
   // Steine, Grasbüschel und Blumen auf der Wiese
@@ -537,7 +533,11 @@ story = createStoryUI({ base, fresh: params.has('neu') });
 const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill() });
 // Erkundung: Kisten, Wasserturm, Pfeil zum Ziel, Familie Petrov
 const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, human: infected, spots: lootAt, tower: site, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
-if (params.has('debug')) window.zuflucht = { explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+// Sammeln: Bäume fällen, Felsen abschlagen, Beeren pflücken
+const harvest = createHarvest({ scene, world, player, zombies, camera, base, qparts, nodes, fresh: params.has('neu'),
+  models: { baum: ['PineTree_1', 'PineTree_3', 'PineTree_5', 'NormalTree_5', 'BirchTree_4', 'MapleTree_4'].map(n => 'nature/' + n), fels: [1, 2, 3, 4, 5].map(i => 'nature/Rock_' + i), busch: ['nature/Bush_Flowers', 'nature/Bush'] },
+  scale: { baum: v => M * (1.2 + (v * 7 % 1) * 0.4), fels: v => M * (2.6 + (v * 7 % 1) * 1.2), busch: v => M * (1.1 + (v * 7 % 1) * 0.3) } });
+if (params.has('debug')) window.zuflucht = { harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {
@@ -558,11 +558,12 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const [mx, mz] = controls.move();
   const { hit } = player.update(dt, mx, mz);
+  const ml = Math.hypot(mx, mz);
   fight.update(dt, hit);
+  harvest.update(dt, hit, ml > STILL);
   explore.update(dt);
   zombies.update(dt, player.position, !player.dead, fight.bite);
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
-  const ml = Math.hypot(mx, mz);
   controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);
   controls.update(dt, player.position);
   base.update();

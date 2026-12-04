@@ -28,15 +28,15 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 ## Bauen (Etappe 2)
 
 - 🔨 antippen, Gebäude wählen. Die Vorschau steht vor der Spielfigur und wandert beim Laufen mit: **grün** = passt, **rot** = passt nicht.
-- Bauen kostet Rohstoffe (🪵 Holz, 🔩 Schrott, 🥫 Nahrung, 💧 Wasser, 💊 Medizin) und dauert. Es gibt **2 Bautrupps**, also höchstens 2 Baustellen gleichzeitig.
+- Bauen kostet Rohstoffe (🪵 Holz, 🪨 Stein, 🔩 Schrott, 🥫 Nahrung, 💧 Wasser, 💊 Medizin) und dauert. Es gibt **2 Bautrupps**, also höchstens 2 Baustellen gleichzeitig.
 - Steht man vor einem fertigen Gebäude, kann man es **verbessern** (bis Stufe 5). Kein Gebäude kann höher sein als das **Hauptquartier**; mit jeder HQ-Stufe darf man auch mehr Hütten, Gärten usw. bauen.
 
 ## Rohstoffe & Offline (Etappe 3)
 
 - Fertige Gebäude **produzieren** jede Minute Rohstoffe – auch wenn das Spiel zu ist:
-  Holzfällerhütte 🪵, Schrottplatz 🔩, Gemüsegarten 🥫, Brunnen 💧, Krankenstation 💊. Jede Stufe liefert 1,5× so viel.
+  Holzfällerhütte 🪵, Steinbruch 🪨, Schrottplatz 🔩, Gemüsegarten 🥫, Brunnen 💧, Krankenstation 💊. Jede Stufe liefert 1,5× so viel.
 - Oben rechts steht unter jedem Rohstoff, wie viel pro Minute dazukommt. Über den Gebäuden steigt ab und zu „+4 🪵“ auf.
-- Das **Lager** ist begrenzt (anfangs 1000 Holz/Schrott, 600 Nahrung/Wasser, 150 Medizin) und wächst mit dem Hauptquartier. Ist ein Rohstoff voll, wird er orange und es kommt nichts mehr dazu. Antippen zeigt alle Lager-Grenzen.
+- Das **Lager** ist begrenzt (anfangs 1000 Holz/Stein/Schrott, 600 Nahrung/Wasser, 150 Medizin) und wächst mit dem Hauptquartier. Ist ein Rohstoff voll, wird er orange und es kommt nichts mehr dazu. Antippen zeigt alle Lager-Grenzen.
 - Beim nächsten Öffnen zeigt **„Willkommen zurück!“**, wie lange man weg war, was dazugekommen ist und was fertig gebaut wurde – auch wenn die App am Handy nur im Hintergrund war.
 - Gespeichert wird im Browser (alle 5 Sekunden und beim Schließen). Achtung: Browserdaten löschen = Spielstand weg.
 
@@ -56,6 +56,14 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - Bei 0 Leben stürzt du: Lena und Kurt bringen dich zurück in die Zuflucht, du stehst mit 60 Leben wieder auf.
 - Besiegte Zombies bleiben liegen und kommen nach etwa einer Minute wieder (nur, wenn du nicht in der Nähe bist).
 - Die Werte (Schaden, Angriffsradius `reach`, Ausholzeit …) stehen oben in `src/combat.js`.
+
+## Sammeln von Hand
+
+- Man startet mit **leerem Lager**. Alles muss erst draußen gesammelt werden – gleich vor dem Tor gibt es genug für den Anfang.
+- **Bäume** 🪵, **Felsen** 🪨 und **Beerensträucher** 🥫 mit einem hellen Kreis am Boden kann man ernten: daneben stellen und **stehen bleiben**, die Figur schlägt von selbst zu (wie beim Kampf; ist ein Zombie nah, kämpft sie zuerst).
+- Jeder Schlag bringt etwas ins Lager. Nach ein paar Schlägen fällt der Baum (der Stumpf bleibt), der Felsen zerfällt zu Geröll, der Strauch ist leer. Nach **4–10 Minuten** wächst alles nach.
+- Später übernehmen Gebäude das Sammeln: Holzfällerhütte, **Steinbruch** ⛏️ (neu, ab Kapitel 3) und Gemüsegarten.
+- Ertrag, Schläge und Nachwachszeit stehen oben in `src/gather.js`.
 
 ## Erkundung (Etappe 6)
 
@@ -110,6 +118,9 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/base3d.js` | Aussehen der baubaren Gebäude, Gerüste, grüne/rote Vorschau |
 | `src/building.js` | Bau-Menü, Platzieren, Verbessern, Bau-Timer, Rohstoffleiste, „Willkommen zurück“ |
 | `src/zombies.js` | Zombies (infizierte Menschen, 14 Outfits): Aussehen, Haltung, schlurfen umher, folgen dir |
+| `src/gather.js` | Sammeln von Hand: Orte der Bäume/Felsen/Sträucher, Ertrag, Nachwachsen – testbar |
+| `src/harvest.js` | Sammeln im Spiel: zuschlagen, Baum fällt, Felsen zerfällt, Beeren verschwinden, Nachwachsen |
+| `src/hud.js` | Kleine Helfer für Anzeigen (Element bauen, aufsteigende „+5 🪵“) |
 | `src/loot.js` | Kisten: wo sie stehen, was drin ist, wann sie wieder voll sind; Ort des Wasserturms – testbar |
 | `src/explore.js` | Erkundung im Spiel: Kisten durchsuchen, SOS-Licht, Pfeil zum Ziel, Familie Petrov |
 | `src/story.js` | Story: Kapitel, Ziele, Belohnungen – testbar |

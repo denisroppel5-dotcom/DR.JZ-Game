@@ -5,34 +5,47 @@ import { createBase, build, tick, upgrade, TYPES, capacity } from '../src/base.j
 
 const AREA = { r: 4.3, blocked: [] };
 const T0 = 1_000_000;
-const rich = s => { s.res = { holz: 900, schrott: 900, nahrung: 500, wasser: 500, medizin: 140 }; return s; };
+const rich = s => { s.res = { holz: 900, stein: 900, schrott: 900, nahrung: 500, wasser: 500, medizin: 140 }; return s; };
 
 test('Tutorial: Schritte nacheinander, Ereignisse zählen', () => {
   const st = createStory(), base = createBase(T0);
   assert.equal(status(st, base).current, 0);
   event(st, 'moved');
-  assert.equal(status(st, base).current, 1);
+  assert.equal(status(st, base).current, 1);                     // leeres Lager: erst Holz sammeln
   assert.equal(event(st, 'moved'), false);                       // zweimal zählt nicht doppelt
-  event(st, 'menu'); event(st, 'pick:holz');
+  base.res.holz = 30;
+  assert.equal(status(st, base).current, 2);                     // dann Stein
+  base.res.stein = 10;
   assert.equal(status(st, base).current, 3);
-  build(base, 'holz', -2, 1, 0, AREA, T0);
-  assert.equal(status(st, base).current, 4);                     // Bau begonnen, wartet auf Fertigstellung
-  tick(base, T0 + 1e9);
+  event(st, 'menu'); event(st, 'pick:holz');
   assert.equal(status(st, base).current, 5);
+  assert.ok(build(base, 'holz', -2, 1, 0, AREA, T0).ok);         // genau genug gesammelt
+  assert.equal(status(st, base).current, 6);                     // Bau begonnen, wartet auf Fertigstellung
+  tick(base, T0 + 1e9);
+  assert.equal(status(st, base).current, 7);
 });
 
 test('alter Spielstand: späteres Ziel erfüllt → frühere Tutorial-Schritte gelten als erledigt', () => {
-  const st = createStory(), base = createBase(T0);
+  const st = createStory(), base = rich(createBase(T0));
   build(base, 'brunnen', -2, 1, 0, AREA, T0); tick(base, T0 + 1e9);
+  base.res = { holz: 0, stein: 0, schrott: 0, nahrung: 0, wasser: 0, medizin: 0 };   // alles verbaut
   const s = status(st, base);
-  assert.equal(s.current, 7);                                    // nur noch "vor ein Gebäude stellen"
-  assert.ok(s.goals.slice(0, 7).every(g => g.done));
+  assert.equal(s.current, 9);                                    // nur noch "vor ein Gebäude stellen"
+  assert.ok(s.goals.slice(0, 9).every(g => g.done));
+});
+
+test('Im Tutorial überspringt viel Stein nicht das Holzsammeln', () => {
+  const st = createStory(), base = createBase(T0);
+  event(st, 'moved'); event(st, 'menu');
+  base.res.stein = 50; base.res.holz = 20;
+  assert.equal(status(st, base).current, 1);
 });
 
 test('Kapitel abschließen gibt die Belohnung (nie über das Lager hinaus) und startet das nächste', () => {
   const st = createStory(), base = createBase(T0);
   assert.equal(claim(st, base), null);                           // noch nicht fertig
   for (const e of ['moved', 'menu', 'pick:holz', 'near']) event(st, e);
+  Object.assign(base.res, { holz: 200, stein: 100 });          // vorher gesammelt
   build(base, 'holz', -2, 1, 0, AREA, T0); build(base, 'brunnen', -2, -1, 0, AREA, T0); tick(base, T0 + 1e9);
   base.res.holz = capacity(base, 'holz') - 10;
   const r = claim(st, base);

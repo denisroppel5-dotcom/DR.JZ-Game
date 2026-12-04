@@ -6,11 +6,11 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { RESOURCES, capacity } from './base.js';
 import { PLAYER } from './combat.js';
 import { recolor } from './zombies.js';
+import { el, createPops } from './hud.js';
 import { SEARCH, REACH, TOWER_AREA, createLoot, loadLoot, saveLoot, ready, take, roll, danger } from './loot.js';
 
 const KEY = 'zuflucht.loot.v1';
 const ICON = Object.fromEntries(RESOURCES.map(r => [r.id, r.icon]));
-const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
 
 // SOS im Morsecode: kurz = 1 Takt an, lang = 3 Takte an, dazwischen aus; danach eine Pause
 const SOS = (() => {
@@ -43,22 +43,8 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
   // ---------- Fortschritt beim Durchsuchen, aufsteigende Beute ----------
-  const ui = document.body.appendChild(el('div', 'fx'));
-  const ring = ui.appendChild(el('div', 'srch off', '<i></i><span></span>'));
-  const V = new THREE.Vector3();
-  const toScreen = (x, y, z) => {
-    V.set(x, y, z).project(camera);
-    return V.z < 1 && Math.abs(V.x) < 1.05 && Math.abs(V.y) < 1.05 ? [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight] : null;
-  };
-  function pop(x, z, text, delay = 0) {
-    setTimeout(() => {
-      const s = toScreen(x, 0.4, z);
-      if (!s) return;
-      const p = ui.appendChild(el('div', 'pop', text));
-      p.style.left = s[0] + 'px'; p.style.top = s[1] + 'px';
-      setTimeout(() => p.remove(), 1600);
-    }, delay);
-  }
+  const { layer, toScreen, pop } = createPops(camera);
+  const ring = layer.appendChild(el('div', 'srch off', '<i></i><span></span>'));
 
   let searching = null, progress = 0;
   function open(spot) {
@@ -70,7 +56,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       if (add >= 1) added.push(`+${Math.floor(add)} ${ICON[r]}`);
     }
     base.refresh();
-    added.forEach((t, i) => pop(spot.x, spot.z, t, i * 220));
+    added.forEach((t, i) => pop(spot.x, 0.4, spot.z, t, i * 220));
     base.say(added.length ? `📦 Kiste durchsucht: ${added.join('  ')}` : '📦 Kiste durchsucht – aber das Lager ist voll');
     story.loot();
   }

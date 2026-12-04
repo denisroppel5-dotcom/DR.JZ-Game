@@ -1,0 +1,75 @@
+// Erkundung: Kisten zum Durchsuchen in der Stadt, im Wald und am Wasserturm, dazu der Ort des Wasserturms.
+// Reine Logik ohne Three.js/Browser → mit `node --test` prüfbar. Das Aussehen steckt in explore.js.
+import { rng, downtown } from './map.js';
+
+export const SEARCH = 1.4;          // Sekunden neben einer Kiste stehen, bis sie durchsucht ist
+export const REACH = 0.34;          // so nah muss man an der Kiste stehen
+export const DANGER = 1.1;          // ist ein lebender Zombie so nah, wird nicht gesucht
+export const REFILL = 40 * 60e3;    // nach 40 Minuten (echte Zeit) ist eine Kiste wieder voll
+export const TOWER_AREA = 3.2;      // um den Wasserturm herum: hier stehen die Wachen
+
+// Was in einer Kiste steckt: [Rohstoff, min, max]. Je tiefer in der Stadt, desto mehr (Faktor bei 'stadt').
+export const LOOT = {
+  wald:  { name: 'Vorratskiste', items: [['holz', 15, 35], ['nahrung', 8, 20], ['medizin', 0, 3]] },
+  stadt: { name: 'Kiste',        items: [['schrott', 12, 30], ['nahrung', 5, 15], ['wasser', 5, 15], ['medizin', 0, 2]] },
+  turm:  { name: 'Petrovs Vorräte', items: [['schrott', 30, 50], ['wasser', 20, 35], ['medizin', 3, 6]] },
+};
+
+// Ort des alten Wasserturms: der große Wohnblock, der dem Punkt im Norden von Velden am nächsten liegt.
+// main.js baut dort statt des Blocks den Turm.
+export function towerSite(structures, at = [2, -22]) {
+  const blocks = structures.filter(s => s.type === 'block' && s.d > 1 && !s.ruin);
+  const s = blocks.reduce((a, b) => (Math.hypot(b.x - at[0], b.z - at[1]) < Math.hypot(a.x - at[0], a.z - at[1]) ? b : a));
+  return { x: s.x, z: s.z, structure: s };
+}
+
+// Alle Kisten der Karte: { id, x, z, kind, rich }. Gleicher Startwert = gleiche Kisten (beide sehen dieselbe Welt).
+export function lootSpots({ cells, pois }, tower, seed = 11) {
+  const r = rng(seed), spots = [];
+  const add = (x, z, kind, rich = 1) => spots.push({ id: spots.length, x: +x.toFixed(2), z: +z.toFixed(2), kind, rich });
+  // Wald: an jeder Hütte und jedem Camp eine Kiste, am Rand der Lichtung
+  for (const p of pois) { const a = r() * Math.PI * 2; add(p.x + Math.cos(a) * 0.75, p.z + Math.sin(a) * 0.75, 'wald'); }
+  // Stadt: in Gassen und neben Autowracks, mit Abstand zueinander; im Zentrum ergiebiger
+  const city = cells.filter(c => (c.alley || c.wreck) && Math.hypot(c.x - tower.x, c.z - tower.z) > TOWER_AREA + 1);
+  for (let tries = 0; tries < 2000 && spots.length < pois.length + 22; tries++) {
+    const c = city[Math.floor(r() * city.length)];
+    if (spots.some(s => Math.hypot(s.x - c.x, s.z - c.z) < 5)) continue;
+    const o = c.wreck ? 0.32 : 0.2;  // neben das Wrack, nicht darauf
+    add(c.x + (r() < 0.5 ? -o : o), c.z + (r() < 0.5 ? -o : o), 'stadt', 1 + Math.max(0, Math.min(1, downtown(c.x, c.z) / 25)));
+  }
+  // Am Wasserturm: die Vorräte der Petrovs
+  for (let i = 0; i < 2; i++) add(tower.x + (i ? 1.15 : -1.15), tower.z + 1.2, 'turm');
+  return spots;
+}
+
+// Inhalt einer Kiste würfeln. rand() liefert 0…1.
+export function roll(spot, rand = Math.random) {
+  const got = {};
+  for (const [res, lo, hi] of LOOT[spot.kind].items) {
+    const n = Math.round((lo + rand() * (hi - lo)) * spot.rich);
+    if (n > 0) got[res] = n;
+  }
+  return got;
+}
+
+// Gespeicherter Stand: wann welche Kiste durchsucht wurde
+export const createLoot = () => ({ v: 1, taken: {} });
+export const ready = (st, id, now = Date.now()) => !(now - (st.taken[id] ?? -Infinity) < REFILL);
+export function take(st, id, now = Date.now()) {
+  if (!ready(st, id, now)) return false;
+  st.taken[id] = now;
+  return true;
+}
+export const saveLoot = st => JSON.stringify(st);
+export function loadLoot(text) {
+  try {
+    const d = JSON.parse(text);
+    if (d?.v !== 1 || typeof d.taken !== 'object' || !d.taken) return null;
+    const taken = {};
+    for (const [k, t] of Object.entries(d.taken)) if (Number.isFinite(t)) taken[k] = t;
+    return { v: 1, taken };
+  } catch { return null; }
+}
+
+// Ist ein lebender Zombie so nah, dass man nicht in Ruhe suchen kann?
+export const danger = (x, z, zombies, r = DANGER) => zombies.some(q => !q.dead && Math.hypot(q.x - x, q.z - z) < r);

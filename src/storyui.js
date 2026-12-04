@@ -2,7 +2,7 @@
 // Tipps der Figuren (Lena, Kurt, Emil) und leuchtende Knöpfe, damit man sieht, was als Nächstes zu tun ist.
 // Die Regeln (Kapitel, Ziele, Belohnungen) stehen in story.js.
 import { RESOURCES } from './base.js';
-import { createStory, status, event, kill, claim, saveStory, loadStory } from './story.js';
+import { createStory, status, event, kill, loot, claim, saveStory, loadStory, CHAPTERS } from './story.js';
 
 const KEY = 'zuflucht.story.v1';
 const ICON = Object.fromEntries(RESOURCES.map(r => [r.id, r.icon]));
@@ -31,16 +31,16 @@ export function createStoryUI({ base, fresh = false }) {
     const c = s.chapter;
     if (!c) {
       panel.classList.remove('off');
-      panel.innerHTML = '<div class="ghead">📖 Fortsetzung folgt …</div><div class="gtip">Ihr wartet auf das nächste Lebenszeichen vom Leuchtturm. Baue die Zuflucht weiter aus.</div>';
+      panel.innerHTML = '<div class="ghead">📖 Fortsetzung folgt …</div><div class="gtip">Die nächsten Kapitel sind in Arbeit. Bis dahin: Baue die Zuflucht aus und durchsuche Kisten in der Stadt.</div>';
       return;
     }
     const n = s.goals.filter(g => g.done).length, cur = s.goals[s.current];
-    const key = [st.ch, s.current, n, collapsed, st.kills].join('|');
+    const key = [st.ch, s.current, n, collapsed, st.kills, st.loots].join('|');
     if (key === panelKey) return;
     panelKey = key;
     // Im Tutorial nur den aktuellen Schritt zeigen (kleines Fenster, damit das Bau-Menü frei bleibt), sonst alle Ziele
     const list = s.goals.filter(g => !c.tutorial || g === cur)
-      .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}${g.kills && !g.done ? ` (${st.kills}/${g.kills})` : ''}</li>`).join('');
+      .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}${g.kills && !g.done ? ` (${st.kills}/${g.kills})` : ''}${g.loots && !g.done ? ` (${st.loots ?? 0}/${g.loots})` : ''}</li>`).join('');
     const tip = cur?.tip ? `<div class="gtip"><b>${c.who}:</b> ${cur.tip}</div>` : '';
     panel.innerHTML = `<div class="ghead">📖 Kapitel ${st.ch + 1} · ${c.title}<span>${n}/${s.goals.length} ${collapsed ? '▾' : '▴'}</span></div>` +
       (collapsed ? (cur ? `<ul><li class="now">▸ ${cur.text}</li></ul>` : '') : `<ul>${list}</ul>${tip}`);
@@ -81,6 +81,17 @@ export function createStoryUI({ base, fresh = false }) {
     event(name) { if (event(st, name)) { persist(); check = 1; } },
     // ein Zombie wurde besiegt (zählt für Ziele wie „Besiege 3 Infizierte“)
     kill() { kill(st); persist(); check = 1; },
+    // eine Kiste wurde durchsucht
+    loot() { loot(st); persist(); check = 1; },
+    // Kennung des laufenden Kapitels (null nach dem letzten) und ob etwas schon passiert ist
+    get chapter() { return st.introSeen ? CHAPTERS[st.ch]?.id ?? null : null; },
+    seen: name => st.seen.includes(name),
+    // Wohin der Pfeil am Boden zeigen soll ('turm', 'camp' oder null)
+    get target() {
+      if (open || !st.introSeen) return null;
+      const s = status(st, base.state);
+      return s.goals?.find(g => !g.done && g.to)?.to ?? null;
+    },
     // jedes Bild; moving = Spielfigur läuft gerade
     update(dt, moving) {
       if (moving && (walked += dt) > 1.2) this.event('moved');

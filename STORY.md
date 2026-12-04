@@ -1,7 +1,7 @@
 # Zuflucht – Die Geschichte
 
 Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die Figuren sind und wohin die Reise geht.
-**Spielbar** sind bisher Kapitel 1–5 (Akt I). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
+**Spielbar** sind bisher Kapitel 1–6 (Akt I und der Anfang von Akt II). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
 
 ## Die Welt
 
@@ -18,6 +18,7 @@ Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die 
 | **Lena** | Junge Sanitäterin, hat dich gefunden | Erklärt das Spiel (Tutorial), kümmert sich um Verletzte und Medizin |
 | **Kurt** | Alter Förster, mürrisch, kennt jeden Baum | Holz, Nahrung, Verteidigung; sieht Gefahren früh |
 | **Emil** | Elektriker, kommt in Kapitel 3 verletzt zur Zuflucht | Technik: Funkturm, Strom, später Fahrzeuge |
+| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt |
 | **Mara** | Stimme aus dem Funkgerät, Leuchtturm Nordkap | Ziel der Reise, Auftraggeberin in Akt III |
 | **Die Infizierten** | Ehemalige Bewohner von Velden: Bauarbeiter, Polizisten, Ärztinnen, Köche … | Gegner; werden nachts mehr und ziehen in Horden umher |
 
@@ -33,13 +34,13 @@ Ziel: aus einem Lagerfeuer eine funktionierende Zuflucht machen und ein Lebensze
 | 4 | Augen in der Dunkelheit | Wachturm, Werkstatt, Hauptquartier Stufe 3 | 🔩 200, 🪵 100 | Spuren am Zaun. Vom Wachturm sieht man ein SOS-Licht auf dem Wasserturm. |
 | 5 | Das Signal | Funkturm, Brunnen Stufe 2, 300 Schrott lagern | 🔩 150, 💊 20 | Mara meldet sich vom Leuchtturm Nordkap: Es gibt einen Weg, das Fieber aufzuhalten. Dann bricht die Verbindung ab. |
 
-## Akt II – Velden (geplant)
+## Akt II – Velden (Kapitel 6 spielbar, Rest geplant)
 
 Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehen. Braucht neue Spielteile: **Erkundungen**, **mehr Waffen und Gegnerarten** (der Nahkampf mit dem Nagelschläger ist schon spielbar), **Überlebende als Arbeiter**, **Tag und Nacht**.
 
 | Kapitel | Titel | Idee | Neue Spielteile |
 |---|---|---|---|
-| 6 | Der Wasserturm | Wer hat das SOS gefunkt? Expedition zum Wasserturm im Norden der Stadt. Dort: die Familie Petrov, eingeschlossen seit Wochen. | Erkundung in die Stadt, Kisten durchsuchen, erste Waffe aus der Werkstatt |
+| 6 ✅ | Der Wasserturm *(spielbar)* | Wer hat das SOS gefunkt? Expedition zum Wasserturm im Norden der Stadt. Ziele: 3 Kisten durchsuchen, den Turm erreichen, die Infizierten dort vertreiben, die Familie Petrov zur Zuflucht bringen. Belohnung: 🔩 150, 🥫 100, 💊 15. | Kisten durchsuchen, Pfeil zum Ziel, Begleiter folgen dir (erste Waffe aus der Werkstatt kommt später) |
 | 7 | Mehr Mäuler | Mit den Petrovs sind es zehn Leute. Jeder braucht Essen, Wasser, ein Bett. | Überlebende als Arbeiter (Gebäude laufen schneller), Verbrauch von Nahrung/Wasser |
 | 8 | Die lange Nacht | Kurts Warnung wird wahr: Eine Horde zieht auf die Zuflucht zu. | Tag/Nacht, Horden-Angriff, Wachtürme und Palisade verteidigen |
 | 9 | Die Apotheke | Lenas Medizin wird knapp. In der Innenstadt gibt es eine Apotheke – mitten im dichtesten Zombie-Gebiet. | Gefährliche Erkundung, Verletzungen, Krankenstation heilt |

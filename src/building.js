@@ -273,6 +273,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
     get placing() { return placing; },
     // nach Änderungen von außen (z. B. Story-Belohnung): Leiste neu zeichnen und speichern
     refresh() { renderRes(true); persist(); },
+    say,  // kurze Meldung oben in der Mitte
     update() {
       const now = Date.now();
       const { done } = advance(state, now);

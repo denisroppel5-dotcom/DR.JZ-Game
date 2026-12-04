@@ -1,0 +1,218 @@
+// Erkundung im Spiel (Kapitel 6): Kisten durchsuchen, der Wasserturm mit seinem SOS-Licht, ein Pfeil am Boden,
+// der zum aktuellen Ziel zeigt, und die Familie Petrov, die einem nach der Befreiung zur Zuflucht folgt.
+// Die Regeln (wo Kisten stehen, was drin ist, wann sie wieder voll sind) stehen in loot.js.
+import * as THREE from 'three';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { RESOURCES, capacity } from './base.js';
+import { PLAYER } from './combat.js';
+import { recolor } from './zombies.js';
+import { SEARCH, REACH, TOWER_AREA, createLoot, loadLoot, saveLoot, ready, take, roll, danger } from './loot.js';
+
+const KEY = 'zuflucht.loot.v1';
+const ICON = Object.fromEntries(RESOURCES.map(r => [r.id, r.icon]));
+const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
+
+// SOS im Morsecode: kurz = 1 Takt an, lang = 3 Takte an, dazwischen aus; danach eine Pause
+const SOS = (() => {
+  const out = [];
+  const sign = n => { for (let i = 0; i < 3; i++) { out.push(...Array(n).fill(1), 0); } out.push(0, 0); };
+  sign(1); sign(3); sign(1); out.push(...Array(8).fill(0));
+  return out;
+})();
+
+// Familie Petrov: Farben wie bei den Zombies (Farbfeld → Farbe), aber gesunde Haut und klare Augen
+const PETROVS = [
+  { name: 'Olga',   h: 0.25,  skin: '#e2b996', hair: '#5a3a22', jacket: '#6a3f5a', shirt: '#c9b9a0', pants: '#3f4a5a', hood: '#2a2622', cuffs: '#5a3550' },
+  { name: 'Viktor', h: 0.255, skin: '#d6a986', hair: '#b8b4aa', jacket: '#4a5a44', shirt: '#8a8470', pants: '#3a3a3a', hood: '#2a2622', cuffs: '#3f4d3a' },
+  { name: 'Sascha', h: 0.19,  skin: '#efc6a4', hair: '#8a5a2a', jacket: '#d2a22c', shirt: '#c94a3a', pants: '#3f5a7a', hood: '#d2a22c', cuffs: '#b88a20' },
+];
+const HOME = [[-0.75, 0.95], [0.85, 0.3], [0.55, -0.85]]; // Plätze am Lagerfeuer
+
+export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, human, spots, tower, camp, dotTex, fresh = false }) {
+  if (fresh) localStorage.removeItem(KEY);
+  const st = loadLoot(localStorage.getItem(KEY) ?? '') ?? createLoot();
+  const persist = () => { try { localStorage.setItem(KEY, saveLoot(st)); } catch { /* ohne Speichern */ } };
+
+  // ---------- Funken über vollen Kisten ----------
+  const marks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: 0xffd27a }), spots.length);
+  marks.frustumCulled = false;
+  scene.add(marks);
+  const glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.22, 0.22), new THREE.MeshBasicMaterial({ map: dotTex, color: 0xffb347, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }), spots.length);
+  glow.frustumCulled = false;
+  scene.add(glow);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+
+  // ---------- Fortschritt beim Durchsuchen, aufsteigende Beute ----------
+  const ui = document.body.appendChild(el('div', 'fx'));
+  const ring = ui.appendChild(el('div', 'srch off', '<i></i><span></span>'));
+  const V = new THREE.Vector3();
+  const toScreen = (x, y, z) => {
+    V.set(x, y, z).project(camera);
+    return V.z < 1 && Math.abs(V.x) < 1.05 && Math.abs(V.y) < 1.05 ? [(V.x + 1) / 2 * innerWidth, (1 - V.y) / 2 * innerHeight] : null;
+  };
+  function pop(x, z, text, delay = 0) {
+    setTimeout(() => {
+      const s = toScreen(x, 0.4, z);
+      if (!s) return;
+      const p = ui.appendChild(el('div', 'pop', text));
+      p.style.left = s[0] + 'px'; p.style.top = s[1] + 'px';
+      setTimeout(() => p.remove(), 1600);
+    }, delay);
+  }
+
+  let searching = null, progress = 0;
+  function open(spot) {
+    take(st, spot.id); persist();
+    const got = roll(spot), added = [];
+    for (const [r, n] of Object.entries(got)) {
+      const add = Math.max(0, Math.min(n, capacity(base.state, r) - base.state.res[r]));
+      base.state.res[r] += add;
+      if (add >= 1) added.push(`+${Math.floor(add)} ${ICON[r]}`);
+    }
+    base.refresh();
+    added.forEach((t, i) => pop(spot.x, spot.z, t, i * 220));
+    base.say(added.length ? `📦 Kiste durchsucht: ${added.join('  ')}` : '📦 Kiste durchsucht – aber das Lager ist voll');
+    story.loot();
+  }
+  function search(dt) {
+    const p = player.position;
+    let best = null, bd = REACH;
+    if (!player.dead) for (const s of spots) {
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      if (d < bd && ready(st, s.id)) { best = s; bd = d; }
+    }
+    if (best !== searching) { searching = best; progress = 0; }
+    if (!best) { ring.classList.add('off'); return; }
+    const scared = danger(best.x, best.z, zombies.list);
+    if (!scared) progress += dt;
+    const s = toScreen(best.x, 0.3, best.z);
+    ring.classList.remove('off');
+    if (s) ring.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;
+    ring.firstChild.style.setProperty('--p', Math.min(1, progress / SEARCH));
+    ring.lastChild.textContent = scared ? '⚠ Zombie in der Nähe' : 'Durchsuchen …';
+    ring.classList.toggle('bad', scared);
+    if (progress >= SEARCH) { open(best); searching = null; progress = 0; ring.classList.add('off'); }
+  }
+
+  // ---------- SOS-Licht auf dem Wasserturm (auch von Weitem sichtbar, ohne Nebel) ----------
+  const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xff5a3a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  beacon.position.set(tower.x, tower.h, tower.z); beacon.scale.setScalar(0.9);
+  scene.add(beacon);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff7a5a }));
+  bulb.position.copy(beacon.position); scene.add(bulb);
+  let sosT = 0;
+
+  // ---------- Pfeil am Boden: zeigt zum aktuellen Ziel ----------
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.11); shape.lineTo(0.07, -0.02); shape.lineTo(0.025, 0); shape.lineTo(0.025, -0.07); shape.lineTo(-0.025, -0.07); shape.lineTo(-0.025, 0); shape.lineTo(-0.07, -0.02);
+  const arrow = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }));
+  arrow.renderOrder = 30; arrow.visible = false;           // auch hinter Häusern sichtbar
+  scene.add(arrow);
+  const PLACES = { turm: tower, camp };
+  let target = null, check = 0;
+
+  // ---------- Familie Petrov ----------
+  let family = null, loading = false;
+  async function makeFamily(where) {
+    loading = true;
+    let mat; human.scene.traverse(o => { if (o.isSkinnedMesh) mat ??= o.material; });
+    family = await Promise.all(PETROVS.map(async (f, i) => {
+      const look = await recolor(mat, [[1, 0, f.skin], [2, 0, f.hair], [3, 0, f.hood], [4, 0, f.shirt], [5, 0, f.jacket], [6, 0, f.jacket], [7, 0, f.pants], [8, 0, f.cuffs], [9, 0, f.skin], [10, 0, f.jacket]]);
+      const model = clone(human.scene);
+      model.traverse(o => { if (o.isMesh) { if (!o.isSkinnedMesh) o.visible = false; else { o.material = look; o.castShadow = true; o.frustumCulled = false; } } });
+      const box = new THREE.Box3().setFromObject(model);
+      model.scale.setScalar(f.h / (box.max.y - box.min.y));
+      model.position.y = -box.min.y * model.scale.y;
+      const root = new THREE.Group(); root.add(model);
+      const [x, z] = where(i);
+      root.position.set(x, groundY(x, z), z);
+      scene.add(root);
+      const mixer = new THREE.AnimationMixer(model);
+      const act = n => { const a = mixer.clipAction(human.animations.find(c => c.name === n)); a.play(); a.setEffectiveWeight(0); return a; };
+      return { root, mixer, idle: act('Idle'), walk: act('Walk'), run: act('Run'), w: [1, 0, 0], ...f };
+    }));
+    loading = false;
+  }
+  const behind = i => { const p = player.position, a = player.facing + Math.PI + (i - 1) * 0.5; return [p.x + Math.sin(a) * 0.5, p.z + Math.cos(a) * 0.5]; };
+  const atTower = i => [tower.x + (i - 1) * 0.3, tower.z + 0.9];
+
+  function moveFamily(dt, home) {
+    family.forEach((f, i) => {
+      const p = f.root.position;
+      const lead = i === 0 ? player.position : family[i - 1].root.position;
+      let tx, tz, gap;
+      if (home) { [tx, tz] = HOME[i]; gap = 0.05; } else { tx = lead.x; tz = lead.z; gap = i === 0 ? 0.42 : 0.3; }
+      const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+      // zu weit weg (hängt fest): hinter der Spielfigur wieder auftauchen
+      if (!home && Math.hypot(player.position.x - p.x, player.position.z - p.z) > 7) { const [bx, bz] = behind(i); p.set(bx, groundY(bx, bz), bz); return; }
+      const speed = d > gap ? Math.min(1.35, (d - gap) * 2.5) : 0;
+      if (speed > 0.02) {
+        const [nx, nz] = world.resolve(p.x + dx / d * speed * dt, p.z + dz / d * speed * dt, 0.06);
+        p.x = nx; p.z = nz;
+        f.root.rotation.y = Math.atan2(dx, dz);
+      } else if (home) f.root.rotation.y += Math.atan2(Math.sin(Math.atan2(-p.x, -p.z) - f.root.rotation.y), Math.cos(Math.atan2(-p.x, -p.z) - f.root.rotation.y)) * Math.min(1, dt * 3); // zum Feuer schauen
+      p.y = groundY(p.x, p.z);
+      const goal = speed < 0.02 ? [1, 0, 0] : speed < 0.8 ? [0, 1, 0] : [0, 0, 1];
+      [f.idle, f.walk, f.run].forEach((a, k) => { f.w[k] += (goal[k] - f.w[k]) * Math.min(1, dt * 8); a.setEffectiveWeight(f.w[k]); });
+      f.walk.timeScale = Math.max(0.6, speed / 0.45); f.run.timeScale = Math.max(0.8, speed / 1.3);
+      f.root.visible = Math.hypot(p.x - player.position.x, p.z - player.position.z) < 22;
+      if (f.root.visible) f.mixer.update(dt);
+    });
+  }
+
+  function storyStep() {
+    const ch = story.chapter, p = player.position, dTower = Math.hypot(p.x - tower.x, p.z - tower.z);
+    if (ch === 'wasserturm' && !player.dead) {
+      if (dTower < TOWER_AREA) story.event('turm');
+      if (story.seen('turm') && !story.seen('befreit') && dTower < TOWER_AREA + 1 && !danger(tower.x, tower.z, zombies.list, TOWER_AREA + 0.5)) {
+        story.event('befreit');
+        base.say('🚪 Die Tür am Turm geht auf: Die Familie Petrov kommt heraus und folgt dir!');
+      }
+      if (story.seen('befreit') && !story.seen('heim') && family && Math.hypot(p.x - camp.x, p.z - camp.z) < camp.r &&
+          family.every(f => Math.hypot(f.root.position.x - camp.x, f.root.position.z - camp.z) < camp.r + 1.5)) story.event('heim');
+    }
+    // Petrovs erscheinen, sobald sie befreit sind (beim Neuladen direkt hinter der Spielfigur bzw. am Feuer)
+    if (!family && !loading && story.seen('befreit')) makeFamily(story.seen('heim') ? i => HOME[i] : dTower < TOWER_AREA + 2 ? atTower : behind);
+    target = story.target;
+  }
+
+  return {
+    update(dt) {
+      // Funken über vollen Kisten: schweben und drehen sich, nur in der Nähe sichtbar
+      const t = performance.now() / 1000, p = player.position, now = Date.now();
+      const camQ = camera.quaternion;
+      spots.forEach((s, i) => {
+        const show = ready(st, s.id, now) && Math.hypot(s.x - p.x, s.z - p.z) < 14;
+        const y = 0.34 + Math.sin(t * 2.2 + i) * 0.025;
+        P.set(s.x, y, s.z);
+        Q.setFromAxisAngle(Y, t * 1.6 + i); S.setScalar(show ? 1 : 0);
+        marks.setMatrixAt(i, M.compose(P, Q, S));
+        S.setScalar(show ? 0.9 + Math.sin(t * 3 + i) * 0.15 : 0);
+        glow.setMatrixAt(i, M.compose(P, camQ, S));
+      });
+      marks.instanceMatrix.needsUpdate = glow.instanceMatrix.needsUpdate = true;
+
+      search(dt);
+
+      // SOS blinkt (ein Takt = 0,22 s)
+      sosT += dt;
+      const on = SOS[Math.floor(sosT / 0.22) % SOS.length];
+      beacon.material.opacity = on ? 1 : 0.08; bulb.material.color.setHex(on ? 0xffa080 : 0x552018);
+
+      if ((check += dt) > 0.25) { check = 0; storyStep(); }
+
+      // Pfeil: liegt am Rand des Angriffskreises und zeigt zum Ziel
+      const goal = target && PLACES[target];
+      const dx = goal ? goal.x - p.x : 0, dz = goal ? goal.z - p.z : 0, d = Math.hypot(dx, dz);
+      arrow.visible = !!goal && !player.dead && d > (target === 'camp' ? camp.r - 1 : 1.6);
+      if (arrow.visible) {
+        const a = Math.atan2(dx, dz), r = PLAYER.reach + 0.13 + Math.sin(t * 4) * 0.02;
+        arrow.position.set(p.x + Math.sin(a) * r, p.y + 0.008, p.z + Math.cos(a) * r);
+        arrow.rotation.y = a + Math.PI;
+      }
+
+      if (family) moveFamily(dt, story.seen('heim'));
+    },
+    get state() { return st; },
+  };
+}

@@ -44,7 +44,7 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 
 - Beim ersten Start erzählt ein Fenster, wie alles begann. Danach führt **Lena** Schritt für Schritt durch das Spiel: laufen, Bau-Menü öffnen, Holzfällerhütte bauen, Brunnen bauen. Der Knopf, den man als Nächstes drücken soll, leuchtet.
 - Oben links steht das aktuelle **Kapitel** mit seinen Zielen. Antippen klappt die Liste zu oder auf.
-- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–5; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
+- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–6; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
 - Der Story-Fortschritt wird wie der Spielstand im Browser gespeichert. `?neu` startet beides von vorn.
 
 ## Kampf (Etappe 5)
@@ -56,6 +56,14 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - Bei 0 Leben stürzt du: Lena und Kurt bringen dich zurück in die Zuflucht, du stehst mit 60 Leben wieder auf.
 - Besiegte Zombies bleiben liegen und kommen nach etwa einer Minute wieder (nur, wenn du nicht in der Nähe bist).
 - Die Werte (Schaden, Angriffsradius `reach`, Ausholzeit …) stehen oben in `src/combat.js`.
+
+## Erkundung (Etappe 6)
+
+- In der Stadt (in Gassen und neben Autowracks), an jeder Hütte und jedem Camp im Wald stehen **Kisten**. Über vollen Kisten schwebt ein leuchtender Funke.
+- **Durchsuchen:** einfach neben die Kiste stellen. Ein Kreis füllt sich (gut eine Sekunde), dann landet der Inhalt im Lager (nie mehr, als hineinpasst). Steht ein Zombie in der Nähe, wird nicht gesucht.
+- Wald-Kisten haben Holz und Nahrung, Stadt-Kisten Schrott, Nahrung und Wasser. Je weiter im Stadtzentrum, desto mehr ist drin. Nach **40 Minuten** ist eine Kiste wieder voll.
+- **Kapitel 6 – Der Wasserturm:** Im Norden von Velden steht ein hoher Wasserturm, auf dem ein Licht SOS blinkt (auch von der Zuflucht aus sichtbar). Ein **Pfeil am Boden** neben der Figur zeigt den Weg. Am Turm warten Infizierte. Sind sie weg, kommt die Familie Petrov heraus und **folgt dir** zur Zuflucht, wo sie danach am Lagerfeuer bleibt.
+- Die Werte (Inhalt, Suchzeit, Nachfüllzeit) stehen oben in `src/loot.js`.
 
 ## Kamera, Bildrate & Zombies
 
@@ -102,6 +110,8 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/base3d.js` | Aussehen der baubaren Gebäude, Gerüste, grüne/rote Vorschau |
 | `src/building.js` | Bau-Menü, Platzieren, Verbessern, Bau-Timer, Rohstoffleiste, „Willkommen zurück“ |
 | `src/zombies.js` | Zombies (infizierte Menschen, 14 Outfits): Aussehen, Haltung, schlurfen umher, folgen dir |
+| `src/loot.js` | Kisten: wo sie stehen, was drin ist, wann sie wieder voll sind; Ort des Wasserturms – testbar |
+| `src/explore.js` | Erkundung im Spiel: Kisten durchsuchen, SOS-Licht, Pfeil zum Ziel, Familie Petrov |
 | `src/story.js` | Story: Kapitel, Ziele, Belohnungen – testbar |
 | `src/storyui.js` | Story-Fenster, Ziel-Liste, Lenas Tipps, leuchtende Knöpfe |
 | `src/smooth.js` | Weiche Bewegung ohne Ruck (Kamera) – testbar |

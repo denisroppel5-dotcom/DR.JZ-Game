@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, createStory, status, event, kill, claim, saveStory, loadStory, goalDone } from '../src/story.js';
+import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone } from '../src/story.js';
 import { createBase, build, tick, upgrade, TYPES, capacity } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [] };
@@ -54,6 +54,7 @@ test('jedes Kapitel ist mit den Regeln des Spiels erreichbar', () => {
     rich(base);
     if (g.event) event(st, g.event);
     else if (g.kills) kill(st);
+    else if (g.loots) loot(st);
     else if (g.has) base.res[g.has] = g.n;
     else if (g.hq) assert.ok(upgrade(base, base.buildings[0].id, t).ok);
     else {
@@ -99,4 +100,19 @@ test('besiegte Zombies zählen pro Kapitel', () => {
   assert.ok(upgrade(base, base.buildings[0].id, T0 + 1e9).ok); tick(base, T0 + 2e9);
   assert.ok(claim(st, base));
   assert.equal(st.kills, 0);                                     // neues Kapitel, neu zählen
+});
+
+test('Kapitel 6: Kisten zählen pro Kapitel, Pfeil-Ziele zeigen auf Turm oder Zuflucht', () => {
+  const ch = CHAPTERS.findIndex(c => c.id === 'wasserturm');
+  assert.ok(ch > 0);
+  const st = { ...createStory(), ch }, base = createBase(T0);
+  assert.equal(status(st, base).goals[0].done, false);
+  loot(st); loot(st); loot(st);
+  assert.equal(status(st, base).goals[0].done, true);
+  for (const g of CHAPTERS[ch].goals) if (g.to) assert.ok(['turm', 'camp'].includes(g.to));
+  for (const e of ['turm', 'befreit', 'heim']) event(st, e);
+  assert.ok(status(st, base).complete);
+  claim(st, base);
+  assert.equal(st.loots, 0);                                     // neues Kapitel: Zähler von vorn
+  assert.equal(loadStory(saveStory({ ...st, loots: 2 })).loots, 2);
 });

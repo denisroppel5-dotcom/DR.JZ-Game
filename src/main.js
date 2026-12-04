@@ -13,6 +13,8 @@ import { createBuilding } from './building.js';
 import { createStoryUI } from './storyui.js';
 import { createFight } from './fight.js';
 import { createQuality } from './quality.js';
+import { createExplore } from './explore.js';
+import { towerSite, lootSpots } from './loot.js';
 
 const $ = id => document.getElementById(id);
 
@@ -168,6 +170,9 @@ const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 
 // ---------- Karte aus Kacheln ----------
 const { cells, structures, pois } = generateMap(7);
 const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
+// Kapitel 6: Der alte Wasserturm steht im Norden der Stadt (statt eines Wohnblocks), dazu Kisten zum Durchsuchen
+const site = towerSite(structures);
+const lootAt = lootSpots({ cells, pois }, site);
 // Keine Graslücken in der Stadt: jedes leere Stadtfeld wird Gehweg
 for (const c of cells) if (c.zone === 'city' && !c.model) { c.model = 'pavement'; c.k = 0; }
 const byModel = {};
@@ -183,6 +188,7 @@ for (const [name, list] of Object.entries(byModel)) {
 const built = buildStructures([], pois);
 const pickOf = list => list[Math.floor(R() * list.length)];
 for (const s of structures) {
+  if (s === site.structure) continue;
   const ry = (s.k - 2) * Math.PI / 2;
   if (s.ruin) { // ausgebrannt: niedriges Haus, Schutt drumherum
     house(pickOf(s.type === 'house' ? SMALL : SHOP), s.x, s.z, Math.min(s.w, s.d), Math.min(s.w, s.d), ry, undefined, 'Burnt');
@@ -201,7 +207,7 @@ for (const s of structures) {
 for (const c of cells) if (c.model?.startsWith('building')) house(pickOf(SHOP), c.x, c.z, 0.82, 0.82, c.k * Math.PI / 2);
 // Hindernisse: Gebäude (Rechtecke), Kartenrand
 const swap = k => Math.abs(k) % 2 === 1;
-for (const s of structures) { const sw = swap(s.k - 2); world.box(s.x, s.z, sw ? s.d : s.w, sw ? s.w : s.d); }
+for (const s of structures) { if (s === site.structure) continue; const sw = swap(s.k - 2); world.box(s.x, s.z, sw ? s.d : s.w, sw ? s.w : s.d); }
 for (const c of cells) if (c.model?.startsWith('building')) world.box(c.x, c.z, 0.82, 0.82);
 for (const p of pois) if (p.type === 'cabin') world.box(p.x, p.z, swap(p.k) ? 0.56 : 0.72, swap(p.k) ? 0.72 : 0.56);
 { const E = SIZE / 2 + 0.5; world.box(-E - 1, 0, 2, 2 * E + 4); world.box(E + 1, 0, 2, 2 * E + 4); world.box(0, -E - 1, 2 * E + 4, 2); world.box(0, E + 1, 2 * E + 4, 2); }
@@ -414,6 +420,16 @@ place('Wheels_Stack', mat4(0.2, 0.05, -2.3, 0, 0, 0, M)); world.circle(0.2, -2.3
 place('Couch', mat4(0, 0.05, 0.75, 0, Math.PI, 0, M)); world.circle(0, 0.75, 0.12);
 place('WaterTower', mat4(-1.3, 0.05, 2.2, 0, 0.4, 0, M * 0.8)); world.circle(-1.3, 2.2, 0.2);
 
+// Der große Wasserturm im Norden von Velden (Kapitel 6) und die Kisten zum Durchsuchen
+const TOWER_S = M * 2.3;
+place('WaterTower', mat4(site.x, 0.055, site.z, 0, 0.3, 0, TOWER_S));
+site.h = modelHeight('WaterTower') * TOWER_S + 0.06;
+world.circle(site.x, site.z, 0.42); sight.box(site.x, site.z, 0.9, 0.9, site.h);
+for (const s of lootAt) {
+  place('Chest', mat4(s.x, cellAt.get(Math.round(s.x) + ',' + Math.round(s.z))?.model ? 0.055 : 0, s.z, 0, rand(0, 6), 0, M * 1.7));
+  world.circle(s.x, s.z, 0.07);
+}
+
 // Wachturm am Tor
 const tower = new THREE.Group(); camp.add(tower);
 const box = (w, h, d, x, y, z, m = plank) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; tower.add(b); return b; };
@@ -507,6 +523,8 @@ for (const c of cells) {
   const street = c.alley || c.model?.startsWith('road');
   if ((street && R() < 0.06) || (c.zone === 'forest' && !c.trees && R() < 0.05)) zSpots.push([c.x + rand(-0.3, 0.3), c.z + rand(-0.3, 0.3)]);
 }
+// Wachen am Wasserturm: eine Gruppe Infizierter drängt sich um den Turm
+for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, d = 0.9 + (i % 3) * 0.6; zSpots.push([site.x + Math.cos(a) * d, site.z + Math.sin(a) * d]); }
 const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand);
 controls.snap(player.position);
 
@@ -517,7 +535,9 @@ const base = createBuilding({ scene, camera, world, sight, player, area: buildAr
 story = createStoryUI({ base, fresh: params.has('neu') });
 // Kampf: Schläger gegen Zombies; besiegte Zombies zählen für die Story
 const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill() });
-if (params.has('debug')) window.zuflucht = { base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+// Erkundung: Kisten, Wasserturm, Pfeil zum Ziel, Familie Petrov
+const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, human: infected, spots: lootAt, tower: site, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
+if (params.has('debug')) window.zuflucht = { explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {
@@ -539,6 +559,7 @@ renderer.setAnimationLoop(() => {
   const [mx, mz] = controls.move();
   const { hit } = player.update(dt, mx, mz);
   fight.update(dt, hit);
+  explore.update(dt);
   zombies.update(dt, player.position, !player.dead, fight.bite);
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
   const ml = Math.hypot(mx, mz);

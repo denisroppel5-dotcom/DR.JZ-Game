@@ -1,6 +1,6 @@
 // Erkundung: Kisten zum Durchsuchen in der Stadt, im Wald und am Wasserturm, dazu der Ort des Wasserturms.
 // Reine Logik ohne Three.js/Browser → mit `node --test` prüfbar. Das Aussehen steckt in explore.js.
-import { rng, downtown } from './map.js';
+import { rng, downtown, DIRS } from './map.js';
 
 export const SEARCH = 1.4;          // Sekunden neben einer Kiste stehen, bis sie durchsucht ist
 export const REACH = 0.34;          // so nah muss man an der Kiste stehen
@@ -13,7 +13,23 @@ export const LOOT = {
   wald:  { name: 'Vorratskiste', items: [['holz', 15, 35], ['nahrung', 8, 20], ['medizin', 0, 3]] },
   stadt: { name: 'Kiste',        items: [['schrott', 12, 30], ['nahrung', 5, 15], ['wasser', 5, 15], ['medizin', 0, 2]] },
   turm:  { name: 'Petrovs Vorräte', items: [['schrott', 30, 50], ['wasser', 20, 35], ['medizin', 3, 6]] },
+  apotheke: { name: 'Apothekenschrank', items: [['medizin', 25, 35], ['wasser', 5, 15]] },
 };
+
+// Ort der Apotheke (Kapitel 9): ein kleines Haus an einer Straße tief in der Innenstadt, nahe dem Punkt `at`.
+// door = Platz vor der Tür (zur Straße hin), dir = Richtung von der Hauswand zur Straße
+export function pharmacySite(cells, at = [-21, -21]) {
+  const road = new Set(cells.filter(c => c.model?.startsWith('road')).map(c => c.x + ',' + c.z));
+  let best = null, bd = Infinity;
+  for (const c of cells) {
+    if (!c.model?.startsWith('building') || c.ruin) continue;
+    const f = DIRS.findIndex(([dx, dz]) => road.has(c.x + dx + ',' + (c.z + dz)));
+    const d = Math.hypot(c.x - at[0], c.z - at[1]);
+    if (f >= 0 && d < bd) { best = { c, f }; bd = d; }
+  }
+  const [dx, dz] = DIRS[best.f];
+  return { x: best.c.x, z: best.c.z, dir: [dx, dz], door: [best.c.x + dx * 0.72, best.c.z + dz * 0.72] };
+}
 
 // Ort des alten Wasserturms: der große Wohnblock, der dem Punkt im Norden von Velden am nächsten liegt.
 // main.js baut dort statt des Blocks den Turm.
@@ -24,7 +40,7 @@ export function towerSite(structures, at = [2, -22]) {
 }
 
 // Alle Kisten der Karte: { id, x, z, kind, rich }. Gleicher Startwert = gleiche Kisten (beide sehen dieselbe Welt).
-export function lootSpots({ cells, pois }, tower, seed = 11) {
+export function lootSpots({ cells, pois }, tower, seed = 11, pharmacy = null) {
   const r = rng(seed), spots = [];
   const add = (x, z, kind, rich = 1) => spots.push({ id: spots.length, x: +x.toFixed(2), z: +z.toFixed(2), kind, rich });
   // Wald: an jeder Hütte und jedem Camp eine Kiste, am Rand der Lichtung
@@ -39,6 +55,8 @@ export function lootSpots({ cells, pois }, tower, seed = 11) {
   }
   // Am Wasserturm: die Vorräte der Petrovs
   for (let i = 0; i < 2; i++) add(tower.x + (i ? 1.15 : -1.15), tower.z + 1.2, 'turm');
+  // Vor der Apotheke: der Schrank mit Medizin (neben der Tür, nicht davor)
+  if (pharmacy) { const [dx, dz] = pharmacy.dir; add(pharmacy.door[0] + dz * 0.3 - dx * 0.1, pharmacy.door[1] - dx * 0.3 - dz * 0.1, 'apotheke'); }
   return spots;
 }
 

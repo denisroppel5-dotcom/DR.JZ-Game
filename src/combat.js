@@ -79,3 +79,12 @@ export function zombieAttack(z, dt, dist) {
   return false;
 }
 export const zombieDamage = (rnd = Math.random) => Math.round(ZOMBIE.damage[0] + (ZOMBIE.damage[1] - ZOMBIE.damage[0]) * rnd());
+
+// Wunden (ab Kapitel 9): Ein Biss draußen reißt manchmal eine Wunde. Jede Wunde senkt das höchste Leben, bis sie in
+// der Krankenstation versorgt wird (kostet Medizin). Heilen allein schließt keine Wunde.
+export const WOUND = { chance: 0.22, max: 3, hp: 20, cost: 5 };
+export const maxHp = wounds => PLAYER.hp - WOUND.hp * Math.min(WOUND.max, wounds);
+// Reißt dieser Biss eine Wunde? (nicht in der Zuflucht, nicht mehr als WOUND.max)
+export const wounded = (wounds, inCamp, rnd = Math.random) => !inCamp && wounds < WOUND.max && rnd() < WOUND.chance;
+// Wie viele Wunden lassen sich mit dieser Medizin versorgen?
+export const treatable = (wounds, medizin) => Math.min(wounds, Math.floor(medizin / WOUND.cost));

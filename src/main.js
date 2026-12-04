@@ -15,8 +15,10 @@ import { createFight } from './fight.js';
 import { createSiege } from './siege.js';
 import { WALL } from './horde.js';
 import { createQuality } from './quality.js';
+import { createSettings } from './settings.js';
 import { createExplore } from './explore.js';
-import { towerSite, lootSpots } from './loot.js';
+import { towerSite, lootSpots, pharmacySite } from './loot.js';
+import { WOUNDS } from './story.js';
 import { createHarvest } from './harvest.js';
 import { harvestSpots, pathDist, STILL } from './gather.js';
 
@@ -65,6 +67,7 @@ const SUN_ROT_INV = SUN_ROT.clone().transpose();
 const SV = new THREE.Vector3();
 // Auflösung und Schatten passt quality.js an, damit das Spiel möglichst mit 60 FPS läuft (bis 2× Auflösung)
 const quality = createQuality({ renderer, scene, sun, display: $('fps') });
+createSettings({ quality });   // ⚙️ unten rechts: Qualität (60 FPS) oder Leistung (30 FPS)
 
 // ---------- Hilfen ----------
 const R = rng(42);
@@ -222,7 +225,8 @@ const { cells, structures, pois } = generateMap(7);
 const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
 // Kapitel 6: Der alte Wasserturm steht im Norden der Stadt (statt eines Wohnblocks), dazu Kisten zum Durchsuchen
 const site = towerSite(structures);
-const lootAt = lootSpots({ cells, pois }, site);
+const pharmacy = pharmacySite(cells);              // Apotheke in der Innenstadt (Kapitel 9)
+const lootAt = lootSpots({ cells, pois }, site, 11, pharmacy);
 // Sammelstellen: Bäume zum Fällen, Felsen, Beerensträucher (harvest.js) – dort keine Deko-Bäume/-Büsche
 const nodes = harvestSpots({ pois });
 const nearNode = (x, z, d) => nodes.some(n => Math.abs(n.x - x) < d && Math.abs(n.z - z) < d && Math.hypot(n.x - x, n.z - z) < d);
@@ -569,6 +573,11 @@ for (const c of cells) {
 }
 // Wachen am Wasserturm: eine Gruppe Infizierter drängt sich um den Turm
 for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, d = 0.9 + (i % 3) * 0.6; zSpots.push([site.x + Math.cos(a) * d, site.z + Math.sin(a) * d]); }
+// Apotheke: dichtestes Gebiet – eine Menge Infizierter auf der Straße vor der Tür
+for (let i = 0; i < 10; i++) {
+  const [dx, dz] = pharmacy.dir, along = rand(-2.6, 2.6), out = rand(0.4, 1.4);
+  zSpots.push([pharmacy.door[0] + dx * out + dz * along, pharmacy.door[1] + dz * out - dx * along]);
+}
 const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand, { horde: 12, camp: { x: 0, z: 0, r: WALL_R }, wallEvery: WALL.every, camera }); // + schlafende Horde für Kapitel 8
 controls.snap(player.position);
 
@@ -578,9 +587,10 @@ let story = null; // Story + Tutorial (Kapitel, Ziele, Lenas Tipps)
 const base = createBuilding({ scene, camera, world, sight, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu'), onEvent: e => story?.event(e) });
 story = createStoryUI({ base, fresh: params.has('neu') });
 // Kampf: Schläger gegen Zombies; besiegte Zombies zählen für die Story
-const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill() });
+const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill(),
+  woundsOn: () => story.state.ch >= WOUNDS, say: t => base.say(t), fresh: params.has('neu') });
 // Erkundung: Kisten, Wasserturm, Pfeil zum Ziel, Familie Petrov
-const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, human: infected, spots: lootAt, tower: site, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
+const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human: infected, spots: lootAt, tower: site, pharmacy, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
 // Sammeln: Bäume fällen, Felsen abschlagen, Beeren pflücken
 const harvest = createHarvest({ scene, world, player, zombies, camera, base, qparts, nodes, fresh: params.has('neu'),
   models: { baum: ['PineTree_1', 'PineTree_3', 'PineTree_5', 'NormalTree_5', 'BirchTree_4', 'MapleTree_4'].map(n => 'nature/' + n), fels: [1, 2, 3, 4, 5].map(i => 'nature/Rock_' + i), busch: ['nature/Bush_Flowers', 'nature/Bush'] },
@@ -597,7 +607,7 @@ function setNight(k) {
   hemi.color.copy(DAY.sky).lerp(MOON, k); sun.color.copy(DAY.sunC).lerp(MOON, k); // Mondlicht
 }
 const siege = createSiege({ scene, world, zombies, base, story, camera, camp: { x: 0, z: 0, r: WALL_R }, gate: GATE, setNight, onKill: () => story.kill() });
-if (params.has('debug')) window.zuflucht = { siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+if (params.has('debug')) window.zuflucht = { pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {

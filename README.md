@@ -73,6 +73,14 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - **Hunger:** Sind Nahrung oder Wasser leer, arbeitet niemand mehr (auch während das Spiel zu ist, ab genau diesem Moment). Dann helfen Beeren pflücken, Gärten bauen oder den Brunnen ausbauen.
 - Die Werte stehen oben in `src/base.js` (`EAT`, `WORK`, `MAX_WORKERS`, Betten).
 
+## Die Apotheke (Etappe 9)
+
+- Kapitel 9: Die Apotheke steht tief in der Innenstadt (grünes Leuchtkreuz, Pfeil am Boden), davor drängen sich rund zehn Infizierte.
+- **Wunden 🩸:** Ab Kapitel 9 reißt ein Biss draußen manchmal eine Wunde. Jede senkt das höchste Leben um 20 (höchstens 3) und heilt nicht von selbst.
+- **Krankenstation:** Davor stehen bleiben – Lena versorgt jede Wunde für 5 💊.
+- Die Werte stehen in `src/combat.js` (`WOUND`), der Ort der Apotheke in `src/loot.js` (`pharmacySite`).
+- **Einstellungen ⚙️** (unten rechts): Grafik „Qualität“ (hohe Auflösung bis 2×, 60 FPS, senkt bei Bedarf automatisch) oder „Leistung“ (niedrige Auflösung, 30 FPS, schont den Akku). Wird gespeichert.
+
 ## Die lange Nacht (Etappe 8)
 
 - In **Kapitel 8** greift eine **Horde** die Zuflucht an. Erst einen zweiten **Wachturm** bauen, dann unten auf **🌙 Nacht beginnen** tippen.
@@ -144,6 +152,7 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/story.js` | Story: Kapitel, Ziele, Belohnungen – testbar |
 | `src/storyui.js` | Story-Fenster, Ziel-Liste, Lenas Tipps, leuchtende Knöpfe |
 | `src/smooth.js` | Weiche Bewegung ohne Ruck (Kamera) – testbar |
+| `src/settings.js` | Einstellungen ⚙️: Grafik Qualität (60 FPS) oder Leistung (30 FPS) |
 | `src/quality.js` | FPS-Anzeige und automatische Grafikqualität (Ziel 60 FPS) – testbar |
 | `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |
 | `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen, Gebäude, Orte im Wald) – ohne 3D, testbar |

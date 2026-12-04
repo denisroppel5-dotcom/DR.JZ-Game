@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS } from '../src/story.js';
+import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS, WOUNDS } from '../src/story.js';
 import { createBase, build, tick, upgrade, assign, canWork, TYPES, capacity } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [] };
@@ -171,4 +171,20 @@ test('Kapitel 8: zweiter Wachturm, Nacht, Horde', () => {
   assert.equal(status(st, base).current, 2);
   event(st, 'horde');
   assert.ok(status(st, base).complete);
+});
+
+test('Kapitel 9: Krankenstation, Apotheke, Medizin heimbringen, versorgen', () => {
+  const st = createStory(), ch = CHAPTERS.findIndex(c => c.id === 'apotheke');
+  assert.ok(ch > CHAPTERS.findIndex(c => c.id === 'horde'));
+  st.ch = ch;
+  const base = rich(createBase(T0)), area = { r: 9, blocked: [] };
+  const goals = CHAPTERS[ch].goals;
+  assert.deepEqual(goals.filter(g => g.to).map(g => g.to), ['apotheke', 'apotheke', 'camp']);
+  for (const e of ['apotheke', 'medizin', 'zurueck', 'versorgt']) event(st, e);
+  assert.equal(status(st, base).current, 0, 'Krankenstation fehlt noch');
+  assert.ok(build(base, 'sanitaet', -2, -2, 0, area, T0).ok); tick(base, T0 + 1e8);
+  rich(base); assert.ok(upgrade(base, base.buildings[0].id, T0 + 1e8).ok); tick(base, T0 + 2e8);   // Stufe 2 braucht ein HQ auf Stufe 2
+  rich(base); const r = upgrade(base, base.buildings.find(b => b.type === 'sanitaet').id, T0 + 2e8); assert.ok(r.ok, r.why); tick(base, T0 + 3e8);
+  assert.ok(status(st, base).complete);
+  assert.equal(WOUNDS, ch);
 });

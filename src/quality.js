@@ -48,14 +48,24 @@ export function decide(st, fps) {
 }
 function change(st, level) { st.level = level; st.slow = st.fast = 0; st.wait = 2; return level; }
 
+// Zwei Modi (Einstellungen ⚙️): 'qualitaet' = hohe Auflösung, 60 FPS (senkt nur bei Bedarf automatisch)
+// 'leistung' = feste niedrige Auflösung, 30 FPS (schont Akku und Wärme, läuft auch auf schwachen Geräten ruhig)
+export const MODES = {
+  qualitaet: { name: 'Qualität', fps: 60, info: 'Hohe Auflösung · 60 FPS' },
+  leistung:  { name: 'Leistung', fps: 30, info: 'Niedrige Auflösung · 30 FPS · schont den Akku' },
+};
+const PERF_LEVEL = LEVELS.findIndex(l => l.name === 'Niedrig');
+
 export function createQuality({ renderer, scene, sun, display }) {
+  const MKEY = 'zuflucht.modus';
+  let mode = MODES[localStorage.getItem(MKEY)] ? localStorage.getItem(MKEY) : 'qualitaet';
   const KEY = 'zuflucht.grafik2';   // neue Stufen (mit Ultra) → alte Einstellung nicht übernehmen
   const saved = Number(localStorage.getItem(KEY));
   // wait 3: die ersten Sekunden nach dem Laden sind immer langsamer (Shader werden gebaut)
   const st = { level: Number.isInteger(saved) && saved >= 0 && saved < LEVELS.length ? saved : 0, slow: 0, fast: 0, wait: 3, before: null, ceiling: 0, locked: false, retry: 30 };
 
   function apply() {
-    const L = LEVELS[st.level];
+    const L = LEVELS[mode === 'leistung' ? PERF_LEVEL : st.level];
     renderer.setPixelRatio(Math.min(devicePixelRatio, L.pr));
     const type = L.soft ? 2 /* PCFSoftShadowMap */ : 1 /* PCFShadowMap */;
     const shadowChanged = renderer.shadowMap.enabled !== L.shadows || renderer.shadowMap.type !== type;
@@ -63,20 +73,30 @@ export function createQuality({ renderer, scene, sun, display }) {
     renderer.shadowMap.type = type;
     if (sun.shadow.mapSize.x !== L.map) { sun.shadow.mapSize.set(L.map, L.map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     if (shadowChanged) scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); // Shader neu bauen
-    try { localStorage.setItem(KEY, String(st.level)); } catch { /* egal */ }
+    if (mode === 'qualitaet') try { localStorage.setItem(KEY, String(st.level)); } catch { /* egal */ }
   }
   apply();
 
   let frames = 0, t0 = performance.now(), fps = TARGET, next = 0;
-  const STEP = 1000 / TARGET;
+  let STEP = 1000 / MODES[mode].fps;
   return {
     get fps() { return fps; },
-    get level() { return LEVELS[st.level].name; },
-    // Gibt false zurück, wenn dieses Bild ausgelassen wird (Bildschirm schneller als 60 Hz)
+    get level() { return mode === 'leistung' ? `Leistung (${LEVELS[PERF_LEVEL].name}, 30 FPS)` : LEVELS[st.level].name; },
+    get mode() { return mode; },
+    setMode(m) {
+      if (!MODES[m] || m === mode) return;
+      mode = m; STEP = 1000 / MODES[m].fps;
+      try { localStorage.setItem(MKEY, m); } catch { /* egal */ }
+      // Qualität: wieder ganz oben anfangen und neu messen
+      if (m === 'qualitaet') Object.assign(st, { level: 0, slow: 0, fast: 0, wait: 3, before: null, ceiling: 0, locked: false, retry: 30 });
+      frames = 0; t0 = performance.now();
+      apply();
+    },
+    // Gibt false zurück, wenn dieses Bild ausgelassen wird (Bildschirm schneller als 60 Hz bzw. 30 FPS im Leistungsmodus)
     frame() {
       const now = performance.now();
       if (now < next - 3) return false;
-      next = now - next > 50 ? now + STEP : next + STEP;          // fester 60er-Takt; nach Pausen neu ansetzen
+      next = now - next > 50 ? now + STEP : next + STEP;          // fester Takt (60 bzw. 30); nach Pausen neu ansetzen
       frames++;
       const dt = now - t0;
       if (dt < 1000) return true;
@@ -85,8 +105,10 @@ export function createQuality({ renderer, scene, sun, display }) {
       if (document.hidden || dt > 1500) return true;               // Tab war im Hintergrund: Messung zählt nicht
       if (display) {
         display.textContent = `${fps} FPS`;
-        display.className = fps >= 55 ? 'good' : fps >= 40 ? 'ok' : 'bad';
+        const k = MODES[mode].fps / 60;
+        display.className = fps >= 55 * k ? 'good' : fps >= 40 * k ? 'ok' : 'bad';
       }
+      if (mode === 'leistung') return true;                        // feste Stufe, nichts anpassen
       const before = st.level;
       if (decide(st, fps) !== before) apply();
       return true;

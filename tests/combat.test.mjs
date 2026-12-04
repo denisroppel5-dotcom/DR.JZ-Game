@@ -62,3 +62,19 @@ test('Automatischer Angriff nur im Radius', () => {
   assert.equal(nearestTarget(0, 0, list, PLAYER.reach), list[0]);
   assert.ok(PLAYER.reach <= PLAYER.range);                       // wer den Schlag auslöst, wird auch getroffen
 });
+
+test('Wunden: senken das höchste Leben, nur draußen, höchstens drei, Versorgen kostet Medizin', async () => {
+  const { WOUND, maxHp, wounded, treatable, heal, PLAYER } = await import('../src/combat.js');
+  assert.equal(maxHp(0), PLAYER.hp);
+  assert.equal(maxHp(2), PLAYER.hp - 2 * WOUND.hp);
+  assert.equal(maxHp(9), maxHp(WOUND.max));
+  assert.ok(maxHp(WOUND.max) >= 40);                               // auch mit allen Wunden noch spielbar
+  assert.equal(wounded(0, false, () => 0), true);
+  assert.equal(wounded(0, true, () => 0), false);                  // in der Zuflucht nie
+  assert.equal(wounded(WOUND.max, false, () => 0), false);
+  assert.equal(wounded(0, false, () => 0.99), false);
+  assert.equal(treatable(3, 12), 2);                               // 12 💊 reichen für 2 Wunden
+  assert.equal(treatable(1, 100), 1);
+  assert.equal(treatable(2, 0), 0);
+  assert.equal(heal(50, 100, true, 99, maxHp(1)), maxHp(1));        // Heilen schließt keine Wunde
+});

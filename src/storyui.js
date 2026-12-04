@@ -85,7 +85,7 @@ export function createStoryUI({ base, fresh = false }) {
 
   return {
     // Ereignis aus dem Spiel (Menü geöffnet, Gebäude gewählt …)
-    event(name) { if (event(st, name)) { persist(); check = 1; } },
+    event(name) { if (!event(st, name)) return false; persist(); check = 1; return true; },
     // ein Zombie wurde besiegt (zählt für Ziele wie „Besiege 3 Infizierte“)
     kill() { kill(st); persist(); check = 1; },
     // eine Kiste wurde durchsucht

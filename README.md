@@ -1,0 +1,40 @@
+# Zuflucht (Arbeitstitel)
+
+3D-Aufbau-Survival fürs Handy: eine Zuflucht zwischen verlassener Stadt und Wald, Zombie-Horden, kein Rundenende.
+Der Plan steht in [`docs/KONZEPT.md`](docs/KONZEPT.md), die Zusammenarbeit in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Lokal starten
+
+Das Spiel braucht nur einen einfachen Webserver (direkt per Doppelklick geht es nicht, weil der Browser dann die 3D-Modelle blockiert):
+
+```bash
+python3 -m http.server 8000
+```
+
+Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http://<IP-des-PCs>:8000`.
+
+## Steuerung
+
+| Handy | PC |
+|---|---|
+| 1 Finger ziehen: Karte verschieben | Maus ziehen oder WASD / Pfeiltasten |
+| 2 Finger auseinander/zusammen: zoomen | Mausrad |
+| 2 Finger drehen: Kamera drehen | Q / E |
+
+## Tests
+
+```bash
+npm test
+```
+
+Prüft, dass die Straßen der Karte nahtlos zusammenpassen und die Karte für alle gleich aussieht.
+
+## Ordner
+
+| Ordner | Inhalt |
+|---|---|
+| `src/main.js` | Szene, Licht, Zuflucht, Bäume, Effekte |
+| `src/controls.js` | Kamera-Steuerung (Touch, Maus, Tastatur) |
+| `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen) – ohne 3D, testbar |
+| `assets/models/` | 3D-Modelle (siehe `CREDITS.md`) |
+| `vendor/` | Three.js (3D-Engine), lokal mitgeliefert |

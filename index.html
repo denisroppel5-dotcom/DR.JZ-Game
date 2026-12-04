@@ -75,12 +75,13 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .welcome.off{display:none}.welcome b{font-size:20px}.welcome p{margin:8px 0;font-size:14px;opacity:.9}.welcome .warn{color:#ffb36b}
 .welcome .got{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.welcome .got span{background:rgba(255,255,255,.08);padding:5px 10px;border-radius:999px;font-weight:700}
 .welcome button{width:100%;margin-top:8px;padding:12px;border-radius:12px;background:var(--ember);color:#2a1608;font-weight:700}
+#fps{display:block;font-style:normal;font-size:11px;margin-top:2px;opacity:.85;font-variant-numeric:tabular-nums}#fps.good{color:#9fdc8a}#fps.ok{color:#ffd27a}#fps.bad{color:#ff8a7a}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 3 · Rohstoffe</span></div>
+<div class="top"><b>Zuflucht</b><span>Etappe 3 · Rohstoffe</span><i id="fps"></i></div>
 <div id="hint">Ziehen: laufen · 🔨 unten rechts: bauen</div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>

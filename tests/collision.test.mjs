@@ -22,3 +22,13 @@ test('Palisade blockiert, Tor lässt durch', () => {
   assert.ok(Math.abs(Math.hypot(bx, bz) - 3) >= 0.12 - 1e-9);
   assert.deepEqual(w.resolve(3, 0, 0.07), [3, 0]); // im Tor
 });
+
+test('Kamera-Sichtlinie: hohes Haus verdeckt, niedriges nicht', () => {
+  const w = createWorld();
+  w.box(2, 0, 1, 1, 3);                         // hohes Haus zwischen Figur und Kamera
+  w.box(0, 2, 1, 1, 0.2);                       // flache Mauer
+  assert.equal(w.sightBlocked(0, 0.2, 0, 5, 4, 0), true);
+  assert.equal(w.sightBlocked(0, 0.2, 0, -5, 4, 0), false);   // andere Seite: frei
+  assert.equal(w.sightBlocked(0, 0.2, 0, 0, 4, 5), false);    // Mauer ist niedriger als die Sichtlinie
+  assert.equal(w.sightBlocked(0, 0.2, 0, 5, 40, 0), false);   // steil von oben: Linie ist über dem Dach
+});

@@ -10,12 +10,12 @@ import { loadModel, parts, windTime } from './assets.js';
 import { createZombies } from './zombies.js';
 import { buildStructures, MATERIALS } from './buildings.js';
 import { createBuilding } from './building.js';
+import { createQuality } from './quality.js';
 
 const $ = id => document.getElementById(id);
 
 // ---------- Renderer, Szene, Licht ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // iPhone hat 3× – 1,5× sieht fast gleich aus und ist viel schneller
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -31,6 +31,7 @@ scene.fog = new THREE.Fog(FOG, 12, FOG_END); // Dunst verdeckt die Sichtgrenze
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, FOG_END + 0.2);
 const controls = createControls(camera, renderer.domElement, { joy: $('joy'), knob: $('knob'), maxDist: 9 }); // Grenze fürs Rauszoomen
 const world = createWorld(); // Hindernisse für die Spielfigur
+const sight = createWorld(); // Gebäude mit Höhe: verdecken sie die Figur, dreht die Kamera weg
 
 scene.add(new THREE.HemisphereLight(0xb8d4ec, 0x4a3f2c, 1.25));
 // Tiefe Abendsonne aus Westen: lange Schatten, warmes Licht auf den Ruinen
@@ -42,6 +43,8 @@ sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 });
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3(-18, 22, 8);
+// Auflösung und Schatten passt quality.js an, damit das Spiel möglichst mit 60 FPS läuft (iPhone: höchstens 1,5× Auflösung)
+const quality = createQuality({ renderer, scene, sun, display: $('fps') });
 
 // ---------- Hilfen ----------
 const R = rng(42);
@@ -58,6 +61,7 @@ function instanced(geo, material, mats, colors, { cast = true, receive = true } 
   mats.forEach((mm, i) => m.setMatrixAt(i, mm));
   if (colors) colors.forEach((c, i) => m.setColorAt(i, new THREE.Color(c)));
   m.castShadow = cast; m.receiveShadow = receive;
+  m.matrixAutoUpdate = false; // steht still: Lage nicht jedes Bild neu berechnen (spart bei ~8000 Objekten spürbar)
   scene.add(m);
   return m;
 }
@@ -91,7 +95,8 @@ const loadingRoads = Promise.all(MODELS.map(name => loader.loadAsync(`assets/mod
   g.scene.traverse(o => { if (o.isMesh) meshes[name] = o; });
 })));
 const loadingSurvivor = loadModel(loader, 'survivor');
-const loadingZombies = Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n)));
+const loadingZombies = Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n).then(gltf => ({ name: n, gltf }))));
+const loadingInfected = loadModel(loader, 'survivor'); // eigene Kopie: infizierte Menschen (die der Spielfigur bekommt Geister-Teile)
 
 // Quaternius-Modelle (Meter) → Spielwelt: Figur 1,8 m = 0,26 Einheiten
 const M = 0.145;
@@ -113,7 +118,7 @@ const COLORS = ['Light', 'Light2', 'Grey', 'Red', 'Yellow', 'Blue', 'Dark', 'Gre
 const TALL = [['3Story_Balcony', 4.21], ['4Story', 5.09], ['4Story_Center', 5.09], ['6Story_Stack', 7.8]];
 QMODELS.push(...[...SMALL, ...SHOP, ...WIDE, ...TALL.map(t => t[0])].map(n => 'bld/' + n));
 const qparts = {};
-const [, survivor, zombieModels] = await Promise.all([loadingRoads, loadingSurvivor, loadingZombies,
+const [, survivor, zombieModels, infected] = await Promise.all([loadingRoads, loadingSurvivor, loadingZombies, loadingInfected,
   Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })))]);
 // Sammeln, am Ende pro Modellteil ein InstancedMesh
 // In 4×4-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
@@ -133,9 +138,21 @@ function flushPlaced() {
       ?.computeBoundingSphere();
 }
 // Haus so einpassen, dass es die Grundfläche w×d füllt (Vorderseite = +z vor der Drehung ry)
+// Höhe eines Hausmodells in Modelleinheiten (aus den Dreiecken berechnet, einmal pro Modell)
+const modelH = {};
+function modelHeight(name) {
+  if (modelH[name] == null) {
+    const box = new THREE.Box3(), b = new THREE.Box3();
+    for (const p of qparts[name]) { p.geometry.boundingBox ?? p.geometry.computeBoundingBox(); box.union(b.copy(p.geometry.boundingBox).applyMatrix4(p.matrix)); }
+    modelH[name] = box.max.y;
+  }
+  return modelH[name];
+}
 function house(name, x, z, w, d, ry, sy, color = COLORS[Math.floor(R() * COLORS.length)]) {
-  const sx = w / BW(name), sz = d / 2.16;
-  place('bld/' + name, mat4(x, 0, z, 0, ry, 0, sx, sy ?? (sx + sz) / 2, sz), { color });
+  const sx = w / BW(name), sz = d / 2.16, y = sy ?? (sx + sz) / 2;
+  place('bld/' + name, mat4(x, 0, z, 0, ry, 0, sx, y, sz), { color });
+  const turned = Math.abs(Math.round(ry / (Math.PI / 2))) % 2 === 1;
+  sight.box(x, z, (turned ? d : w) * 0.92, (turned ? w : d) * 0.92, modelHeight('bld/' + name) * y); // etwas kleiner: Kanten lösen nicht gleich aus
 }
 
 const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 0.92]);
@@ -225,7 +242,8 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
     for (let v = 0; v < pos.count; v++) groundColor(cx + pos.getX(v), cz + pos.getZ(v)).toArray(col, v * 3);
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const g = new THREE.Mesh(geo, groundMat);
-    g.position.set(cx, -0.02, cz); g.receiveShadow = true; scene.add(g); // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
+    g.position.set(cx, -0.02, cz); g.receiveShadow = true; // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
+    g.matrixAutoUpdate = false; g.updateMatrix(); scene.add(g);
   }
 }
 
@@ -481,13 +499,13 @@ for (const c of cells) {
   const street = c.alley || c.model?.startsWith('road');
   if ((street && R() < 0.06) || (c.zone === 'forest' && !c.trees && R() < 0.05)) zSpots.push([c.x + rand(-0.3, 0.3), c.z + rand(-0.3, 0.3)]);
 }
-const zombies = createZombies(scene, world, groundY, zombieModels, zSpots, rand);
+const zombies = await createZombies(scene, world, groundY, infected, zombieModels, zSpots, rand);
 controls.snap(player.position);
 
 // Bauen (Etappe 2). Zum Testen: ?schnell = zehnmal so schnell bauen, ?neu = Spielstand löschen
 const params = new URLSearchParams(location.search);
-const base = createBuilding({ scene, camera, world, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu') });
-if (params.has('debug')) window.zuflucht = { base, player, buildArea, scene, renderer, camera }; // zum Untersuchen in der Browser-Konsole
+const base = createBuilding({ scene, camera, world, sight, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu') });
+if (params.has('debug')) window.zuflucht = { base, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {
@@ -503,10 +521,15 @@ addEventListener('resize', resize); resize();
 const stats = new URLSearchParams(location.search).has('debug') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;top:8px;color:#fff;font:12px monospace;background:#0008;padding:4px;z-index:9' })) : null;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
+  const js0 = performance.now();
+  quality.frame();
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const [mx, mz] = controls.move();
   player.update(dt, mx, mz);
   zombies.update(dt, player.position);
+  // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
+  const ml = Math.hypot(mx, mz);
+  controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);
   controls.update(dt, player.position);
   base.update();
   windTime.value = t;
@@ -541,8 +564,9 @@ renderer.setAnimationLoop(() => {
   }
   ap.needsUpdate = true;
 
+  const js1 = performance.now();
   renderer.render(scene, camera);
-  if (stats) stats.textContent = `${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · ${(1 / Math.max(dt, 1e-3)).toFixed(0)} fps`;
+  if (stats) stats.textContent = `${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · Spiel ${(js1 - js0).toFixed(1)} ms + Zeichnen ${(performance.now() - js1).toFixed(1)} ms · Grafik ${quality.level}`;
 });
 
 // Ladebildschirm ausblenden, Hinweis nach erster Bewegung ausblenden

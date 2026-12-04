@@ -39,6 +39,12 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - Beim nächsten Öffnen zeigt **„Willkommen zurück!“**, wie lange man weg war, was dazugekommen ist und was fertig gebaut wurde – auch wenn die App am Handy nur im Hintergrund war.
 - Gespeichert wird im Browser (alle 5 Sekunden und beim Schließen). Achtung: Browserdaten löschen = Spielstand weg.
 
+## Kamera, Bildrate & Zombies
+
+- **Kamera weicht aus:** Steht ein Gebäude zwischen Kamera und Spielfigur (oder dem Weg vor ihr), dreht sich die Kamera von selbst ein Stück zur Seite oder schaut steiler von oben. Wer selbst dreht (2 Finger / Q, E), hat kurz Vorrang.
+- **FPS-Anzeige** oben links unter dem Titel (grün ≥ 55, gelb ≥ 40, rot darunter). Ziel sind **60 FPS**: Schafft das Gerät das nicht, senkt das Spiel Schritt für Schritt Auflösung und Schatten (Hoch → Mittel → Normal → Niedrig → Minimal) und geht wieder hoch, wenn es lange flüssig läuft. Die Stufe wird gespeichert. Im **Stromsparmodus** begrenzt das iPhone Browser auf 30 FPS – dann senkt das Spiel die Grafik nicht unnötig.
+- **Zombies:** 7 von 10 sind infizierte Menschen – blasse, kranke Haut, milchige Augen, blutiger Mund, schmutzige Kleidung in vielen Farben, schlurfender Gang mit nach vorn gestreckten Armen und schiefem Kopf. Die übrigen Comic-Zombies haben jetzt ebenfalls blasse Menschenhaut.
+
 Zum Testen: `?schnell` = zehnmal so schnell bauen, `?neu` = Spielstand löschen, `?debug` = Zeichenaufrufe/FPS anzeigen.
 
 ## Tests
@@ -68,12 +74,13 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/main.js` | Szene, Licht, Zuflucht, Effekte |
 | `src/buildings.js` | Hochhäuser, Wohnblocks, Einfamilienhäuser, Waldhütten, verlassene Camps |
 | `src/assets.js` | Lädt die Quaternius-Modelle (Bäume, Requisiten, Autos, Figur) und ordnet die Texturen zu |
-| `src/controls.js` | Steuerung: Daumen-Stick, Zoomen/Drehen, Tastatur; Kamera folgt der Figur |
+| `src/controls.js` | Steuerung: Daumen-Stick, Zoomen/Drehen, Tastatur; Kamera folgt der Figur und weicht Gebäuden aus |
 | `src/player.js` | Spielfigur mit Laufanimation |
 | `src/base.js` | Regeln: Gebäude, Kosten, Bauzeiten, Stufen, Platz, Produktion, Lager, Speichern – ohne 3D, testbar |
 | `src/base3d.js` | Aussehen der baubaren Gebäude, Gerüste, grüne/rote Vorschau |
 | `src/building.js` | Bau-Menü, Platzieren, Verbessern, Bau-Timer, Rohstoffleiste, „Willkommen zurück“ |
-| `src/zombies.js` | Zombies: schlurfen umher, folgen dir, wenn du ihnen zu nahe kommst |
+| `src/zombies.js` | Zombies (infizierte Menschen + Comic-Zombies): Aussehen, Haltung, schlurfen umher, folgen dir |
+| `src/quality.js` | FPS-Anzeige und automatische Grafikqualität (Ziel 60 FPS) – testbar |
 | `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |
 | `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen, Gebäude, Orte im Wald) – ohne 3D, testbar |
 | `assets/models/` | 3D-Modelle (siehe `CREDITS.md`) |

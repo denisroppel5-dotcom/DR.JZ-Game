@@ -16,7 +16,10 @@ const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), {
 // 3D-Daten eines entfernten Modells freigeben (Materialien werden geteilt und bleiben)
 const dispose = obj => obj.traverse(o => o.geometry?.dispose());
 
-export function createBuilding({ scene, camera, world, player, area, speed = 1, fresh = false }) {
+// Ungefähre Höhe für die Kamera-Sichtprüfung (Türme sind zu dünn, Gärten/Brunnen zu flach, um zu verdecken)
+const SIGHT_H = { hq: 0.85, holz: 0.6, schrott: 0.4, sanitaet: 0.55, werkstatt: 0.5, unterkunft: 0.6 };
+
+export function createBuilding({ scene, camera, world, sight, player, area, speed = 1, fresh = false }) {
   // ---------- Spielstand ----------
   if (fresh) localStorage.removeItem(KEY);
   const loaded = load(localStorage.getItem(KEY) ?? '');
@@ -126,6 +129,7 @@ export function createBuilding({ scene, camera, world, player, area, speed = 1, 
     if (solid.has(b.id)) return; solid.add(b.id);
     const f = footprint(b.type, b.x, b.z, b.rot);
     world.box((f.minx + f.maxx) / 2, (f.minz + f.maxz) / 2, f.maxx - f.minx - 0.04, f.maxz - f.minz - 0.04);
+    if (SIGHT_H[b.type]) sight?.box((f.minx + f.maxx) / 2, (f.minz + f.maxz) / 2, (f.maxx - f.minx) * 0.9, (f.maxz - f.minz) * 0.9, SIGHT_H[b.type]);
   }
   function sync(b, now) {
     let s = shown.get(b.id);

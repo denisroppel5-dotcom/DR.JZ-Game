@@ -1,0 +1,81 @@
+// FPS-Anzeige und automatische Grafikqualität: Schafft das Gerät keine 60 Bilder pro Sekunde,
+// werden Auflösung und Schatten Schritt für Schritt gesenkt, bis es flüssig läuft. Läuft es lange
+// flüssig, geht es wieder eine Stufe hoch. Die gefundene Stufe wird fürs nächste Mal gespeichert.
+// Die Entscheidungen (decide) sind reine Logik ohne Browser → mit `node --test` prüfbar.
+
+export const TARGET = 60;
+const LOW = 50;        // darunter: Qualität senken
+const HIGH = 58;       // darüber (lange genug): Qualität wieder erhöhen
+
+// Stufe 0 = schönste. pr = Auflösung (Pixel pro Bildschirmpunkt, höchstens so viel wie das Gerät hat)
+export const LEVELS = [
+  { name: 'Hoch',    pr: 1.5,  shadows: true,  soft: true,  map: 1024 },
+  { name: 'Mittel',  pr: 1.25, shadows: true,  soft: true,  map: 1024 },
+  { name: 'Normal',  pr: 1,    shadows: true,  soft: false, map: 1024 },
+  { name: 'Niedrig', pr: 0.85, shadows: true,  soft: false, map: 512 },
+  { name: 'Minimal', pr: 0.75, shadows: false, soft: false, map: 512 },
+];
+
+// Entscheidet anhand der FPS der letzten Sekunden. st = { level, slow, fast, wait, before, ceiling, locked }
+// Gibt die neue Stufe zurück (oder dieselbe).
+export function decide(st, fps) {
+  if (st.wait > 0) { st.wait--; return st.level; }            // nach einem Wechsel erst einmal messen
+  if (st.before != null) {                                      // hat das Senken überhaupt geholfen?
+    const helped = fps > st.before * 1.08 || fps >= HIGH;
+    const prev = st.level - 1;
+    st.before = null;
+    // Nein → das Gerät ist gedrosselt (z. B. Stromsparmodus mit 30 FPS): schöne Stufe zurück und nicht weiter senken
+    if (!helped) { st.locked = true; return change(st, prev); }
+  }
+  st.slow = fps < LOW ? st.slow + 1 : 0;
+  st.fast = fps >= HIGH ? st.fast + 1 : 0;
+  if (st.slow >= 2 && st.level < LEVELS.length - 1 && !st.locked) {
+    st.before = fps;
+    st.ceiling = Math.max(st.ceiling, st.level + 1);            // diese Stufe war zu viel
+    return change(st, st.level + 1);
+  }
+  // Wieder schöner: nach 10 flüssigen Sekunden; eine Stufe, die schon einmal zu langsam war, erst nach 30
+  if (st.level > 0 && (st.fast >= 30 || (st.fast >= 10 && st.level - 1 >= st.ceiling))) return change(st, st.level - 1);
+  return st.level;
+}
+function change(st, level) { st.level = level; st.slow = st.fast = 0; st.wait = 2; return level; }
+
+export function createQuality({ renderer, scene, sun, display }) {
+  const KEY = 'zuflucht.grafik';
+  const saved = Number(localStorage.getItem(KEY));
+  // wait 3: die ersten Sekunden nach dem Laden sind immer langsamer (Shader werden gebaut)
+  const st = { level: Number.isInteger(saved) && saved >= 0 && saved < LEVELS.length ? saved : 0, slow: 0, fast: 0, wait: 3, before: null, ceiling: 0, locked: false };
+
+  function apply() {
+    const L = LEVELS[st.level];
+    renderer.setPixelRatio(Math.min(devicePixelRatio, L.pr));
+    const type = L.soft ? 2 /* PCFSoftShadowMap */ : 1 /* PCFShadowMap */;
+    const shadowChanged = renderer.shadowMap.enabled !== L.shadows || renderer.shadowMap.type !== type;
+    renderer.shadowMap.enabled = L.shadows;
+    renderer.shadowMap.type = type;
+    if (sun.shadow.mapSize.x !== L.map) { sun.shadow.mapSize.set(L.map, L.map); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    if (shadowChanged) scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); }); // Shader neu bauen
+    try { localStorage.setItem(KEY, String(st.level)); } catch { /* egal */ }
+  }
+  apply();
+
+  let frames = 0, t0 = performance.now(), fps = TARGET;
+  return {
+    get fps() { return fps; },
+    get level() { return LEVELS[st.level].name; },
+    frame() {
+      frames++;
+      const now = performance.now(), dt = now - t0;
+      if (dt < 1000) return;
+      fps = Math.round(frames * 1000 / dt);
+      frames = 0; t0 = now;
+      if (document.hidden || dt > 1500) return;                 // Tab war im Hintergrund: Messung zählt nicht
+      if (display) {
+        display.textContent = `${fps} FPS`;
+        display.className = fps >= 55 ? 'good' : fps >= 40 ? 'ok' : 'bad';
+      }
+      const before = st.level;
+      if (decide(st, fps) !== before) apply();
+    },
+  };
+}

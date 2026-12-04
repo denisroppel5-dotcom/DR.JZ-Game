@@ -87,7 +87,8 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .story b{display:block;font-size:24px;margin:2px 0 8px}.story p{margin:10px 0;font-size:15px;line-height:1.5;opacity:.92}
 .story .got{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.story .got span{background:rgba(255,255,255,.08);padding:5px 10px;border-radius:999px;font-weight:700}
 .story button{width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:var(--ember);color:#2a1608;font:inherit;font-weight:700;cursor:pointer}
-.glow{animation:glow 1.3s ease-in-out infinite;position:relative;z-index:2}
+.glow{animation:glow 1.3s ease-in-out infinite;z-index:2}
+.glow:not(.bbtn){position:relative}
 @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,170,80,.9),0 4px 14px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 9px rgba(255,170,80,0),0 4px 14px rgba(0,0,0,.45)}}
 .card.glow{outline:2px solid #ffb36b}
 /* ---------- Etappe 5: Kampf ---------- */

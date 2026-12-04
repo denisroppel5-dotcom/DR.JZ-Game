@@ -20,19 +20,22 @@ export const CHAPTERS = [
       'Einundvierzig Tage ist es her, dass das Fieber kam. Erst husteten die Leute, dann hörten sie auf zu sprechen – und dann standen sie wieder auf.',
       'Velden, deine Stadt, ist verloren. Du bist allein in den Wald geflohen und irgendwann zusammengebrochen.',
       'Als du aufwachst, knistert ein Lagerfeuer. Eine junge Frau mit Sanitäterjacke beugt sich über dich: „Ich bin Lena. Kurt und ich haben dich gefunden. Hier am Waldrand ist es sicher – noch. Hilf uns, eine Zuflucht daraus zu machen.“',
+      'Viel ist nicht da: kein Holz, keine Steine, kaum etwas zu essen. Alles, was wir brauchen, müssen wir uns erst draußen holen.',
       'Neben dir liegt dein Baseballschläger. Irgendwann auf der Flucht hast du Nägel hineingeschlagen. Er hat dir schon einmal das Leben gerettet. Kommt dir ein Infizierter zu nahe, schlägst du ganz von selbst zu.',
     ],
     goals: [
       { event: 'moved', text: 'Sieh dich im Lager um', tip: 'Zieh mit einem Finger über den Bildschirm, um zu laufen. Am PC: WASD oder Pfeiltasten.' },
-      { event: 'menu', text: 'Öffne das Bau-Menü', tip: 'Wir brauchen Holz für die Nacht. Tippe unten rechts auf 🔨 Bauen.', glow: '.bbtn' },
+      { has: 'holz', n: 30, text: 'Fälle Bäume vor dem Tor', tip: 'Wir haben nicht einmal Holz für ein Feuer. Geh durchs Tor nach draußen: Bäume mit einem hellen Kreis am Boden kannst du fällen. Stell dich daneben und bleib stehen – du hackst von selbst.' },
+      { has: 'stein', n: 10, text: 'Schlag Stein von einem Felsen', tip: 'Für Fundamente brauchen wir Stein. Die großen grauen Felsen vor dem Tor kannst du genauso abschlagen: daneben stehen bleiben.' },
+      { event: 'menu', text: 'Öffne das Bau-Menü', tip: 'Jetzt reicht es für eine Hütte. Tippe unten rechts auf 🔨 Bauen.', glow: '.bbtn' },
       { event: 'pick:holz', text: 'Wähle die Holzfällerhütte', tip: 'Die Holzfällerhütte 🪓 bringt jede Minute Holz aus dem Wald. Wähle sie aus.', glow: '.card[data-type="holz"]' },
       { start: 'holz', text: 'Stelle die Hütte auf', tip: 'Die Vorschau steht vor dir. Ist sie grün, tippe auf ✓ Hier bauen. Ist sie rot, lauf ein Stück zur Seite.', glow: '.place .ok' },
       { build: 'holz', text: 'Warte, bis die Hütte steht', tip: 'Der Bautrupp arbeitet. Über der Baustelle siehst du, wie lange es noch dauert. Sieh dich ruhig solange um.' },
-      { start: 'brunnen', text: 'Baue einen Brunnen', tip: 'Gut gemacht! Ohne Wasser halten wir keine Woche durch. Baue einen Brunnen 🪣 – genauso wie die Hütte.', glow: '.bbtn' },
+      { start: 'brunnen', text: 'Baue einen Brunnen', tip: 'Gut gemacht! Ohne Wasser halten wir keine Woche durch. Baue einen Brunnen 🪣 – genauso wie die Hütte. Er kostet 30 Holz und 20 Stein: Sammle draußen noch etwas, falls es nicht reicht.', glow: '.bbtn' },
       { build: 'brunnen', text: 'Warte, bis der Brunnen fertig ist', tip: 'Wir haben zwei Bautrupps: Du könntest schon etwas anderes bauen, während der Brunnen entsteht.' },
       { event: 'near', text: 'Stell dich vor ein fertiges Gebäude', tip: 'Stell dich direkt vor die Hütte oder den Brunnen. Dann siehst du, was es liefert, und kannst es später ausbauen.' },
     ],
-    reward: { holz: 100, schrott: 60 },
+    reward: { holz: 60, stein: 40, schrott: 40 },
     outro: [
       'Die Nacht bricht herein. Rauch steigt von der neuen Hütte auf, das Wasser im Brunnen ist klar.',
       'Kurt, der alte Förster, nickt dir zu: „Für einen Stadtmenschen gar nicht schlecht. Aber eine Hütte macht noch keine Zuflucht.“',
@@ -41,11 +44,12 @@ export const CHAPTERS = [
   {
     id: 'wurzeln', title: 'Wurzeln schlagen', who: 'Kurt',
     intro: [
-      'Kurt zeigt auf die leeren Dosen am Feuer. „Die Vorräte aus der Stadt reichen noch ein paar Tage. Dann müssen wir selbst etwas anbauen.“',
+      'Kurt zeigt auf die leeren Dosen am Feuer. „Das war die letzte. Bis etwas wächst, sammeln wir, was der Wald hergibt – und dann bauen wir selbst etwas an.“',
       'Lena ergänzt: „Und aus den Autowracks an der Straße holen wir Schrott. Damit können wir das Hauptquartier verstärken – je stärker es ist, desto mehr können wir bauen und lagern.“',
     ],
     goals: [
-      { build: 'garten', text: 'Baue einen Gemüsegarten 🥕' },
+      { has: 'nahrung', n: 20, text: 'Pflücke Beeren für alle', tip: 'An den Sträuchern mit roten Beeren vor dem Tor gibt es etwas zu essen. Stell dich daneben und bleib kurz stehen.' },
+      { build: 'garten', text: 'Baue einen Gemüsegarten 🥕', tip: 'Beeren reichen nicht für lange. Ein Garten liefert jede Minute Nahrung – er braucht aber Wasser aus dem Brunnen.' },
       { build: 'schrott', text: 'Baue einen Schrottplatz 🔧' },
       { hq: 2, text: 'Baue das Hauptquartier auf Stufe 2 aus', tip: 'Stell dich vor das Hauptquartier 🏚️ und tippe auf ⬆ Stufe 2.' },
       { kills: 3, text: 'Besiege 3 Infizierte vor der Zuflucht', tip: 'Geh durchs Tor nach draußen. Kommt ein Zombie in den Kreis um dich, schlägst du von selbst zu. Halte Abstand, wenn es mehrere sind – in der Zuflucht heilst du schnell.' },
@@ -64,6 +68,7 @@ export const CHAPTERS = [
       'Lena: „Wir können sie nicht wegschicken. Aber wir brauchen Betten – und der Arm muss versorgt werden, sonst entzündet er sich.“',
     ],
     goals: [
+      { build: 'steinbruch', text: 'Baue einen Steinbruch ⛏️', tip: 'Für die Fremden brauchen wir viel Stein. Ein Steinbruch schlägt jede Minute Stein – dann musst du nicht mehr alles selbst hacken.' },
       { build: 'unterkunft', text: 'Baue eine Unterkunft 🛏️' },
       { build: 'sanitaet', text: 'Baue eine Krankenstation ⛑️' },
       { build: 'holz', level: 2, text: 'Baue eine Holzfällerhütte auf Stufe 2 aus' },
@@ -144,14 +149,15 @@ export function goalDone(g, base, seen = [], kills = 0, loots = 0) {
   return false;
 }
 
-// Stand des aktuellen Kapitels. Im Tutorial laufen die Ziele nacheinander: Ist ein späteres Ziel schon erfüllt
-// (z. B. weil der Spielstand älter ist als das Tutorial), gelten alle davor auch als erledigt.
+// Stand des aktuellen Kapitels. Im Tutorial laufen die Ziele nacheinander: Steht schon etwas, das ein späteres Ziel
+// verlangt (z. B. weil der Spielstand älter ist als das Tutorial), gelten alle davor auch als erledigt.
+// Nur Gebautes zählt dafür – ein voller Steinhaufen oder ein früh geöffnetes Menü überspringt das Holzsammeln nicht.
 export function status(st, base) {
   const chapter = CHAPTERS[st.ch];
   if (!chapter) return { chapter: null, goals: [], current: -1, complete: false, end: true };
   let done = chapter.goals.map(g => goalDone(g, base, st.seen, st.kills, st.loots ?? 0));
   if (chapter.tutorial) {
-    const last = done.lastIndexOf(true);
+    const last = done.findLastIndex((d, i) => d && (chapter.goals[i].start || chapter.goals[i].build || chapter.goals[i].hq));
     done = done.map((d, i) => d || i < last);
   }
   const current = done.indexOf(false);

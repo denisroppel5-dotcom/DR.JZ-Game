@@ -96,6 +96,14 @@ const SHAPES = {
     k.cyl(MAT.bark, 0.07, 0.1, -0.33, 0.05, 0.25, 0, 0, 0, 10);                                                // Hackklotz
     k.box(MAT.tin, 0.02, 0.06, 0.08, -0.33, 0.13, 0.25, 0, 0, 0.4);
   },
+  steinbruch(k, lv) {
+    // Geröllhaufen, behauene Blöcke, Spitzhacke und Schubkarre
+    k.ball(MAT.stone, 0.24 + lv * 0.02, -0.18, 0.05, -0.12, 0.7); k.ball(MAT.stone, 0.14, 0.05, 0.04, -0.25, 0.8);
+    for (let i = 0; i < 2 + Math.min(lv, 3); i++) k.box(MAT.stone, 0.14, 0.1, 0.1, 0.2 + (i % 2) * 0.16, 0.05 + Math.floor(i / 2) * 0.1, 0.15, 0, i * 0.3);
+    k.cyl(MAT.bark, 0.012, 0.3, -0.05, 0.12, 0.25, 0, 0, 1.1); k.box(MAT.tin, 0.16, 0.025, 0.025, 0.07, 0.22, 0.25, 0, 0, 1.1 - Math.PI / 2);
+    k.box(MAT.rust, 0.2, 0.07, 0.14, 0.3, 0.12, -0.2); k.cyl(MAT.dark, 0.05, 0.03, 0.42, 0.05, -0.2, 0, 0, Math.PI / 2, 10);
+    k.cyl(MAT.bark, 0.012, 0.22, 0.12, 0.1, -0.25, 0, 0.3, Math.PI / 2 - 0.3); k.cyl(MAT.bark, 0.012, 0.22, 0.12, 0.1, -0.15, 0, -0.3, Math.PI / 2 - 0.3);
+  },
   schrott(k, lv) {
     for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; k.cyl(MAT.bark, 0.02, 0.22, Math.cos(a) * 0.45, 0.11, Math.sin(a) * 0.38); }
     k.ball(MAT.rust, 0.22 + lv * 0.03, -0.1, 0.06, -0.05, 0.6); k.ball(MAT.tin, 0.15, 0.15, 0.05, 0.1, 0.7);

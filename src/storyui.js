@@ -35,12 +35,12 @@ export function createStoryUI({ base, fresh = false }) {
       return;
     }
     const n = s.goals.filter(g => g.done).length, cur = s.goals[s.current];
-    const key = [st.ch, s.current, n, collapsed, st.kills, st.loots].join('|');
+    const key = [st.ch, s.current, n, collapsed, st.kills, st.loots, ...s.goals.filter(g => g.has).map(g => Math.floor(base.state.res[g.has] ?? 0))].join('|');
     if (key === panelKey) return;
     panelKey = key;
     // Im Tutorial nur den aktuellen Schritt zeigen (kleines Fenster, damit das Bau-Menü frei bleibt), sonst alle Ziele
     const list = s.goals.filter(g => !c.tutorial || g === cur)
-      .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}${g.kills && !g.done ? ` (${st.kills}/${g.kills})` : ''}${g.loots && !g.done ? ` (${st.loots ?? 0}/${g.loots})` : ''}</li>`).join('');
+      .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}${g.kills && !g.done ? ` (${st.kills}/${g.kills})` : ''}${g.loots && !g.done ? ` (${st.loots ?? 0}/${g.loots})` : ''}${g.has && !g.done ? ` (${Math.floor(base.state.res[g.has] ?? 0)}/${g.n} ${ICON[g.has]})` : ''}</li>`).join('');
     const tip = cur?.tip ? `<div class="gtip"><b>${c.who}:</b> ${cur.tip}</div>` : '';
     panel.innerHTML = `<div class="ghead">📖 Kapitel ${st.ch + 1} · ${c.title}<span>${n}/${s.goals.length} ${collapsed ? '▾' : '▴'}</span></div>` +
       (collapsed ? (cur ? `<ul><li class="now">▸ ${cur.text}</li></ul>` : '') : `<ul>${list}</ul>${tip}`);

@@ -4,41 +4,45 @@
 
 export const RESOURCES = [
   { id: 'holz', name: 'Holz', icon: '🪵' },
+  { id: 'stein', name: 'Stein', icon: '🪨' },
   { id: 'schrott', name: 'Schrott', icon: '🔩' },
   { id: 'nahrung', name: 'Nahrung', icon: '🥫' },
   { id: 'wasser', name: 'Wasser', icon: '💧' },
   { id: 'medizin', name: 'Medizin', icon: '💊' },
 ];
 
-export const START_RESOURCES = { holz: 400, schrott: 250, nahrung: 150, wasser: 150, medizin: 30 };
+// Man startet mit leerem Lager: Holz, Stein und Nahrung muss man erst sammeln (gather.js)
+export const START_RESOURCES = { holz: 0, stein: 0, schrott: 0, nahrung: 0, wasser: 0, medizin: 0 };
 export const BUILDERS = 2;          // so viele Baustellen gleichzeitig
 export const MAX_LEVEL = 5;
 
 // Lager: so viel passt von jedem Rohstoff hinein (bei Hauptquartier Stufe 1, wächst mit jeder Stufe)
-export const STORAGE = { holz: 1000, schrott: 1000, nahrung: 600, wasser: 600, medizin: 150 };
+export const STORAGE = { holz: 1000, stein: 1000, schrott: 1000, nahrung: 600, wasser: 600, medizin: 150 };
 
 // size = Grundfläche [Breite, Tiefe] in Spieleinheiten (1 ≈ 7 m), unique = nur einmal baubar
 // base = Kosten für Stufe 1, secs = Bauzeit für Stufe 1, makes = Produktion pro Minute auf Stufe 1
 export const TYPES = {
-  hq:        { name: 'Hauptquartier',  icon: '🏚️', size: [1.3, 1.1], unique: true, base: { holz: 120, schrott: 80 }, secs: 40,
+  hq:        { name: 'Hauptquartier',  icon: '🏚️', size: [1.3, 1.1], unique: true, base: { holz: 120, stein: 60, schrott: 30 }, secs: 40,
                info: 'Bestimmt, wie weit alle anderen Gebäude ausgebaut werden können.' },
-  holz:      { name: 'Holzfällerhütte', icon: '🪓', size: [0.9, 0.8], base: { holz: 40, schrott: 10 }, secs: 15, makes: { holz: 6 },
+  holz:      { name: 'Holzfällerhütte', icon: '🪓', size: [0.9, 0.8], base: { holz: 30, stein: 10 }, secs: 15, makes: { holz: 6 },
                info: 'Bringt Holz aus dem Wald.' },
-  schrott:   { name: 'Schrottplatz',   icon: '🔧', size: [1.0, 0.9], base: { holz: 50, schrott: 20 }, secs: 20, makes: { schrott: 4 },
+  steinbruch:{ name: 'Steinbruch',     icon: '⛏️', size: [0.9, 0.8], base: { holz: 50, stein: 15 }, secs: 20, makes: { stein: 4 },
+               info: 'Schlägt Stein aus den Felsen.' },
+  schrott:   { name: 'Schrottplatz',   icon: '🔧', size: [1.0, 0.9], base: { holz: 40, stein: 20 }, secs: 20, makes: { schrott: 4 },
                info: 'Sammelt Schrott aus der Stadt.' },
-  garten:    { name: 'Gemüsegarten',   icon: '🥕', size: [1.0, 0.8], base: { holz: 30, wasser: 20 }, secs: 15, makes: { nahrung: 4 },
+  garten:    { name: 'Gemüsegarten',   icon: '🥕', size: [1.0, 0.8], base: { holz: 25, wasser: 10 }, secs: 15, makes: { nahrung: 4 },
                info: 'Liefert Nahrung.' },
-  brunnen:   { name: 'Brunnen',        icon: '🪣', size: [0.7, 0.7], unique: true, base: { holz: 30, schrott: 30 }, secs: 20, makes: { wasser: 6 },
+  brunnen:   { name: 'Brunnen',        icon: '🪣', size: [0.7, 0.7], unique: true, base: { holz: 30, stein: 20 }, secs: 20, makes: { wasser: 6 },
                info: 'Liefert sauberes Wasser.' },
-  sanitaet:  { name: 'Krankenstation', icon: '⛑️', size: [1.0, 0.8], unique: true, base: { holz: 60, schrott: 40, medizin: 10 }, secs: 30, makes: { medizin: 1 },
+  sanitaet:  { name: 'Krankenstation', icon: '⛑️', size: [1.0, 0.8], unique: true, base: { holz: 60, stein: 30, schrott: 30, medizin: 10 }, secs: 30, makes: { medizin: 1 },
                info: 'Heilt Verletzte und stellt Medizin her.' },
-  werkstatt: { name: 'Werkstatt',      icon: '🛠️', size: [1.0, 0.9], unique: true, base: { holz: 70, schrott: 60 }, secs: 30,
+  werkstatt: { name: 'Werkstatt',      icon: '🛠️', size: [1.0, 0.9], unique: true, base: { holz: 70, stein: 40, schrott: 50 }, secs: 30,
                info: 'Baut Waffen und Werkzeug.' },
-  unterkunft:{ name: 'Unterkunft',     icon: '🛏️', size: [0.9, 0.8], base: { holz: 60, schrott: 15 }, secs: 20,
+  unterkunft:{ name: 'Unterkunft',     icon: '🛏️', size: [0.9, 0.8], base: { holz: 60, stein: 20, schrott: 10 }, secs: 20,
                info: 'Platz für mehr Überlebende.' },
-  wachturm:  { name: 'Wachturm',       icon: '🗼', size: [0.6, 0.6], base: { holz: 50, schrott: 30 }, secs: 25,
+  wachturm:  { name: 'Wachturm',       icon: '🗼', size: [0.6, 0.6], base: { holz: 50, stein: 30, schrott: 20 }, secs: 25,
                info: 'Hält Horden von der Zuflucht fern.' },
-  funkturm:  { name: 'Funkturm',       icon: '📡', size: [0.6, 0.6], unique: true, base: { holz: 40, schrott: 90 }, secs: 45,
+  funkturm:  { name: 'Funkturm',       icon: '📡', size: [0.6, 0.6], unique: true, base: { holz: 40, stein: 20, schrott: 90 }, secs: 45,
                info: 'Findet Aufträge und neue Überlebende.' },
 };
 

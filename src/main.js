@@ -610,14 +610,20 @@ const siege = createSiege({ scene, world, zombies, base, story, camera, camp: { 
 if (params.has('debug')) window.zuflucht = { pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
+// Größe des Bildes = echte Größe der Zeichenfläche auf dem Bildschirm. (innerWidth/innerHeight weichen auf dem
+// iPhone ab, wenn Safari seine Leisten ein- oder ausblendet → das Bild wurde gestreckt und wirkte verschwommen.)
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const cv = renderer.domElement, w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight;
+  window.scrollTo(0, 0);                                         // Seite nie verschoben (sonst versetzte Knöpfe)
+  if (cv.width === Math.floor(w * renderer.getPixelRatio()) && cv.height === Math.floor(h * renderer.getPixelRatio()) && camera.aspect === w / h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w < h ? 45 : 35; // Hochformat: etwas mehr Überblick
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
+new ResizeObserver(resize).observe(renderer.domElement);        // auch wenn Safari die Leiste ohne resize-Ereignis ändert
+visualViewport?.addEventListener('resize', resize);
 
 // ?debug zeigt Zeichenaufrufe, Dreiecke und Bilder pro Sekunde
 const stats = new URLSearchParams(location.search).has('debug') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;top:8px;color:#fff;font:12px monospace;background:#0008;padding:4px;z-index:9;pointer-events:none' })) : null;

@@ -11,6 +11,7 @@ import { createZombies } from './zombies.js';
 import { buildStructures, MATERIALS } from './buildings.js';
 import { createBuilding } from './building.js';
 import { createStoryUI } from './storyui.js';
+import { createFight } from './fight.js';
 import { createQuality } from './quality.js';
 
 const $ = id => document.getElementById(id);
@@ -514,7 +515,9 @@ const params = new URLSearchParams(location.search);
 let story = null; // Story + Tutorial (Kapitel, Ziele, Lenas Tipps)
 const base = createBuilding({ scene, camera, world, sight, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu'), onEvent: e => story?.event(e) });
 story = createStoryUI({ base, fresh: params.has('neu') });
-if (params.has('debug')) window.zuflucht = { base, story, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+// Kampf: Schläger gegen Zombies; besiegte Zombies zählen für die Story
+const fight = createFight({ player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill(), onAttack: () => story.event('attack') });
+if (params.has('debug')) window.zuflucht = { base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {
@@ -534,8 +537,9 @@ renderer.setAnimationLoop(() => {
   quality.frame();
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const [mx, mz] = controls.move();
-  player.update(dt, mx, mz);
-  zombies.update(dt, player.position);
+  const { hit } = player.update(dt, mx, mz);
+  fight.update(dt, hit);
+  zombies.update(dt, player.position, !player.dead, fight.bite);
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
   const ml = Math.hypot(mx, mz);
   controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);

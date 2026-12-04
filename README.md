@@ -20,7 +20,8 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 | 1 Finger ziehen: laufen (Daumen-Stick) | WASD / Pfeiltasten oder Maus ziehen |
 | 2 Finger auseinander/zusammen: zoomen | Mausrad |
 | 2 Finger drehen: Kamera drehen | Q / E |
-| 🔨-Knopf unten rechts: Bau-Menü | B |
+| 🏏-Knopf unten rechts: schlagen (gedrückt halten = weiter schlagen) | Leertaste / F |
+| 🔨-Knopf rechts: Bau-Menü | B |
 | Vorschau drehen / bauen / abbrechen | R / Enter / Esc |
 | Vor einem Gebäude stehen → „⬆ Stufe …“ | U (verbessern) |
 
@@ -41,10 +42,20 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 
 ## Story & Tutorial (Etappe 4)
 
-- Beim ersten Start erzählt ein Fenster, wie alles begann. Danach führt **Lena** Schritt für Schritt durch das Spiel: laufen, Bau-Menü öffnen, Holzfällerhütte bauen, Brunnen bauen. Der Knopf, den man als Nächstes drücken soll, leuchtet.
+- Beim ersten Start erzählt ein Fenster, wie alles begann. Danach führt **Lena** Schritt für Schritt durch das Spiel: laufen, Bau-Menü öffnen, zuschlagen, Holzfällerhütte bauen, Brunnen bauen. Der Knopf, den man als Nächstes drücken soll, leuchtet.
 - Oben links steht das aktuelle **Kapitel** mit seinen Zielen. Antippen klappt die Liste zu oder auf.
 - Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–5; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
 - Der Story-Fortschritt wird wie der Spielstand im Browser gespeichert. `?neu` startet beides von vorn.
+
+## Kampf (Etappe 5)
+
+- Du startest mit einem **Baseballschläger voller Nägel**. 🏏 antippen (PC: Leertaste oder F) = zuschlagen. Die Figur dreht sich von selbst zum nächsten Zombie in der Nähe.
+- Ein Schlag macht 24–34 Schaden, manchmal einen **kritischen Treffer** (doppelter Schaden, Zahl mit „!“). Ein Zombie hat 55–85 Leben, braucht also 2–4 Treffer. Getroffene Zombies taumeln zurück, werden kurz rot und zeigen einen Lebensbalken.
+- **Zombies greifen an:** Sie holen erst aus (gut eine halbe Sekunde) und schlagen dann zu (6–11 Schaden). Wer vorher wegläuft oder zuerst trifft, wird nicht verletzt. Wer einen Zombie schlägt, wird von ihm verfolgt.
+- **Leben** oben links (100). In der Zuflucht heilst du schnell, draußen langsam – aber erst, wenn dich 6 Sekunden lang kein Zombie getroffen hat.
+- Bei 0 Leben stürzt du: Lena und Kurt bringen dich zurück in die Zuflucht, du stehst mit 60 Leben wieder auf.
+- Besiegte Zombies bleiben liegen und kommen nach etwa einer Minute wieder (nur, wenn du nicht in der Nähe bist).
+- Die Werte (Schaden, Reichweite, Ausholzeit …) stehen oben in `src/combat.js`.
 
 ## Kamera, Bildrate & Zombies
 
@@ -83,7 +94,10 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/buildings.js` | Hochhäuser, Wohnblocks, Einfamilienhäuser, Waldhütten, verlassene Camps |
 | `src/assets.js` | Lädt die Quaternius-Modelle (Bäume, Requisiten, Autos, Figur) und ordnet die Texturen zu |
 | `src/controls.js` | Steuerung: Daumen-Stick, Zoomen/Drehen, Tastatur; Kamera folgt der Figur und weicht Gebäuden aus |
-| `src/player.js` | Spielfigur mit Laufanimation |
+| `src/player.js` | Spielfigur mit Lauf-, Schlag-, Treffer- und Sturzanimation |
+| `src/weapon.js` | Nagelschläger (Baseballschläger mit Nägeln statt Säge) |
+| `src/combat.js` | Kampfregeln: Schaden, Reichweite, Zombie-Angriff, Heilen – testbar |
+| `src/fight.js` | Kampf im Spiel: 🏏-Knopf, Lebensbalken, Schadenszahlen, Niederlage |
 | `src/base.js` | Regeln: Gebäude, Kosten, Bauzeiten, Stufen, Platz, Produktion, Lager, Speichern – ohne 3D, testbar |
 | `src/base3d.js` | Aussehen der baubaren Gebäude, Gerüste, grüne/rote Vorschau |
 | `src/building.js` | Bau-Menü, Platzieren, Verbessern, Bau-Timer, Rohstoffleiste, „Willkommen zurück“ |

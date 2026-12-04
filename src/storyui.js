@@ -2,7 +2,7 @@
 // Tipps der Figuren (Lena, Kurt, Emil) und leuchtende Knöpfe, damit man sieht, was als Nächstes zu tun ist.
 // Die Regeln (Kapitel, Ziele, Belohnungen) stehen in story.js.
 import { RESOURCES } from './base.js';
-import { createStory, status, event, claim, saveStory, loadStory } from './story.js';
+import { createStory, status, event, kill, claim, saveStory, loadStory } from './story.js';
 
 const KEY = 'zuflucht.story.v1';
 const ICON = Object.fromEntries(RESOURCES.map(r => [r.id, r.icon]));
@@ -35,12 +35,12 @@ export function createStoryUI({ base, fresh = false }) {
       return;
     }
     const n = s.goals.filter(g => g.done).length, cur = s.goals[s.current];
-    const key = [st.ch, s.current, n, collapsed].join('|');
+    const key = [st.ch, s.current, n, collapsed, st.kills].join('|');
     if (key === panelKey) return;
     panelKey = key;
     // Im Tutorial nur den aktuellen Schritt zeigen (kleines Fenster, damit das Bau-Menü frei bleibt), sonst alle Ziele
     const list = s.goals.filter(g => !c.tutorial || g === cur)
-      .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}</li>`).join('');
+      .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}${g.kills && !g.done ? ` (${st.kills}/${g.kills})` : ''}</li>`).join('');
     const tip = cur?.tip ? `<div class="gtip"><b>${c.who}:</b> ${cur.tip}</div>` : '';
     panel.innerHTML = `<div class="ghead">📖 Kapitel ${st.ch + 1} · ${c.title}<span>${n}/${s.goals.length} ${collapsed ? '▾' : '▴'}</span></div>` +
       (collapsed ? (cur ? `<ul><li class="now">▸ ${cur.text}</li></ul>` : '') : `<ul>${list}</ul>${tip}`);
@@ -79,6 +79,8 @@ export function createStoryUI({ base, fresh = false }) {
   return {
     // Ereignis aus dem Spiel (Menü geöffnet, Gebäude gewählt …)
     event(name) { if (event(st, name)) { persist(); check = 1; } },
+    // ein Zombie wurde besiegt (zählt für Ziele wie „Besiege 3 Infizierte“)
+    kill() { kill(st); persist(); check = 1; },
     // jedes Bild; moving = Spielfigur läuft gerade
     update(dt, moving) {
       if (moving && (walked += dt) > 1.2) this.event('moved');

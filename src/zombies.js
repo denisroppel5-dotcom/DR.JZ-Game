@@ -5,6 +5,7 @@
 // Nur Zombies in der Nähe werden bewegt und animiert (spart Rechenzeit auf dem Handy).
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { ZOMBIE, PLAYER, inSwing, swingDamage, zombieAttack, zombieDamage } from './combat.js';
 
 const HEIGHT = 0.27, WALK = 0.22, CHASE = 0.5, SEE = 1.8, NEAR = 18;
 const CELL = 16; // Farbfelder in der Palette der Spielfigur: 16 × 16 Pixel, alle in Zeile 0
@@ -67,6 +68,7 @@ async function recolor(material, cells) {
 // jedes Bild neu → den Versatz nach jedem mixer.update draufrechnen (summiert sich so nicht auf).
 const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
 const turn = (axis, a) => new THREE.Quaternion().setFromAxisAngle(axis, a);
+const TMP = new THREE.Quaternion();
 function shamble(model, rand) {
   const side = rand(0, 1) < 0.5 ? -1 : 1;
   const offsets = [
@@ -75,7 +77,10 @@ function shamble(model, rand) {
     ['Torso', turn(X, rand(0.12, 0.28))],
     ['Head', turn(Z, rand(0.2, 0.4) * side).multiply(turn(X, rand(-0.05, 0.12)))],
   ].map(([n, q]) => [model.getObjectByName(n), q]).filter(([b]) => b);
-  return () => { for (const [b, q] of offsets) b.quaternion.multiply(q); };
+  // arms = 0…1: beim Zuschlagen/Umfallen die nach vorn gestreckten Arme zurücknehmen
+  return (arms = 1) => {
+    for (const [b, q] of offsets) b.quaternion.multiply(arms >= 1 || !b.name.startsWith('UpperArm') ? q : TMP.identity().slerp(q, arms));
+  };
 }
 
 // human: Spielfigur-Modell (eigene Ladung, nicht die der Spielfigur)
@@ -88,10 +93,12 @@ export async function createZombies(scene, world, groundY, human, spots, rand) {
   const list = spots.map(([x, z], i) => {
     const model = clone(human.scene);
     const look = variants[i % variants.length];
+    // eigenes Material (gleiche Textur), damit nur dieser Zombie bei einem Treffer rot aufblitzt
+    const own = look.clone(); own.emissive = new THREE.Color(0x000000);
     model.traverse(o => {
       if (!o.isMesh) return;
       if (!o.isSkinnedMesh) { o.visible = false; return; }        // Messer und Schläger der Spielfigur
-      o.material = look;
+      o.material = own;
     });
     const box = new THREE.Box3().setFromObject(model);
     model.scale.setScalar(HEIGHT / (box.max.y - box.min.y) * rand(0.9, 1.1));
@@ -111,39 +118,109 @@ export async function createZombies(scene, world, groundY, human, spots, rand) {
     const act = n => mixer.clipAction(human.animations.find(a => a.name === n));
     const walk = act('Walk'), idle = act('Idle');
     walk.play(); idle.play();
+    const once = (n, speed) => { const a = act(n); a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; a.timeScale = speed; a.setEffectiveWeight(0); return a; };
+    const punch = once('Punch', 0.9), flinch = once('HitReact', 1.3), death = once('Death', 0.9);
     const pose = shamble(model, rand);
     mixer.update(rand(0, 3)); pose();                               // nicht alle im Gleichschritt
     const pace = rand(0.55, 0.75);                                  // schlurfen langsam und unterschiedlich schnell
-    return { root, mixer, walk, idle, pose, pace, home: [x, z], goal: [x, z], wait: rand(0, 4), w: 0 };
+    const maxHp = Math.round(rand(...ZOMBIE.hp));
+    return {
+      root, model, mat: own, mixer, walk, idle, punch, flinch, death, pose, pace, home: [x, z], goal: [x, z], wait: rand(0, 4), w: 0,
+      hp: maxHp, maxHp, dead: false, deadT: 0, stun: 0, flash: 0, kx: 0, kz: 0, angry: 0, attack: 'idle', t: 0, punchT: -1, flinchT: -1,
+      get x() { return root.position.x; }, get z() { return root.position.z; },
+    };
   });
+
+  function reset(z) {
+    z.dead = false; z.hp = z.maxHp; z.deadT = 0; z.stun = 0; z.angry = 0; z.attack = 'idle'; z.t = 0;
+    z.death.stop(); z.death.setEffectiveWeight(0);
+    z.root.position.set(z.home[0], groundY(...z.home), z.home[1]); z.model.position.y = z.baseY ?? z.model.position.y;
+  }
 
   return {
     get positions() { return list.map(z => [z.root.position.x, z.root.position.z]); },
-    update(dt, player) {
+    get list() { return list; },
+    // Schlag der Spielfigur bei (px, pz) in Richtung facing: trifft alle Zombies im Schwung.
+    // Gibt die Treffer zurück: [{ x, z, dmg, crit, killed }]
+    strike(px, pz, facing) {
+      const hits = [];
+      for (const z of list) {
+        if (z.dead || !inSwing(px, pz, facing, z.x, z.z)) continue;
+        const { dmg, crit } = swingDamage();
+        z.hp -= dmg; z.flash = 1; z.angry = 8; z.stun = ZOMBIE.stun * (crit ? 1.6 : 1);
+        z.attack = 'rest'; z.t = ZOMBIE.cooldown * 0.4;              // Treffer unterbricht das Ausholen
+        const dx = z.x - px, dz = z.z - pz, d = Math.hypot(dx, dz) || 1, k = PLAYER.knock * (crit ? 1.5 : 1) / ZOMBIE.stun;
+        z.kx = dx / d * k; z.kz = dz / d * k;                        // Rückstoß
+        const killed = z.hp <= 0;
+        if (killed) { z.dead = true; z.deadT = 0; z.death.reset().play(); z.punch.stop(); z.flinch.stop(); }
+        else { z.flinchT = 0; z.flinch.reset().play(); }
+        hits.push({ x: z.x, z: z.z, dmg, crit, killed, zombie: z });
+      }
+      return hits;
+    },
+    // Alle Zombies wieder ruhig (nach einer Niederlage)
+    calm() { for (const z of list) { z.angry = 0; z.attack = 'idle'; } },
+    // alive = Spielfigur kann angegriffen werden; bite(schaden, zombie) wird bei einem Treffer aufgerufen
+    update(dt, player, alive = true, bite = () => {}) {
       for (const z of list) {
         const p = z.root.position, dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz);
+        z.baseY ??= z.model.position.y;
+        // Aufblitzen nach einem Treffer
+        if (z.flash > 0) { z.flash = Math.max(0, z.flash - dt * 5); z.mat.emissive.setRGB(z.flash * 0.9, z.flash * 0.15, z.flash * 0.1); }
+        // Tot: umfallen, liegen bleiben, im Boden versinken, später an derselben Stelle ein neuer
+        if (z.dead) {
+          z.deadT += dt;
+          if (z.deadT > 6) z.model.position.y = z.baseY - Math.min(0.3, (z.deadT - 6) * 0.08);
+          z.root.visible = z.deadT < 10 && d < NEAR + 4;
+          if (z.deadT > ZOMBIE.respawn && Math.hypot(player.x - z.home[0], player.z - z.home[1]) > 8) reset(z);
+          if (z.root.visible) { z.death.setEffectiveWeight(1); z.walk.setEffectiveWeight(0); z.idle.setEffectiveWeight(0); z.mixer.update(dt); }
+          continue;
+        }
         z.root.visible = d < NEAR + 4;
         if (d > NEAR) continue;
-        let tx, tz, speed;
-        if (d < SEE && d > 0.22) { tx = player.x; tz = player.z; speed = CHASE; }      // hinterher!
-        else if (d <= 0.22) speed = 0;                                                   // steht vor dir (Kampf kommt später)
-        else {
-          z.wait -= dt;
-          if (z.wait < 0) { z.goal = [z.home[0] + rand(-1.5, 1.5), z.home[1] + rand(-1.5, 1.5)]; z.wait = rand(4, 10); }
-          [tx, tz] = z.goal; speed = Math.hypot(tx - p.x, tz - p.z) > 0.1 ? WALK * z.pace / 0.9 : 0;
+        z.angry = Math.max(0, z.angry - dt);
+        let tx, tz, speed = 0;
+        if (z.stun > 0) {                                           // benommen: zurückgestoßen, keine Bewegung
+          z.stun -= dt;
+          const [nx, nz] = world.resolve(p.x + z.kx * dt, p.z + z.kz * dt, 0.06);
+          p.x = nx; p.z = nz; z.kx *= 0.85; z.kz *= 0.85;
+        } else {
+          const hunting = alive && (d < SEE || z.angry > 0);
+          if (hunting && d > ZOMBIE.range * 0.8 && z.attack !== 'windup') { tx = player.x; tz = player.z; speed = CHASE; }   // hinterher!
+          else if (!hunting) {
+            z.wait -= dt;
+            if (z.wait < 0) { z.goal = [z.home[0] + rand(-1.5, 1.5), z.home[1] + rand(-1.5, 1.5)]; z.wait = rand(4, 10); }
+            [tx, tz] = z.goal; speed = Math.hypot(tx - p.x, tz - p.z) > 0.1 ? WALK * z.pace / 0.9 : 0;
+          }
+          if (hunting) {
+            const was = z.attack;
+            if (zombieAttack(z, dt, d)) bite(zombieDamage(), z);
+            if (was !== 'windup' && z.attack === 'windup') { z.punchT = 0; z.punch.reset().play(); }
+            if (z.attack === 'windup') { tx = player.x; tz = player.z; }            // beim Ausholen zur Figur drehen
+          } else z.attack = 'idle';
+        }
+        if (tx !== undefined) {
+          const a = Math.atan2(tx - p.x, tz - p.z);
+          z.root.rotation.y += Math.atan2(Math.sin(a - z.root.rotation.y), Math.cos(a - z.root.rotation.y)) * Math.min(1, dt * 6);
         }
         if (speed) {
-          const a = Math.atan2(tx - p.x, tz - p.z);
-          z.root.rotation.y += Math.atan2(Math.sin(a - z.root.rotation.y), Math.cos(a - z.root.rotation.y)) * Math.min(1, dt * 5);
           const [nx, nz] = world.resolve(p.x + Math.sin(z.root.rotation.y) * speed * dt, p.z + Math.cos(z.root.rotation.y) * speed * dt, 0.06);
           p.x = nx; p.z = nz;
         }
         p.y = groundY(p.x, p.z);
+        // Animationen mischen: Gehen/Stehen, darüber Zuschlagen und Getroffen
+        const PUNCH = z.punch.getClip().duration / 0.9, FL = z.flinch.getClip().duration / 1.3;
+        if (z.punchT >= 0 && (z.punchT += dt) > PUNCH) z.punchT = -1;
+        if (z.flinchT >= 0 && (z.flinchT += dt) > FL) z.flinchT = -1;
+        const pw = z.punchT >= 0 ? Math.max(0, Math.min(1, z.punchT / 0.1, (PUNCH - z.punchT) / 0.2)) : 0;
+        const fw = z.flinchT >= 0 ? Math.max(0, Math.min(1, z.flinchT / 0.05, (FL - z.flinchT) / 0.2)) : 0;
+        z.punch.setEffectiveWeight(pw); z.flinch.setEffectiveWeight(fw);
+        const rest = 1 - Math.min(1, pw + fw);
         z.w += ((speed ? 1 : 0) - z.w) * Math.min(1, dt * 6);
-        z.walk.setEffectiveWeight(z.w); z.idle.setEffectiveWeight(1 - z.w);
+        z.walk.setEffectiveWeight(z.w * rest); z.idle.setEffectiveWeight((1 - z.w) * rest);
         z.walk.timeScale = speed === CHASE ? 1.5 : z.pace;
         z.mixer.update(dt);
-        z.pose();
+        z.pose(1 - pw);
       }
     },
   };

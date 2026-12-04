@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, createStory, status, event, claim, saveStory, loadStory, goalDone } from '../src/story.js';
+import { CHAPTERS, createStory, status, event, kill, claim, saveStory, loadStory, goalDone } from '../src/story.js';
 import { createBase, build, tick, upgrade, TYPES, capacity } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [] };
@@ -13,26 +13,27 @@ test('Tutorial: Schritte nacheinander, Ereignisse zählen', () => {
   event(st, 'moved');
   assert.equal(status(st, base).current, 1);
   assert.equal(event(st, 'moved'), false);                       // zweimal zählt nicht doppelt
+  event(st, 'attack');                                           // Schläger ausprobiert
   event(st, 'menu'); event(st, 'pick:holz');
-  assert.equal(status(st, base).current, 3);
+  assert.equal(status(st, base).current, 4);
   build(base, 'holz', -2, 1, 0, AREA, T0);
-  assert.equal(status(st, base).current, 4);                     // Bau begonnen, wartet auf Fertigstellung
+  assert.equal(status(st, base).current, 5);                     // Bau begonnen, wartet auf Fertigstellung
   tick(base, T0 + 1e9);
-  assert.equal(status(st, base).current, 5);
+  assert.equal(status(st, base).current, 6);
 });
 
 test('alter Spielstand: späteres Ziel erfüllt → frühere Tutorial-Schritte gelten als erledigt', () => {
   const st = createStory(), base = createBase(T0);
   build(base, 'brunnen', -2, 1, 0, AREA, T0); tick(base, T0 + 1e9);
   const s = status(st, base);
-  assert.equal(s.current, 7);                                    // nur noch "vor ein Gebäude stellen"
-  assert.ok(s.goals.slice(0, 7).every(g => g.done));
+  assert.equal(s.current, 8);                                    // nur noch "vor ein Gebäude stellen"
+  assert.ok(s.goals.slice(0, 8).every(g => g.done));
 });
 
 test('Kapitel abschließen gibt die Belohnung (nie über das Lager hinaus) und startet das nächste', () => {
   const st = createStory(), base = createBase(T0);
   assert.equal(claim(st, base), null);                           // noch nicht fertig
-  for (const e of ['moved', 'menu', 'pick:holz', 'near']) event(st, e);
+  for (const e of ['moved', 'attack', 'menu', 'pick:holz', 'near']) event(st, e);
   build(base, 'holz', -2, 1, 0, AREA, T0); build(base, 'brunnen', -2, -1, 0, AREA, T0); tick(base, T0 + 1e9);
   base.res.holz = capacity(base, 'holz') - 10;
   const r = claim(st, base);
@@ -53,6 +54,7 @@ test('jedes Kapitel ist mit den Regeln des Spiels erreichbar', () => {
     const g = s.goals[s.current];
     rich(base);
     if (g.event) event(st, g.event);
+    else if (g.kills) kill(st);
     else if (g.has) base.res[g.has] = g.n;
     else if (g.hq) assert.ok(upgrade(base, base.buildings[0].id, t).ok);
     else {
@@ -81,4 +83,21 @@ test('Speichern/Laden, kaputter Spielstand', () => {
   assert.equal(loadStory('{"v":1,"ch":99,"seen":[1,"menu"]}').ch, CHAPTERS.length);
   assert.deepEqual(loadStory('{"v":1,"ch":1,"seen":[1,"menu"]}').seen, ['menu']);
   assert.equal(goalDone({ has: 'holz', n: 5 }, { res: { holz: 5 }, buildings: [] }), true);
+});
+
+test('besiegte Zombies zählen pro Kapitel', () => {
+  const st = createStory(); st.ch = 1; st.introSeen = true;
+  const base = rich(createBase(T0));
+  const g = status(st, base).goals.find(x => x.kills);
+  assert.ok(g && !g.done);
+  for (let i = 0; i < g.kills; i++) kill(st);
+  assert.ok(status(st, base).goals.find(x => x.kills).done);
+  assert.equal(loadStory(saveStory(st)).kills, g.kills);
+  const wide = { r: 9, blocked: [] };
+  assert.ok(build(base, 'garten', -3, 2, 0, wide, T0).ok);
+  assert.ok(build(base, 'schrott', -3, -2.5, 0, wide, T0).ok);
+  tick(base, T0 + 1e9);
+  assert.ok(upgrade(base, base.buildings[0].id, T0 + 1e9).ok); tick(base, T0 + 2e9);
+  assert.ok(claim(st, base));
+  assert.equal(st.kills, 0);                                     // neues Kapitel, neu zählen
 });

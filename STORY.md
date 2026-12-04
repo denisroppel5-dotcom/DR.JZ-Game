@@ -14,7 +14,7 @@ Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die 
 
 | Figur | Wer | Rolle im Spiel |
 |---|---|---|
-| **Du** | Überlebende*r aus Velden, im Wald zusammengebrochen | Spielfigur, baut die Zuflucht auf |
+| **Du** | Überlebende*r aus Velden, im Wald zusammengebrochen | Spielfigur, baut die Zuflucht auf; kämpft mit einem Baseballschläger voller Nägel |
 | **Lena** | Junge Sanitäterin, hat dich gefunden | Erklärt das Spiel (Tutorial), kümmert sich um Verletzte und Medizin |
 | **Kurt** | Alter Förster, mürrisch, kennt jeden Baum | Holz, Nahrung, Verteidigung; sieht Gefahren früh |
 | **Emil** | Elektriker, kommt in Kapitel 3 verletzt zur Zuflucht | Technik: Funkturm, Strom, später Fahrzeuge |
@@ -27,15 +27,15 @@ Ziel: aus einem Lagerfeuer eine funktionierende Zuflucht machen und ein Lebensze
 
 | Kapitel | Titel | Ziele | Belohnung | Was passiert |
 |---|---|---|---|---|
-| 1 | Die erste Nacht *(Tutorial)* | Laufen, Bau-Menü öffnen, Holzfällerhütte wählen und bauen, Brunnen bauen, vor ein Gebäude stellen | 🪵 100, 🔩 60 | Lena findet dich am Waldrand. Sie erklärt Schritt für Schritt, wie man baut. |
-| 2 | Wurzeln schlagen | Gemüsegarten, Schrottplatz, Hauptquartier Stufe 2 | 🥫 80, 💧 80, 🔩 100 | Die Dosen gehen aus – eigenes Essen muss her. Nachts hört Kurt Stimmen im Wald. |
+| 1 | Die erste Nacht *(Tutorial)* | Laufen, einmal zuschlagen, Bau-Menü öffnen, Holzfällerhütte wählen und bauen, Brunnen bauen, vor ein Gebäude stellen | 🪵 100, 🔩 60 | Lena findet dich am Waldrand. Sie erklärt Schritt für Schritt, wie man baut. |
+| 2 | Wurzeln schlagen | Gemüsegarten, Schrottplatz, Hauptquartier Stufe 2, 3 Infizierte besiegen | 🥫 80, 💧 80, 🔩 100 | Die Dosen gehen aus – eigenes Essen muss her. Nachts hört Kurt Stimmen im Wald. |
 | 3 | Stimmen im Wald | Unterkunft, Krankenstation, Holzfällerhütte Stufe 2 | 💊 20, 🪵 150 | Drei Fremde kommen zur Zuflucht, darunter Emil. Er berichtet: Die Zombies ziehen in Gruppen umher. |
 | 4 | Augen in der Dunkelheit | Wachturm, Werkstatt, Hauptquartier Stufe 3 | 🔩 200, 🪵 100 | Spuren am Zaun. Vom Wachturm sieht man ein SOS-Licht auf dem Wasserturm. |
 | 5 | Das Signal | Funkturm, Brunnen Stufe 2, 300 Schrott lagern | 🔩 150, 💊 20 | Mara meldet sich vom Leuchtturm Nordkap: Es gibt einen Weg, das Fieber aufzuhalten. Dann bricht die Verbindung ab. |
 
 ## Akt II – Velden (geplant)
 
-Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehen. Braucht neue Spielteile: **Erkundungen**, **Kampf**, **Überlebende als Arbeiter**, **Tag und Nacht**.
+Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehen. Braucht neue Spielteile: **Erkundungen**, **mehr Waffen und Gegnerarten** (der Nahkampf mit dem Nagelschläger ist schon spielbar), **Überlebende als Arbeiter**, **Tag und Nacht**.
 
 | Kapitel | Titel | Idee | Neue Spielteile |
 |---|---|---|---|

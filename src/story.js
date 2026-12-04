@@ -10,6 +10,7 @@ import { TYPES, capacity, hqLevel } from './base.js';
 //   { build: 'holz', level: 1, n: 1 }  so viele fertige Gebäude dieser Art mit mindestens dieser Stufe
 //   { hq: 2 }                          Hauptquartier mindestens auf dieser Stufe
 //   { has: 'holz', n: 500 }            so viel von einem Rohstoff im Lager
+//   { kills: 3 }                       so viele Infizierte besiegt (seit Beginn des Kapitels)
 export const CHAPTERS = [
   {
     id: 'nacht', title: 'Die erste Nacht', tutorial: true, who: 'Lena',
@@ -17,9 +18,11 @@ export const CHAPTERS = [
       'Einundvierzig Tage ist es her, dass das Fieber kam. Erst husteten die Leute, dann hörten sie auf zu sprechen – und dann standen sie wieder auf.',
       'Velden, deine Stadt, ist verloren. Du bist allein in den Wald geflohen und irgendwann zusammengebrochen.',
       'Als du aufwachst, knistert ein Lagerfeuer. Eine junge Frau mit Sanitäterjacke beugt sich über dich: „Ich bin Lena. Kurt und ich haben dich gefunden. Hier am Waldrand ist es sicher – noch. Hilf uns, eine Zuflucht daraus zu machen.“',
+      'Neben dir liegt dein Baseballschläger. Irgendwann auf der Flucht hast du Nägel hineingeschlagen. Er hat dir schon einmal das Leben gerettet.',
     ],
     goals: [
       { event: 'moved', text: 'Sieh dich im Lager um', tip: 'Zieh mit einem Finger über den Bildschirm, um zu laufen. Am PC: WASD oder Pfeiltasten.' },
+      { event: 'attack', text: 'Probiere deinen Schläger aus', tip: 'Kurt: „Draußen vor der Palisade schlurfen Infizierte herum. Zeig mal, wie du mit dem Ding umgehst.“ Tippe auf 🏏 Schlagen – am PC Leertaste.', glow: '.abtn' },
       { event: 'menu', text: 'Öffne das Bau-Menü', tip: 'Wir brauchen Holz für die Nacht. Tippe unten rechts auf 🔨 Bauen.', glow: '.bbtn' },
       { event: 'pick:holz', text: 'Wähle die Holzfällerhütte', tip: 'Die Holzfällerhütte 🪓 bringt jede Minute Holz aus dem Wald. Wähle sie aus.', glow: '.card[data-type="holz"]' },
       { start: 'holz', text: 'Stelle die Hütte auf', tip: 'Die Vorschau steht vor dir. Ist sie grün, tippe auf ✓ Hier bauen. Ist sie rot, lauf ein Stück zur Seite.', glow: '.place .ok' },
@@ -44,9 +47,11 @@ export const CHAPTERS = [
       { build: 'garten', text: 'Baue einen Gemüsegarten 🥕' },
       { build: 'schrott', text: 'Baue einen Schrottplatz 🔧' },
       { hq: 2, text: 'Baue das Hauptquartier auf Stufe 2 aus', tip: 'Stell dich vor das Hauptquartier 🏚️ und tippe auf ⬆ Stufe 2.' },
+      { kills: 3, text: 'Besiege 3 Infizierte vor der Zuflucht', tip: 'Geh durchs Tor nach draußen. Schlag zu, solange ein Zombie noch ausholt – und halte Abstand, wenn es mehrere sind. In der Zuflucht heilst du schnell.' },
     ],
     reward: { nahrung: 80, wasser: 80, schrott: 100 },
     outro: [
+      'Die Infizierten vor dem Tor sind still. Kurt wischt seinen Spaten ab: „Du kannst kämpfen. Gut. Das wirst du brauchen.“',
       'Die ersten Tomaten werden rot. Zum ersten Mal seit Wochen gibt es warmes Essen, das nicht aus einer Dose kommt.',
       'In der Nacht hört Kurt Stimmen zwischen den Bäumen – keine Zombies. Menschen.',
     ],
@@ -104,11 +109,12 @@ export const CHAPTERS = [
   },
 ];
 
-export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false });
+export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false, kills: 0 });
 
 // Ist ein Ziel erfüllt? base = Spielstand aus base.js
-export function goalDone(g, base, seen = []) {
+export function goalDone(g, base, seen = [], kills = 0) {
   if (g.event) return seen.includes(g.event);
+  if (g.kills) return kills >= g.kills;
   if (g.start) return base.buildings.some(b => b.type === g.start);
   if (g.build) return base.buildings.filter(b => b.type === g.build && b.level >= (g.level ?? 1)).length >= (g.n ?? 1);
   if (g.hq) return hqLevel(base) >= g.hq;
@@ -121,7 +127,7 @@ export function goalDone(g, base, seen = []) {
 export function status(st, base) {
   const chapter = CHAPTERS[st.ch];
   if (!chapter) return { chapter: null, goals: [], current: -1, complete: false, end: true };
-  let done = chapter.goals.map(g => goalDone(g, base, st.seen));
+  let done = chapter.goals.map(g => goalDone(g, base, st.seen, st.kills));
   if (chapter.tutorial) {
     const last = done.lastIndexOf(true);
     done = done.map((d, i) => d || i < last);
@@ -137,6 +143,9 @@ export function event(st, name) {
   return true;
 }
 
+// Ein Infizierter wurde besiegt
+export function kill(st) { st.kills = (st.kills ?? 0) + 1; }
+
 // Kapitel abschließen: Belohnung ins Lager (höchstens bis es voll ist), nächstes Kapitel beginnt
 export function claim(st, base) {
   const s = status(st, base);
@@ -146,7 +155,7 @@ export function claim(st, base) {
     const add = Math.max(0, Math.min(n, capacity(base, r) - base.res[r]));
     base.res[r] += add; got[r] = Math.floor(add);
   }
-  st.ch++; st.introSeen = false;
+  st.ch++; st.introSeen = false; st.kills = 0;
   return { chapter: s.chapter, got };
 }
 
@@ -155,7 +164,7 @@ export function loadStory(text) {
   try {
     const d = JSON.parse(text);
     if (d?.v !== 1) return null;
-    return { v: 1, ch: Math.max(0, Math.min(CHAPTERS.length, Math.floor(d.ch) || 0)), seen: Array.isArray(d.seen) ? d.seen.filter(x => typeof x === 'string') : [], introSeen: !!d.introSeen };
+    return { v: 1, ch: Math.max(0, Math.min(CHAPTERS.length, Math.floor(d.ch) || 0)), seen: Array.isArray(d.seen) ? d.seen.filter(x => typeof x === 'string') : [], introSeen: !!d.introSeen, kills: Math.max(0, Math.floor(d.kills) || 0) };
   } catch { return null; }
 }
 

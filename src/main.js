@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { generateMap, rng, zoneAt, CAMP_R, SIZE } from './map.js';
 import { createControls } from './controls.js';
 import { createWorld } from './collision.js';
@@ -8,12 +9,13 @@ import { createPlayer } from './player.js';
 import { loadModel, parts, windTime } from './assets.js';
 import { createZombies } from './zombies.js';
 import { buildStructures, MATERIALS } from './buildings.js';
+import { createBuilding } from './building.js';
+import { createQuality } from './quality.js';
 
 const $ = id => document.getElementById(id);
 
 // ---------- Renderer, Szene, Licht ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // iPhone hat 3× – 1,5× sieht fast gleich aus und ist viel schneller
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -22,11 +24,14 @@ renderer.toneMappingExposure = 1.05;
 const FOG = 0x8fa3a8;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(FOG);
-scene.fog = new THREE.Fog(FOG, 12, 28); // Dunst verdeckt die Sichtgrenze
+const FOG_END = 28;
+scene.fog = new THREE.Fog(FOG, 12, FOG_END); // Dunst verdeckt die Sichtgrenze
 
-const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 30);
+// Sichtweite endet genau dort, wo der Nebel alles verdeckt – dahinter würde man nur Unsichtbares zeichnen
+const camera = new THREE.PerspectiveCamera(35, 1, 0.5, FOG_END + 0.2);
 const controls = createControls(camera, renderer.domElement, { joy: $('joy'), knob: $('knob'), maxDist: 9 }); // Grenze fürs Rauszoomen
 const world = createWorld(); // Hindernisse für die Spielfigur
+const sight = createWorld(); // Gebäude mit Höhe: verdecken sie die Figur, dreht die Kamera weg
 
 scene.add(new THREE.HemisphereLight(0xb8d4ec, 0x4a3f2c, 1.25));
 // Tiefe Abendsonne aus Westen: lange Schatten, warmes Licht auf den Ruinen
@@ -38,6 +43,8 @@ sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 });
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3(-18, 22, 8);
+// Auflösung und Schatten passt quality.js an, damit das Spiel möglichst mit 60 FPS läuft (iPhone: höchstens 1,5× Auflösung)
+const quality = createQuality({ renderer, scene, sun, display: $('fps') });
 
 // ---------- Hilfen ----------
 const R = rng(42);
@@ -54,6 +61,7 @@ function instanced(geo, material, mats, colors, { cast = true, receive = true } 
   mats.forEach((mm, i) => m.setMatrixAt(i, mm));
   if (colors) colors.forEach((c, i) => m.setColorAt(i, new THREE.Color(c)));
   m.castShadow = cast; m.receiveShadow = receive;
+  m.matrixAutoUpdate = false; // steht still: Lage nicht jedes Bild neu berechnen (spart bei ~8000 Objekten spürbar)
   scene.add(m);
   return m;
 }
@@ -79,14 +87,16 @@ const MODELS = ['pavement', 'road-corner', 'road-intersection', 'road-split', 'r
 const manager = new THREE.LoadingManager();
 manager.onProgress = (_, done, total) => { $('bar').style.width = (100 * done / total) + '%'; };
 const loader = new GLTFLoader(manager);
+loader.setMeshoptDecoder(MeshoptDecoder); // Modelle sind gepackt (halb so groß), siehe README
 const meshes = {};
-await Promise.all(MODELS.map(name => loader.loadAsync(`assets/models/${name}.glb`).then(g => {
+// Alle Modelle gleichzeitig anfordern (nicht nacheinander) – spart am Handy-Netz viele Sekunden
+const loadingRoads = Promise.all(MODELS.map(name => loader.loadAsync(`assets/models/${name}.glb`).then(g => {
   g.scene.updateMatrixWorld();
   g.scene.traverse(o => { if (o.isMesh) meshes[name] = o; });
 })));
-
-const survivor = await loadModel(loader, 'survivor');
-const zombieModels = await Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n)));
+const loadingSurvivor = loadModel(loader, 'survivor');
+const loadingZombies = Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n).then(gltf => ({ name: n, gltf }))));
+const loadingInfected = loadModel(loader, 'survivor'); // eigene Kopie: infizierte Menschen (die der Spielfigur bekommt Geister-Teile)
 
 // Quaternius-Modelle (Meter) → Spielwelt: Figur 1,8 m = 0,26 Einheiten
 const M = 0.145;
@@ -108,7 +118,8 @@ const COLORS = ['Light', 'Light2', 'Grey', 'Red', 'Yellow', 'Blue', 'Dark', 'Gre
 const TALL = [['3Story_Balcony', 4.21], ['4Story', 5.09], ['4Story_Center', 5.09], ['6Story_Stack', 7.8]];
 QMODELS.push(...[...SMALL, ...SHOP, ...WIDE, ...TALL.map(t => t[0])].map(n => 'bld/' + n));
 const qparts = {};
-await Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })));
+const [, survivor, zombieModels, infected] = await Promise.all([loadingRoads, loadingSurvivor, loadingZombies, loadingInfected,
+  Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })))]);
 // Sammeln, am Ende pro Modellteil ein InstancedMesh
 // In 4×4-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
 const placed = {};
@@ -127,9 +138,21 @@ function flushPlaced() {
       ?.computeBoundingSphere();
 }
 // Haus so einpassen, dass es die Grundfläche w×d füllt (Vorderseite = +z vor der Drehung ry)
+// Höhe eines Hausmodells in Modelleinheiten (aus den Dreiecken berechnet, einmal pro Modell)
+const modelH = {};
+function modelHeight(name) {
+  if (modelH[name] == null) {
+    const box = new THREE.Box3(), b = new THREE.Box3();
+    for (const p of qparts[name]) { p.geometry.boundingBox ?? p.geometry.computeBoundingBox(); box.union(b.copy(p.geometry.boundingBox).applyMatrix4(p.matrix)); }
+    modelH[name] = box.max.y;
+  }
+  return modelH[name];
+}
 function house(name, x, z, w, d, ry, sy, color = COLORS[Math.floor(R() * COLORS.length)]) {
-  const sx = w / BW(name), sz = d / 2.16;
-  place('bld/' + name, mat4(x, 0, z, 0, ry, 0, sx, sy ?? (sx + sz) / 2, sz), { color });
+  const sx = w / BW(name), sz = d / 2.16, y = sy ?? (sx + sz) / 2;
+  place('bld/' + name, mat4(x, 0, z, 0, ry, 0, sx, y, sz), { color });
+  const turned = Math.abs(Math.round(ry / (Math.PI / 2))) % 2 === 1;
+  sight.box(x, z, (turned ? d : w) * 0.92, (turned ? w : d) * 0.92, modelHeight('bld/' + name) * y); // etwas kleiner: Kanten lösen nicht gleich aus
 }
 
 const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 0.92]);
@@ -194,11 +217,10 @@ function pathDist(x, z) {
 }
 const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z * 1.3 - x * 0.4) * 0.3 + Math.sin((x + z) * 3.1) * 0.2;
 {
-  const geo = new THREE.PlaneGeometry(200, 200, 250, 250); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
-  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), ashy = new THREE.Color(0x6e6e5c), gravel = new THREE.Color(0x77736a);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), n = noise(x, z), d = Math.hypot(x, z), zone = zoneAt(Math.round(x), Math.round(z));
+  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), gravel = new THREE.Color(0x77736a);
+  const c = new THREE.Color();
+  function groundColor(x, z) {
+    const n = noise(x, z), d = Math.hypot(x, z), zone = zoneAt(Math.round(x), Math.round(z));
     c.copy(grass).lerp(dry, THREE.MathUtils.clamp(n * 0.6 + 0.2, 0, 1) * 0.5);
     if (zone === 'forest' || Math.max(Math.abs(x), Math.abs(z)) > SIZE / 2) c.lerp(moss, 0.55 + n * 0.15);
     // Weicher Übergang am Stadtrand: Kies/Schotter läuft in die Wiese aus statt harter Kante
@@ -208,11 +230,21 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
     for (const p of pois) c.lerp(mud, 0.75 * THREE.MathUtils.smoothstep(1.6 + n * 0.3, 0.9, Math.hypot(x - p.x, z - p.z))); // Lichtung um Hütten/Camps
     c.lerp(mud, THREE.MathUtils.smoothstep(CAMP_R + 0.4 + n * 0.3, CAMP_R - 0.4, d)); // festgetretene Erde in der Zuflucht
     c.lerp(mud, 0.8 * THREE.MathUtils.smoothstep(0.45, 0.15, pathDist(x, z) + n * 0.06)); // Trampelpfad
-    c.toArray(col, i * 3);
+    return c;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const g = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  g.position.y = -0.02; g.receiveShadow = true; scene.add(g); // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
+  // In 10×10 Stücke geteilt: nur Stücke im Bild werden gezeichnet (vorher immer die ganze 200×200-Fläche)
+  const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const TOTAL = 200, CHUNKS = 10, CS = TOTAL / CHUNKS, SEG = 25; // 0,8 Einheiten Raster wie vorher
+  for (let i = 0; i < CHUNKS; i++) for (let j = 0; j < CHUNKS; j++) {
+    const cx = -TOTAL / 2 + (i + 0.5) * CS, cz = -TOTAL / 2 + (j + 0.5) * CS;
+    const geo = new THREE.PlaneGeometry(CS, CS, SEG, SEG); geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let v = 0; v < pos.count; v++) groundColor(cx + pos.getX(v), cz + pos.getZ(v)).toArray(col, v * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const g = new THREE.Mesh(geo, groundMat);
+    g.position.set(cx, -0.02, cz); g.receiveShadow = true; // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
+    g.matrixAutoUpdate = false; g.updateMatrix(); scene.add(g);
+  }
 }
 
 // ---------- Bäume, Büsche, Steine, Gras (Quaternius-Modelle, CC0) ----------
@@ -384,12 +416,26 @@ for (const [x, z, w, d] of [[0, -0.33, 0.7, 0.04], [0, 0.33, 0.7, 0.04], [-0.33,
 const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.35, 4), std(0x4a4436));
 roof.rotation.y = Math.PI / 4; roof.position.y = 1.95; roof.castShadow = true; tower.add(roof);
 for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) post(0.42, x, 1.66, z, 0.02);
-const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
+const LAMP = new THREE.Color(0xffc070);
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: LAMP }));
 lamp.position.set(0, 1.62, 0); tower.add(lamp);
 tower.position.set(Math.cos(GATE + 0.55) * (WALL_R - 0.5), 0.05, Math.sin(GATE + 0.55) * (WALL_R - 0.5));
 world.circle(tower.position.x, tower.position.z, 0.38);
 world.circle(0, 0, 0.32); // Lagerfeuer
 world.ring(0, 0, WALL_R, 0.12, GATE, 0.26);
+
+// Bauplatz (Etappe 2): innerhalb der Palisade, aber nicht auf Zelten, Vorräten, Feuer und dem Weg vom Tor zum Feuer
+const buildArea = {
+  r: WALL_R - 0.3,
+  blocked: [
+    { x: 0, z: 0, r: 0.6 }, { x: 0, z: 0.75, r: 0.2 },                                       // Feuer, Sofa
+    ...[[1.7, 0.4], [0.6, 1.8], [1.4, -1.3], [-1.8, 1.2]].map(([x, z]) => ({ x, z, r: 0.42 })), // Zelte
+    ...[[-0.9, -1.6], [-1.15, -1.45], [2.1, -0.5], [-2.2, -0.3], [2.2, 0.1], [2.35, 0.3], [-0.2, 2.3], [-2.0, 0.1], [-1.0, -1.25], [2.0, -0.9], [0.2, -2.3]]
+      .map(([x, z]) => ({ x, z, r: 0.15 })),                                                     // Truhen, Fässer, Paletten, Reifen
+    { x: -1.3, z: 2.2, r: 0.4 }, { x: tower.position.x, z: tower.position.z, r: 0.5 },          // Wasserturm, Wachturm am Tor
+    ...Array.from({ length: 14 }, (_, i) => { const d = WALL_R + 0.3 - i * 0.33; return { x: Math.cos(GATE) * d, z: Math.sin(GATE) * d, r: 0.4 }; }), // Weg
+  ],
+};
 
 // Lagerfeuer: Steinkreis, Holzscheite, Flammen
 const fire = new THREE.Group(); camp.add(fire);
@@ -453,8 +499,13 @@ for (const c of cells) {
   const street = c.alley || c.model?.startsWith('road');
   if ((street && R() < 0.06) || (c.zone === 'forest' && !c.trees && R() < 0.05)) zSpots.push([c.x + rand(-0.3, 0.3), c.z + rand(-0.3, 0.3)]);
 }
-const zombies = createZombies(scene, world, groundY, zombieModels, zSpots, rand);
+const zombies = await createZombies(scene, world, groundY, infected, zombieModels, zSpots, rand);
 controls.snap(player.position);
+
+// Bauen (Etappe 2). Zum Testen: ?schnell = zehnmal so schnell bauen, ?neu = Spielstand löschen
+const params = new URLSearchParams(location.search);
+const base = createBuilding({ scene, camera, world, sight, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu') });
+if (params.has('debug')) window.zuflucht = { base, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {
@@ -470,11 +521,17 @@ addEventListener('resize', resize); resize();
 const stats = new URLSearchParams(location.search).has('debug') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;top:8px;color:#fff;font:12px monospace;background:#0008;padding:4px;z-index:9' })) : null;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
+  const js0 = performance.now();
+  quality.frame();
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const [mx, mz] = controls.move();
   player.update(dt, mx, mz);
   zombies.update(dt, player.position);
+  // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
+  const ml = Math.hypot(mx, mz);
+  controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);
   controls.update(dt, player.position);
+  base.update();
   windTime.value = t;
 
   // Schattenbereich folgt der Kamera (auf Texel gerastert, damit Schatten nicht flimmern)
@@ -486,7 +543,7 @@ renderer.setAnimationLoop(() => {
   const fl = 0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07 + Math.sin(t * 23.1) * 0.04;
   fireLight.intensity = 3 * fl;
   flames.forEach((f, i) => { f.userData.h ??= f.scale.y; f.scale.y = f.userData.h * (fl + Math.sin(t * (9 + i * 3)) * 0.12); f.rotation.y = t * (1 + i); });
-  lamp.material.color.setScalar(0.8 + fl * 0.2).multiply(new THREE.Color(0xffc070));
+  lamp.material.color.copy(LAMP).multiplyScalar(0.8 + fl * 0.2);
   const ep = emberGeo.attributes.position;
   for (let i = 0; i < EMBERS; i++) {
     emberLife[i] += dt * 0.6;
@@ -507,8 +564,9 @@ renderer.setAnimationLoop(() => {
   }
   ap.needsUpdate = true;
 
+  const js1 = performance.now();
   renderer.render(scene, camera);
-  if (stats) stats.textContent = `${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · ${(1 / Math.max(dt, 1e-3)).toFixed(0)} fps`;
+  if (stats) stats.textContent = `${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · Spiel ${(js1 - js0).toFixed(1)} ms + Zeichnen ${(performance.now() - js1).toFixed(1)} ms · Grafik ${quality.level}`;
 });
 
 // Ladebildschirm ausblenden, Hinweis nach erster Bewegung ausblenden

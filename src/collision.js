@@ -14,9 +14,22 @@ export function createWorld(cellSize = 1) {
   }
   return {
     circle(x, z, r) { insert({ x, z, r }, x - r, z - r, x + r, z + r); },
-    box(cx, cz, w, d) { const o = { minx: cx - w / 2, maxx: cx + w / 2, minz: cz - d / 2, maxz: cz + d / 2 }; insert(o, o.minx, o.minz, o.maxx, o.maxz); },
+    // h = Höhe (nur für die Sichtprüfung der Kamera wichtig)
+    box(cx, cz, w, d, h = Infinity) { const o = { minx: cx - w / 2, maxx: cx + w / 2, minz: cz - d / 2, maxz: cz + d / 2, h }; insert(o, o.minx, o.minz, o.maxx, o.maxz); },
     // Ring (Palisade) mit Lücke: gate = Winkel der Tormitte, gap = halbe Torbreite als Winkel
     ring(cx, cz, radius, thick, gate, gap) { rings.push({ cx, cz, radius, thick, gate, gap }); },
+
+    // Verdeckt ein Gebäude die Sichtlinie von A (ax, ay, az) nach B? Prüft in kleinen Schritten, ob die Linie
+    // an einer Stelle innerhalb eines Rechtecks UND unterhalb seiner Höhe verläuft. Kreise zählen nicht.
+    sightBlocked(ax, ay, az, bx, by, bz, step = 0.08) {
+      const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / step);
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, y = ay + (by - ay) * t;
+        for (const o of grid.get(key(Math.floor(x / cellSize), Math.floor(z / cellSize))) ?? [])
+          if (o.r === undefined && y < o.h && x > o.minx && x < o.maxx && z > o.minz && z < o.maxz) return true;
+      }
+      return false;
+    },
 
     // Schiebt einen Kreis (x, z, r) aus allen Hindernissen heraus und gibt die neue Position zurück
     resolve(x, z, r) {

@@ -3,7 +3,7 @@
 
 export const SIZE = 64;          // Kacheln pro Seite
 export const MIN = -SIZE / 2;    // erste Kachel-Koordinate (-32 … 31)
-export const CAMP_R = 3.4;       // Radius der Zuflucht
+export const CAMP_R = 5;         // Radius der Zuflucht (Etappe 2: größer, damit Platz zum Bauen ist)
 
 // Richtungen gegen den Uhrzeigersinn (von oben gesehen), passend zur Three.js-Drehung um Y.
 export const DIRS = [[0, -1], [-1, 0], [0, 1], [1, 0]]; // N, W, S, E

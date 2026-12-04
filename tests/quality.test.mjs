@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { decide, LEVELS } from '../src/quality.js';
+
+const fresh = (level = 0) => ({ level, slow: 0, fast: 0, wait: 0, before: null, ceiling: 0, locked: false });
+const run = (st, list) => { for (const f of list) decide(st, f); return st.level; };
+
+test('flüssig bleibt auf der schönsten Stufe', () => {
+  assert.equal(run(fresh(), Array(20).fill(60)), 0);
+});
+
+test('zu langsam → Qualität sinkt, bis es flüssig ist', () => {
+  const st = fresh();
+  run(st, [35, 35]);                       // 2 Sekunden langsam → eine Stufe runter
+  assert.equal(st.level, 1);
+  run(st, [40, 40, 45, 42, 42]);           // hilft etwas, aber noch zu langsam → noch eine runter
+  assert.equal(st.level, 2);
+  run(st, Array(8).fill(60));
+  assert.equal(st.level, 2);               // bleibt, solange es flüssig ist
+});
+
+test('Stromsparmodus (fest 30 FPS): Senken hilft nicht → zurück und aufhören', () => {
+  const st = fresh();
+  run(st, [30, 30]);                       // runter auf 1
+  run(st, [30, 30, 30]);                   // keine Besserung → zurück auf 0, gesperrt
+  assert.equal(st.level, 0);
+  assert.equal(st.locked, true);
+  run(st, Array(10).fill(30));
+  assert.equal(st.level, 0);
+});
+
+test('lange flüssig → wieder schöner, aber nicht gleich zurück auf die zu langsame Stufe', () => {
+  const st = fresh();
+  run(st, [35, 35, 60, 60, 60]);           // runter auf 1, das hat geholfen
+  assert.equal(st.level, 1);
+  run(st, Array(12).fill(60));
+  assert.equal(st.level, 1);               // Stufe 0 war zu langsam: noch nicht
+  run(st, Array(20).fill(60));
+  assert.equal(st.level, 0);               // nach 30 flüssigen Sekunden neuer Versuch
+  assert.ok(LEVELS.length >= 4);
+});

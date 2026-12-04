@@ -94,7 +94,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .story .got{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.story .got span{background:rgba(255,255,255,.08);padding:5px 10px;border-radius:999px;font-weight:700}
 .story button{width:100%;margin-top:10px;padding:13px;border:0;border-radius:12px;background:var(--ember);color:#2a1608;font:inherit;font-weight:700;cursor:pointer}
 .glow{animation:glow 1.3s ease-in-out infinite;z-index:2}
-.glow:not(.bbtn){position:relative}
+.glow:not(.bbtn):not(.nightbtn){position:relative}
 @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(255,170,80,.9),0 4px 14px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 9px rgba(255,170,80,0),0 4px 14px rgba(0,0,0,.45)}}
 .card.glow{outline:2px solid #ffb36b}
 /* ---------- Etappe 5: Kampf ---------- */
@@ -113,12 +113,20 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .srch{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}.srch.off{display:none}
 .srch i{--p:0;width:30px;height:30px;border-radius:50%;background:conic-gradient(#ffd27a calc(var(--p)*360deg),rgba(0,0,0,.45) 0);-webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px)}
 .srch span{font-size:12px;font-weight:700;color:#fff3c4;text-shadow:0 1px 3px #000;white-space:nowrap}.srch.bad span{color:#ff8a7a}
+/* ---------- Etappe 8: Die lange Nacht ---------- */
+.nightbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 92px);display:flex;align-items:center;gap:8px;padding:12px 20px;border:0;border-radius:999px;background:linear-gradient(#2c3a5c,#1a2238);color:#e8eeff;font:inherit;font-weight:700;font-size:15px;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.6),0 0 0 2px rgba(150,180,255,.35);z-index:3}
+.nightbtn b{font-size:20px;line-height:1}.nightbtn.off,.siege.off{display:none}
+.siege{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 58px);display:flex;flex-direction:column;align-items:center;gap:4px;background:rgba(14,18,30,.85);padding:7px 14px;border-radius:14px;font-size:13px;pointer-events:none;z-index:3;white-space:nowrap}
+.siege span{display:flex;align-items:center;gap:6px;font-size:12px;font-variant-numeric:tabular-nums}
+.siege i{display:block;width:110px;height:8px;border-radius:4px;background:rgba(0,0,0,.5);overflow:hidden}
+.siege em{display:block;height:100%;background:linear-gradient(#c9a26a,#8d6a3a);transition:width .2s}
+.siege.low em{background:linear-gradient(#e2524a,#b8302b)}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 7 · Mehr Mäuler</span><i id="fps"></i></div>
+<div class="top"><b>Zuflucht</b><span>Etappe 8 · Die lange Nacht</span><i id="fps"></i></div>
 <div id="hint">Ziehen: laufen · Zombies im Kreis werden automatisch geschlagen · 🔨 bauen</div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>

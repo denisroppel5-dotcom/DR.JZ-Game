@@ -76,7 +76,7 @@ test('jedes Kapitel ist mit den Regeln des Spiels erreichbar', () => {
     else if (g.hq) assert.ok(upgrade(base, base.buildings[0].id, t).ok);
     else {
       const type = g.start ?? g.build, have = base.buildings.find(b => b.type === type);
-      if (!have) { const [bx, bz] = spot(); const r = build(base, type, bx, bz, 0, { r: 9, blocked: [] }, t); assert.ok(r.ok, `${type}: ${r.why}`); }
+      if (!have || base.buildings.filter(b => b.type === type).length < (g.n ?? 1)) { const [bx, bz] = spot(); const r = build(base, type, bx, bz, 0, { r: 9, blocked: [] }, t); assert.ok(r.ok, `${type}: ${r.why}`); }
       else if (!have.job) { const r = upgrade(base, have.id, t); assert.ok(r.ok, `${type}: ${r.why}`); }
     }
     t += 1e8; tick(base, t);
@@ -154,4 +154,21 @@ test('Kapitel 7: neun Überlebende, Betten, Arbeiter, genug zu essen', () => {
   assert.equal(s.goals[2].done, false);                              // ein Garten ohne Arbeiter: 4/min, gegessen wird 4,5/min
   assign(base, base.buildings.find(b => b.type === 'garten').id, 1);
   assert.ok(status(st, base).goals[2].done);                         // mit einem Arbeiter: 5/min
+});
+
+test('Kapitel 8: zweiter Wachturm, Nacht, Horde', () => {
+  const st = createStory(), ch = CHAPTERS.findIndex(c => c.id === 'horde');
+  assert.ok(ch > MOUTHS);
+  st.ch = ch;
+  const base = rich(createBase(T0)); base.people = peopleAt(ch);
+  const area = { r: 9, blocked: [] };
+  let t = T0;
+  assert.ok(build(base, 'wachturm', -2, -2, 0, area, t).ok); t += 1e8; tick(base, t);
+  assert.equal(status(st, base).current, 0, 'ein Turm reicht nicht');
+  assert.ok(build(base, 'wachturm', 2, -2, 0, area, t).ok); t += 1e8; tick(base, t);
+  assert.equal(status(st, base).current, 1);
+  event(st, 'dusk');
+  assert.equal(status(st, base).current, 2);
+  event(st, 'horde');
+  assert.ok(status(st, base).complete);
 });

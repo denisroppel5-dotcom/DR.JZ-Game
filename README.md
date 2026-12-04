@@ -44,7 +44,7 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 
 - Beim ersten Start erzählt ein Fenster, wie alles begann. Danach führt **Lena** Schritt für Schritt durch das Spiel: laufen, Bau-Menü öffnen, Holzfällerhütte bauen, Brunnen bauen. Der Knopf, den man als Nächstes drücken soll, leuchtet.
 - Oben links steht das aktuelle **Kapitel** mit seinen Zielen. Antippen klappt die Liste zu oder auf.
-- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–7; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
+- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–8; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
 - Der Story-Fortschritt wird wie der Spielstand im Browser gespeichert. `?neu` startet beides von vorn.
 
 ## Kampf (Etappe 5)
@@ -72,6 +72,14 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - **Arbeiter einteilen:** vor eine Holzfällerhütte, einen Steinbruch, Garten, Brunnen … stellen und auf **＋** tippen. Jeder Arbeiter macht das Gebäude **25 % schneller**, höchstens 2 pro Gebäude.
 - **Hunger:** Sind Nahrung oder Wasser leer, arbeitet niemand mehr (auch während das Spiel zu ist, ab genau diesem Moment). Dann helfen Beeren pflücken, Gärten bauen oder den Brunnen ausbauen.
 - Die Werte stehen oben in `src/base.js` (`EAT`, `WORK`, `MAX_WORKERS`, Betten).
+
+## Die lange Nacht (Etappe 8)
+
+- In **Kapitel 8** greift eine **Horde** die Zuflucht an. Erst einen zweiten **Wachturm** bauen, dann unten auf **🌙 Nacht beginnen** tippen.
+- Es wird dunkel, nur Lagerfeuer und Lampen leuchten. Die Infizierten kommen in **3 Wellen** (5, 7, 9) aus Richtung Stadt aufs Tor zu und **schlagen auf die Palisade** ein.
+- **Wachtürme schießen** von selbst auf Infizierte in ihrer Nähe (Leuchtspur) – je höher die Stufe, desto mehr Schaden. Du kämpfst an der Palisade mit.
+- Oben steht die Welle und wie viel die **Palisade 🛡️** noch aushält. **Bricht sie**, plündern die Infizierten einen Teil der Vorräte (30 % Nahrung/Wasser, 15 % Holz/Stein) und die Nacht kann wiederholt werden.
+- Die Werte stehen oben in `src/horde.js` (`WAVES`, `WALL`, `TOWER`, `LOSS`).
 
 ## Erkundung (Etappe 6)
 
@@ -128,6 +136,8 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/zombies.js` | Zombies (infizierte Menschen, 14 Outfits): Aussehen, Haltung, schlurfen umher, folgen dir |
 | `src/gather.js` | Sammeln von Hand: Orte der Bäume/Felsen/Sträucher, Ertrag, Nachwachsen – testbar |
 | `src/harvest.js` | Sammeln im Spiel: zuschlagen, Baum fällt, Felsen zerfällt, Beeren verschwinden, Nachwachsen |
+| `src/horde.js` | Horden-Nacht: Wellen, Palisade, Wachturm-Ziele, Verluste, Dunkelheit – testbar |
+| `src/siege.js` | Die Nacht im Spiel: Knopf, Horde rufen, Wachtürme schießen, Anzeige, Durchbruch |
 | `src/hud.js` | Kleine Helfer für Anzeigen (Element bauen, aufsteigende „+5 🪵“) |
 | `src/loot.js` | Kisten: wo sie stehen, was drin ist, wann sie wieder voll sind; Ort des Wasserturms – testbar |
 | `src/explore.js` | Erkundung im Spiel: Kisten durchsuchen, SOS-Licht, Pfeil zum Ziel, Familie Petrov |

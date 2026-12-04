@@ -12,6 +12,8 @@ import { buildStructures, MATERIALS } from './buildings.js';
 import { createBuilding } from './building.js';
 import { createStoryUI } from './storyui.js';
 import { createFight } from './fight.js';
+import { createSiege } from './siege.js';
+import { WALL } from './horde.js';
 import { createQuality } from './quality.js';
 import { createExplore } from './explore.js';
 import { towerSite, lootSpots } from './loot.js';
@@ -39,7 +41,8 @@ const controls = createControls(camera, renderer.domElement, { joy: $('joy'), kn
 const world = createWorld(); // Hindernisse für die Spielfigur
 const sight = createWorld(); // Gebäude mit Höhe: verdecken sie die Figur, dreht die Kamera weg
 
-scene.add(new THREE.HemisphereLight(0xb8d4ec, 0x4a3f2c, 1.25));
+const hemi = new THREE.HemisphereLight(0xb8d4ec, 0x4a3f2c, 1.25);
+scene.add(hemi);
 // Tiefe Abendsonne aus Westen: lange Schatten, warmes Licht auf den Ruinen
 const sun = new THREE.DirectionalLight(0xffc896, 3.2);
 sun.castShadow = true;
@@ -521,7 +524,7 @@ for (const c of cells) {
 }
 // Wachen am Wasserturm: eine Gruppe Infizierter drängt sich um den Turm
 for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, d = 0.9 + (i % 3) * 0.6; zSpots.push([site.x + Math.cos(a) * d, site.z + Math.sin(a) * d]); }
-const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand);
+const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand, { horde: 12, camp: { x: 0, z: 0, r: WALL_R }, wallEvery: WALL.every }); // + schlafende Horde für Kapitel 8
 controls.snap(player.position);
 
 // Bauen (Etappe 2). Zum Testen: ?schnell = zehnmal so schnell bauen, ?neu = Spielstand löschen
@@ -537,7 +540,19 @@ const explore = createExplore({ scene, world, groundY, player, zombies, camera, 
 const harvest = createHarvest({ scene, world, player, zombies, camera, base, qparts, nodes, fresh: params.has('neu'),
   models: { baum: ['PineTree_1', 'PineTree_3', 'PineTree_5', 'NormalTree_5', 'BirchTree_4', 'MapleTree_4'].map(n => 'nature/' + n), fels: [1, 2, 3, 4, 5].map(i => 'nature/Rock_' + i), busch: ['nature/Bush_Flowers', 'nature/Bush'] },
   scale: { baum: v => M * (1.2 + (v * 7 % 1) * 0.4), fels: v => M * (2.6 + (v * 7 % 1) * 1.2), busch: v => M * (1.1 + (v * 7 % 1) * 0.3) } });
-if (params.has('debug')) window.zuflucht = { harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+// Die lange Nacht (Kapitel 8): Horde greift die Palisade an, Wachtürme schießen
+const DAY = { fog: new THREE.Color(FOG), hemi: 1.25, sun: 3.2, sky: hemi.color.clone(), sunC: sun.color.clone() }, NIGHT_SKY = new THREE.Color(0x1b2433), MOON = new THREE.Color(0x7f95d0);
+let darkness = 0;
+function setNight(k) {
+  if (k === darkness) return;
+  darkness = k;
+  scene.fog.color.copy(DAY.fog).lerp(NIGHT_SKY, k); scene.background.copy(scene.fog.color);
+  hemi.intensity = DAY.hemi + (0.3 - DAY.hemi) * k;
+  sun.intensity = DAY.sun + (0.45 - DAY.sun) * k;
+  hemi.color.copy(DAY.sky).lerp(MOON, k); sun.color.copy(DAY.sunC).lerp(MOON, k); // Mondlicht
+}
+const siege = createSiege({ scene, world, zombies, base, story, camera, camp: { x: 0, z: 0, r: WALL_R }, gate: GATE, setNight, onKill: () => story.kill() });
+if (params.has('debug')) window.zuflucht = { siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {
@@ -562,7 +577,8 @@ renderer.setAnimationLoop(() => {
   fight.update(dt, hit);
   harvest.update(dt, hit, ml > STILL);
   explore.update(dt);
-  zombies.update(dt, player.position, !player.dead, fight.bite);
+  zombies.update(dt, player.position, !player.dead, fight.bite, siege.wallHit);
+  siege.update(dt);
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
   controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);
   controls.update(dt, player.position);
@@ -582,7 +598,7 @@ renderer.setAnimationLoop(() => {
 
   // Feuer flackert
   const fl = 0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07 + Math.sin(t * 23.1) * 0.04;
-  fireLight.intensity = 3 * fl;
+  fireLight.intensity = 3 * fl * (1 + darkness * 1.5); // nachts leuchtet das Feuer weiter
   flames.forEach((f, i) => { f.userData.h ??= f.scale.y; f.scale.y = f.userData.h * (fl + Math.sin(t * (9 + i * 3)) * 0.12); f.rotation.y = t * (1 + i); });
   lamp.material.color.copy(LAMP).multiplyScalar(0.8 + fl * 0.2);
   const ep = emberGeo.attributes.position;

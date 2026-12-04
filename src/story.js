@@ -155,6 +155,26 @@ export const CHAPTERS = [
       'Fortsetzung folgt: Die lange Nacht …',
     ],
   },
+  {
+    id: 'horde', title: 'Die lange Nacht', who: 'Kurt',
+    intro: [
+      'Kurt kommt vom Wachturm herunter, das Fernglas noch in der Hand. „Am Stadtrand sammeln sie sich. Dutzende. Das Licht und der Rauch locken sie an.“',
+      '„Heute Nacht kommen sie“, sagt er. „Nicht einzeln wie im Wald – als Horde, eine Welle nach der anderen. Sie werden auf die Palisade einschlagen, bis sie bricht.“',
+      'Wachtürme schießen auf alles, was in ihre Nähe kommt – je höher die Stufe, desto härter. Bau sie dorthin, wo die Infizierten herkommen: zum Tor, Richtung Stadt.',
+    ],
+    goals: [
+      { build: 'wachturm', n: 2, text: 'Baue einen zweiten Wachturm 🗼', tip: 'Ein Turm allein hält keine Horde auf. Bau einen zweiten nah an der Palisade beim Tor – die Infizierten kommen aus der Stadt.' },
+      { event: 'dusk', text: 'Bereit? Lass die Nacht kommen', glow: '.nightbtn', tip: 'Wenn du so weit bist, tippe unten auf „🌙 Nacht beginnen“. Lass die Palisade nicht brechen – sonst plündern sie unsere Vorräte.' },
+      { event: 'horde', text: 'Überstehe die Horde (3 Wellen)', tip: 'Stell dich an die Palisade, am besten ans Tor, und kämpf mit. Die Wachtürme helfen dir. Oben siehst du, wie viel die Palisade noch aushält.' },
+    ],
+    reward: { schrott: 150, medizin: 20, holz: 150 },
+    outro: [
+      'Als der Himmel im Osten grau wird, liegt Stille über dem Wald. Die Palisade ist zerkratzt und eingedellt, aber sie steht. Alle neun haben überlebt.',
+      'Lena verbindet Saschas Arm – ein Kratzer, zum Glück kein Biss. Dann zählt sie die Medizin und runzelt die Stirn. „Das reicht nicht lange. Wenn noch jemand verletzt wird …“',
+      'Viktor zeigt auf die Karte. „In der Innenstadt gibt es eine Apotheke. Mitten im dichtesten Gebiet.“',
+      'Fortsetzung folgt: Die Apotheke …',
+    ],
+  },
 ];
 
 // So viele Überlebende leben in der Zuflucht, wenn Kapitel ch beginnt (du, Lena, Kurt + wer dazukam)

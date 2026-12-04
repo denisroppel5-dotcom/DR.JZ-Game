@@ -11,7 +11,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Schöne, ruhige Schatten, Wind in den Bäumen, Lagerfeuer, Asche in der Luft
 - [x] Bildrate: Grafikstufe passt sich automatisch an, nur Sichtbares wird gezeichnet
 - [x] Speichern im Browser, „Willkommen zurück“ mit allem, was offline passiert ist
-- [x] Automatische Tests (`npm test`, 65 Tests)
+- [x] Automatische Tests (`npm test`, 72 Tests)
 
 ### Aufbau
 - [x] Bauen: Bau-Menü, Vorschau, 2 Bautrupps, Bauzeiten
@@ -27,7 +27,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kisten durchsuchen (Wald und Stadt, füllen sich wieder)
 - [x] Pfeil am Boden zum nächsten Ziel, Begleiter folgen der Figur
 
-### Geschichte (Kapitel 1–7 spielbar)
+### Geschichte (Kapitel 1–8 spielbar)
 - [x] Kapitel 1 – Die erste Nacht (Tutorial mit Lena)
 - [x] Kapitel 2 – Wurzeln schlagen
 - [x] Kapitel 3 – Stimmen im Wald (Emil kommt)
@@ -35,17 +35,11 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kapitel 5 – Das Signal (Funkspruch von Mara)
 - [x] Kapitel 6 – Der Wasserturm (Familie Petrov retten)
 - [x] Kapitel 7 – Mehr Mäuler (Betten, Arbeiter, Essen für alle)
+- [x] Kapitel 8 – Die lange Nacht (Horde in 3 Wellen, Palisade verteidigen, Wachtürme schießen)
 
 ## 🔨 Als Nächstes
 
-### Kapitel 8 – Die lange Nacht *(in Arbeit)*
-- [ ] Nacht: Licht wird dunkel, Lagerfeuer und Fackeln leuchten
-- [ ] Horde: mehrere Wellen Infizierter kommen aus der Stadt auf die Zuflucht zu
-- [ ] Palisade hat Lebenspunkte, Zombies schlagen auf sie ein; bricht sie, geht etwas verloren
-- [ ] Wachtürme schießen auf Infizierte in ihrer Nähe (höhere Stufe = mehr Schaden)
-- [ ] Anzeige: Welle 1/3, Palisade 🛡️ 100 %
-
-### Kapitel 9 – Die Apotheke
+### Kapitel 9 – Die Apotheke *(als Nächstes)*
 - [ ] Gefährliche Erkundung mitten in der Innenstadt (viele Zombies)
 - [ ] Verletzungen, Krankenstation heilt, Medizin wird gebraucht
 

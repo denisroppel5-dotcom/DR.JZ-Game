@@ -35,8 +35,8 @@ renderer.toneMappingExposure = 1.05;
 const FOG = 0x8fa3a8;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(FOG);
-const FOG_END = 28;
-scene.fog = new THREE.Fog(FOG, 12, FOG_END); // Dunst verdeckt die Sichtgrenze
+const FOG_END = 30;
+scene.fog = new THREE.Fog(FOG, 17, FOG_END); // Dunst verdeckt die Sichtgrenze
 
 // Sichtweite endet genau dort, wo der Nebel alles verdeckt – dahinter würde man nur Unsichtbares zeichnen
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, FOG_END + 0.2);
@@ -688,4 +688,3 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   $('load').classList.add('off');
   document.documentElement.dataset.ready = '1';
 }));
-controls.onFirstInput = () => setTimeout(() => $('hint').classList.add('off'), 1500);

@@ -244,7 +244,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     const ok = story.chapter === 'notizen' && story.seen('viktor') && !story.seen('funk') && !player.dead &&
       base.state.buildings.some(b => b.type === 'funkturm' && b.level >= 1 && Math.hypot(b.x - p.x, b.z - p.z) < 1.0);
     if (!ok) { funkT = 0; return; }
-    if ((funkT += dt) >= 1.5 && story.event('funk')) base.say('📡 Rauschen … dann eine Stimme. Mara!');
+    if ((funkT += dt) >= 1.5 && story.event('funk')) base.say('📡 Emil funkt den Leuchtturm an … nur Rauschen. „Heute Nacht versuchen wir es wieder.“');
   }
 
   return {

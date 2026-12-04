@@ -13,7 +13,7 @@ export const NOTES = [
     'Das Wasserwerk lässt niemanden mehr herein. Am Tor stehen Männer, die ich nicht kenne. Ich nehme meine Akten mit. Hier liest sie sowieso keiner mehr.',
   ] },
   { id: 'seite3', where: 'auto', title: 'Tag 8', text: [
-    '<i>Tag 8.</i> Die ersten Toten sind wieder aufgestanden. Ich habe es selbst gesehen und schreibe es trotzdem kaum hin.',
+    '<i>Tag 8.</i> Die ersten Toten sind wieder aufgestanden. Ich habe es selbst gesehen – und kann es trotzdem kaum aufschreiben.',
     'Ein Schichtleiter aus dem Werk hat mich angerufen. In <b>Halle 3</b> sei etwas passiert, vier Tage bevor die ersten krank wurden. Er hat mir einen Schlüssel versprochen. Sein Name: <b>V. Petrov</b>.',
   ] },
   { id: 'seite4', where: 'albrecht', title: 'Tag 11', text: [

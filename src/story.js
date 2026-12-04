@@ -152,7 +152,6 @@ export const CHAPTERS = [
     outro: [
       'Zum ersten Mal seit dem Fieber gibt es genug für alle. Sascha hilft Kurt im Garten, Viktor und Emil reparieren die Pumpe am Brunnen. Abends wird am Feuer sogar gelacht.',
       'Nur Kurt ist unruhig. Jede Nacht steht er auf dem Wachturm und starrt Richtung Stadt. „Es sind zu viele geworden“, sagt er leise. „Und sie kommen näher.“',
-      'Fortsetzung folgt: Die lange Nacht …',
     ],
   },
   {
@@ -204,9 +203,9 @@ export const CHAPTERS = [
       'Kurt brummt: „Ein toter Arzt schickt uns quer durch die Stadt. Na wunderbar.“',
     ],
     goals: [
-      { event: 'buch', text: 'Lies Dr. Albrechts Notizbuch', tip: 'Tipp unten auf das Notizbuch 📓. Lies, was er geschrieben hat. Dann verstehst du, wonach wir suchen.', glow: '.nbbtn' },
-      { event: 'seite2', to: 'amt', text: 'Finde die Seite im Gesundheitsamt', tip: 'Das Gesundheitsamt. Folge dem Pfeil. Seine Akten lagen neben der Tür – such dort, wo es funkelt.' },
-      { event: 'seite3', to: 'auto', text: 'Durchsuche Albrechts Auto', tip: 'Sein Wagen steht im Westen, mitten auf der Straße. Da sind mehrere von ihnen. Lock sie weg, bevor du suchst.' },
+      { event: 'buch', text: 'Lies Dr. Albrechts Notizbuch', tip: 'Tippe unten rechts auf das Notizbuch 📓. Lies, was er geschrieben hat. Dann verstehst du, wonach wir suchen.', glow: '.nbbtn' },
+      { event: 'seite2', to: 'amt', text: 'Finde die Seite im Gesundheitsamt', tip: 'Das Gesundheitsamt. Folge dem Pfeil. Dort hat er eine Seite hinterlassen – such neben der Tür, wo es funkelt.' },
+      { event: 'seite3', to: 'auto', text: 'Durchsuche Albrechts Auto', tip: 'Sein Wagen steht im Westen, mitten auf der Straße. Dort lauern mehrere Infizierte. Lock sie weg, bevor du suchst.' },
       { event: 'seite4', to: 'albrecht', text: 'Finde Dr. Albrecht', tip: 'Er wollte nach Norden, zum Werk. Weit ist er nicht gekommen. Du erkennst ihn am weißen Kittel. Mach es kurz.' },
       { event: 'viktor', to: 'camp', text: 'Bring die Seiten zu Viktor', tip: 'Komm zurück ans Feuer. Ich warte.' },
       { event: 'funk', text: 'Funke den Leuchtturm an', tip: 'Emil hat die Antenne neu ausgerichtet. Stell dich vor den Funkturm 📡. Vielleicht hören sie uns diesmal.' },

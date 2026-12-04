@@ -29,7 +29,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kisten durchsuchen (Wald und Stadt, füllen sich wieder)
 - [x] Pfeil am Boden zum nächsten Ziel, Begleiter folgen der Figur
 
-### Geschichte (Kapitel 1–9 spielbar)
+### Geschichte (Kapitel 1–10 spielbar)
 - [x] Kapitel 1 – Die erste Nacht (Tutorial mit Lena)
 - [x] Kapitel 2 – Wurzeln schlagen
 - [x] Kapitel 3 – Stimmen im Wald (Emil kommt)

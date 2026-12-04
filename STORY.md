@@ -5,7 +5,7 @@ Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die 
 
 ## Die Welt
 
-- **Das Fieber:** Vor 41 Tagen brach eine Krankheit aus. Erst Husten und Fieber, dann verstummen die Kranken, sterben – und stehen wieder auf. Woher es kam, weiß niemand. (Geheimnis für Akt II/III, siehe unten.)
+- **Das Fieber:** Vor 41 Tagen brach eine Krankheit aus. Erst Husten und Fieber, dann verstummen die Kranken, sterben – und stehen wieder auf. Woher es kam, weiß anfangs niemand. Seit Kapitel 10 ist klar: Die ersten Kranken kamen alle vom Wasserwerk, dort geschah etwas in „Halle 3“. Was genau, klärt Akt III.
 - **Velden:** eine mittelgroße Stadt mit Hochhäusern, Wohnblocks und einem alten Wasserturm im Norden. Heute voller Infizierter, die durch die Straßen schlurfen.
 - **Der Waldrand:** Am Rand der Stadt, wo der Wald beginnt, liegt ein altes Lagerfeuer mit Wachturm und Palisade. Hier entsteht die **Zuflucht**.
 - **Der Leuchtturm Nordkap:** 200 km entfernt an der Küste. Von dort kommt in Kapitel 5 ein Funkspruch – angeblich gibt es dort ein Mittel gegen das Fieber.
@@ -18,7 +18,8 @@ Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die 
 | **Lena** | Junge Sanitäterin, hat dich gefunden | Erklärt das Spiel (Tutorial), kümmert sich um Verletzte und Medizin |
 | **Kurt** | Alter Förster, mürrisch, kennt jeden Baum | Holz, Nahrung, Verteidigung; sieht Gefahren früh |
 | **Emil** | Elektriker, kommt in Kapitel 3 verletzt zur Zuflucht | Technik: Funkturm, Strom, später Fahrzeuge |
-| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt |
+| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt – in Kapitel 10 gesteht er, dass er Schichtleiter war und den Schlüssel zu Halle 3 hatte |
+| **Dr. H. Albrecht** | Arzt am Gesundheitsamt Velden, hat die ersten Fälle aufgeschrieben | Sein Notizbuch (Kapitel 9/10) erzählt die Vorgeschichte; er selbst wandert in Kapitel 10 als Infizierter im weißen Kittel umher |
 | **Mara** | Stimme aus dem Funkgerät, Leuchtturm Nordkap | Ziel der Reise, Auftraggeberin in Akt III |
 | **Die Infizierten** | Ehemalige Bewohner von Velden: Bauarbeiter, Polizisten, Ärztinnen, Köche … | Gegner; werden nachts mehr und ziehen in Horden umher |
 
@@ -34,7 +35,7 @@ Ziel: aus einem Lagerfeuer eine funktionierende Zuflucht machen und ein Lebensze
 | 4 | Augen in der Dunkelheit | Wachturm, Werkstatt, Hauptquartier Stufe 3 | 🔩 200, 🪵 100 | Spuren am Zaun. Vom Wachturm sieht man ein SOS-Licht auf dem Wasserturm. |
 | 5 | Das Signal | Funkturm, Brunnen Stufe 2, 300 Schrott lagern | 🔩 150, 💊 20 | Mara meldet sich vom Leuchtturm Nordkap: Es gibt einen Weg, das Fieber aufzuhalten. Dann bricht die Verbindung ab. |
 
-## Akt II – Velden (Kapitel 6 spielbar, Rest geplant)
+## Akt II – Velden (spielbar)
 
 Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehen. Braucht neue Spielteile: **Erkundungen**, **mehr Waffen und Gegnerarten** (der Nahkampf mit dem Nagelschläger ist schon spielbar), **Überlebende als Arbeiter**, **Tag und Nacht**.
 
@@ -60,7 +61,7 @@ Ziel: Kontakt zum Leuchtturm aufnehmen, einen Konvoi bauen und entscheiden, wie 
 
 ## Ideen für später
 
-- Tagebuch-Seiten und Notizen in der Stadt, die die Vorgeschichte erzählen.
+- Weitere Tagebuch-Seiten und Notizen in der Stadt (das Notizbuch 📓 aus Kapitel 10 ließe sich erweitern).
 - Besondere Infizierte: der „Feuerwehrmann“ (sehr stark), die „Läuferin“ (schnell).
 - Nebenaufträge per Funkturm: andere Gruppen bitten um Hilfe oder bieten Tausch an.
 - Jahreszeiten: Im Winter wächst im Garten nichts.

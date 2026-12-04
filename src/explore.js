@@ -66,11 +66,18 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   // Über Dr. Albrecht: helles Licht, solange man ihn sucht (von Weitem zu sehen)
   const doc = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xdff0ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   doc.scale.setScalar(0.35); doc.visible = false; scene.add(doc);
-  let funkT = 0;
+  let funkT = 0, unread = null;
+  // Neue Seite erst aufschlagen, wenn kein Zombie mehr in der Nähe ist: Das Blatt bedeckt fast das ganze Bild,
+  // und Dr. Albrecht fällt meist mitten im Kampf mit seinen Begleitern (die bissen weiter, während man las).
+  // 2 = etwas mehr als die Sichtweite der Zombies (1,8)
+  function showPage() {
+    const p = player.position;
+    if (unread && !player.dead && !document.querySelector('.story:not(.off)') && !danger(p.x, p.z, zombies.list, 2)) { notebook.show(unread); unread = null; }
+  }
   function foundPage(pg) {
     if (!story.event(pg.note)) return;
     base.say(pg.msg);
-    notebook.show(pg.note);
+    unread = pg.note; showPage();
   }
   // Der Apothekenschrank ist erst ab Kapitel 9 zu öffnen (vorher ist die Tür verrammelt)
   const usable = (s, now) => (s.kind !== 'apotheke' || story.state.ch >= WOUNDS_CH) && ready(st, s.id, now);
@@ -252,7 +259,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     killed(z) {
       if (z?.tag !== 'albrecht' || story.chapter !== 'notizen' || !story.event('seite4')) return;
       base.say('📄 In der Kitteltasche steckt die letzte Seite. Auf dem Namensschild steht: Dr. H. Albrecht.');
-      notebook.show('seite4');
+      unread = 'seite4'; showPage();
     },
     update(dt) {
       // Funken über vollen Kisten: schweben und drehen sich, nur in der Nähe sichtbar
@@ -277,7 +284,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       beacon.material.opacity = on ? 1 : 0.08; bulb.material.color.setHex(on ? 0xffa080 : 0x552018);
 
       halo.material.opacity = 0.55 + Math.sin(t * 2) * 0.25;
-      if ((check += dt) > 0.25) { check = 0; storyStep(); }
+      if ((check += dt) > 0.25) { check = 0; storyStep(); showPage(); }
 
       // Pfeil: liegt am Rand des Angriffskreises und zeigt zum Ziel
       const goal = target && PLACES[target];

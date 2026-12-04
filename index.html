@@ -76,6 +76,9 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .tag{position:absolute;left:0;top:0;background:rgba(20,22,20,.85);padding:3px 8px 5px;border-radius:8px;font-size:12px;white-space:nowrap}
 .tag i{display:block;height:4px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}.tag i b{display:block;height:100%;background:var(--ember)}
 @media (max-width:560px){.ninfo small{display:none}.res span{padding:3px 7px;font-size:12px}}
+/* Sehr schmale Handys (iPhone SE): Verbessern-Knopf unter die Infos, sonst stand jedes Wort in einer eigenen Zeile
+   und der Knopf lag über dem Text */
+@media (max-width:360px){.near{flex-wrap:wrap}.near .up,.near .busy{flex:1 1 100%}}
 .res span{cursor:pointer}.res small{display:block;font-size:10px;line-height:1;opacity:.7;text-align:center;margin-top:1px}
 .res span.full{background:rgba(160,80,20,.85)}
 /* Kapitel 7: Überlebende essen und arbeiten */

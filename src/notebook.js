@@ -1,4 +1,4 @@
-// Dr. Albrechts Notizbuch 📓 (ab Kapitel 10): Knopf über dem Zahnrad, Fenster wie ein Blatt Papier.
+// Dr. Albrechts Notizbuch 📓 (ab Kapitel 10): Knopf links neben dem Zahnrad, Fenster wie ein Blatt Papier.
 // Gefundene Seiten bleiben lesbar; fehlende stehen grau als „– fehlt –“ in der Liste. Texte: notes.js.
 import { NOTES, foundNotes } from './notes.js';
 import { NOTES_CH } from './story.js';

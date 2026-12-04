@@ -11,7 +11,8 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Schöne, ruhige Schatten, Wind in den Bäumen, Lagerfeuer, Asche in der Luft
 - [x] Bildrate: Grafikstufe passt sich automatisch an, nur Sichtbares wird gezeichnet
 - [x] Speichern im Browser, „Willkommen zurück“ mit allem, was offline passiert ist
-- [x] Automatische Tests (`npm test`, 72 Tests)
+- [x] Einstellungen ⚙️: Grafik „Qualität“ (hohe Auflösung, 60 FPS) oder „Leistung“ (niedrige Auflösung, 30 FPS)
+- [x] Automatische Tests (`npm test`, 76 Tests)
 
 ### Aufbau
 - [x] Bauen: Bau-Menü, Vorschau, 2 Bautrupps, Bauzeiten
@@ -27,7 +28,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kisten durchsuchen (Wald und Stadt, füllen sich wieder)
 - [x] Pfeil am Boden zum nächsten Ziel, Begleiter folgen der Figur
 
-### Geschichte (Kapitel 1–8 spielbar)
+### Geschichte (Kapitel 1–9 spielbar)
 - [x] Kapitel 1 – Die erste Nacht (Tutorial mit Lena)
 - [x] Kapitel 2 – Wurzeln schlagen
 - [x] Kapitel 3 – Stimmen im Wald (Emil kommt)
@@ -36,14 +37,11 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kapitel 6 – Der Wasserturm (Familie Petrov retten)
 - [x] Kapitel 7 – Mehr Mäuler (Betten, Arbeiter, Essen für alle)
 - [x] Kapitel 8 – Die lange Nacht (Horde in 3 Wellen, Palisade verteidigen, Wachtürme schießen)
+- [x] Kapitel 9 – Die Apotheke (Innenstadt voller Zombies, Wunden 🩸, Krankenstation versorgt gegen Medizin)
 
 ## 🔨 Als Nächstes
 
-### Kapitel 9 – Die Apotheke *(als Nächstes)*
-- [ ] Gefährliche Erkundung mitten in der Innenstadt (viele Zombies)
-- [ ] Verletzungen, Krankenstation heilt, Medizin wird gebraucht
-
-### Kapitel 10 – Notizen eines Arztes
+### Kapitel 10 – Notizen eines Arztes *(als Nächstes)*
 - [ ] Story-Fund: Notizbuch, das Fieber begann im Wasserwerk → öffnet Akt III
 
 ## 📋 Später (Akt III und Ideen)

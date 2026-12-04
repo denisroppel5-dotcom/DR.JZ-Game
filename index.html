@@ -38,6 +38,15 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
   background:var(--ember)!important;color:#2a1608!important;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .bbtn b{font-size:24px;line-height:1}.bbtn span{font-size:11px;font-weight:700}
 .bbtn.off{display:none}
+/* Einstellungen: Zahnrad links neben „Bauen“ */
+.setbtn{position:fixed;right:calc(max(12px,env(safe-area-inset-right)) + 70px);bottom:calc(env(safe-area-inset-bottom) + 24px);width:44px;height:44px;border-radius:50%;border:0;background:rgba(20,22,26,.82);color:#fff;font-size:20px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.15);z-index:3}
+.settings{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 84px);width:min(300px,calc(100vw - 24px));padding:14px;border-radius:14px;background:rgba(20,22,26,.94);color:#eee;box-shadow:0 6px 24px rgba(0,0,0,.6);z-index:6;display:flex;flex-direction:column;gap:8px}
+.settings.off{display:none}
+.settings>b{font-size:16px}.settings small{opacity:.6;text-transform:uppercase;font-size:11px;letter-spacing:.05em}
+.settings [data-m]{display:flex;align-items:center;gap:10px;text-align:left;padding:10px;border-radius:10px;border:2px solid rgba(255,255,255,.1);background:rgba(255,255,255,.05);color:inherit;font:inherit;cursor:pointer}
+.settings [data-m].on{border-color:#ffb347;background:rgba(255,179,71,.14)}
+.settings [data-m] i{font-style:normal;font-size:22px}.settings [data-m] span{display:flex;flex-direction:column}.settings em{font-style:normal;font-size:12px;opacity:.7}
+.settings .close{padding:9px;border:0;border-radius:10px;background:#ffb347;color:#221;font:inherit;font-weight:700;cursor:pointer}
 .menu{position:fixed;left:0;right:0;bottom:0;max-height:72vh;display:flex;flex-direction:column;background:rgba(22,24,22,.94);border-radius:18px 18px 0 0;
   padding:12px 12px calc(env(safe-area-inset-bottom) + 12px);transition:transform .25s;box-shadow:0 -6px 24px rgba(0,0,0,.5);z-index:4}
 .menu.off{transform:translateY(105%)}
@@ -100,7 +109,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .card.glow{outline:2px solid #ffb36b}
 /* ---------- Etappe 5: Kampf ---------- */
 .hp{position:fixed;left:max(16px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + 76px);display:flex;align-items:center;gap:6px;pointer-events:none;font-size:12px;font-weight:700;text-shadow:0 1px 4px #000}
-.hp i{display:block;width:120px;height:9px;border-radius:5px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
+.hp i{display:block;width:120px;height:9px;border-radius:5px;background:linear-gradient(90deg,rgba(0,0,0,.45) var(--max,100%),repeating-linear-gradient(135deg,#5a1e1e 0 3px,#2a0e0e 3px 6px) var(--max,100%));overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.15)}
 .hp i b{display:block;height:100%;background:linear-gradient(#e2524a,#b8302b);transition:width .2s}
 .hp.low i b{animation:lowhp .8s ease-in-out infinite}@keyframes lowhp{50%{opacity:.45}}
   background:#c8453b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.45);font:inherit;touch-action:none}
@@ -127,7 +136,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 8 · Die lange Nacht</span><i id="fps"></i></div>
+<div class="top"><b>Zuflucht</b><span>Etappe 9 · Die Apotheke</span><i id="fps"></i></div>
 <div id="hint">Ziehen: laufen · Zombies im Kreis werden automatisch geschlagen · 🔨 bauen</div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>

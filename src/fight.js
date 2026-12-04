@@ -3,12 +3,17 @@
 // Treffern, Schadenszahlen, Lebensbalken über verletzten Zombies, Heilen in der Zuflucht und eine Niederlage
 // (Lena bringt dich zurück ins Lager). Die Regeln (Schaden, Reichweite, Radius …) stehen in combat.js.
 import * as THREE from 'three';
-import { PLAYER, nearestTarget, heal } from './combat.js';
+import { PLAYER, WOUND, nearestTarget, heal, maxHp, wounded } from './combat.js';
 
 const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
 
-export function createFight({ scene, player, zombies, camera, controls, camp, spawn, onKill = () => {}, onAttack = () => {} }) {
-  let hp = PLAYER.hp, calm = 99;
+// woundsOn() = können Bisse schon Wunden reißen (ab Kapitel 9)? say(text) = Meldung unten
+export function createFight({ scene, player, zombies, camera, controls, camp, spawn, onKill = () => {}, onAttack = () => {}, woundsOn = () => false, say = () => {}, fresh = false }) {
+  const KEY = 'zuflucht.wunden';
+  if (fresh) localStorage.removeItem(KEY);
+  let wounds = Math.max(0, Math.min(WOUND.max, Math.floor(Number(localStorage.getItem(KEY))) || 0));
+  let hp = maxHp(wounds), calm = 99;
+  const saveWounds = () => { try { localStorage.setItem(KEY, String(wounds)); } catch { /* egal */ } };
 
   const ui = document.body.appendChild(el('div', 'fight'));
   const bar = ui.appendChild(el('div', 'hp', '<i><b></b></i><span></span>'));
@@ -65,11 +70,12 @@ export function createFight({ scene, player, zombies, camera, controls, camp, sp
 
   let shown = -1;
   function renderHp() {
-    const v = Math.ceil(hp);
+    const v = Math.ceil(hp) * 10 + wounds;
     if (v === shown) return;
     shown = v;
     bar.querySelector('b').style.width = (hp / PLAYER.hp * 100) + '%';
-    bar.querySelector('span').textContent = `❤ ${v}`;
+    bar.querySelector('i').style.setProperty('--max', (maxHp(wounds) / PLAYER.hp * 100) + '%');   // Wunden: grauer Teil am Ende
+    bar.querySelector('span').textContent = `❤ ${Math.ceil(hp)}` + (wounds ? ` · ${'🩸'.repeat(wounds)}` : '');
     bar.classList.toggle('low', hp < 30);
   }
 
@@ -82,17 +88,25 @@ export function createFight({ scene, player, zombies, camera, controls, camp, sp
         lost.classList.add('off');
         player.revive(spawn[0], spawn[1]); controls.snap(player.position);
         zombies.calm();
-        hp = PLAYER.hp * 0.6; calm = 0;
+        hp = maxHp(wounds) * 0.6; calm = 0;
       };
     }, 1800);
   }
 
   return {
     get hp() { return hp; },
+    get wounds() { return wounds; },
+    // Wunden versorgen (Krankenstation): n Wunden weniger
+    treat(n) { wounds = Math.max(0, wounds - n); saveWounds(); shown = -1; },
     // Ein Zombie trifft die Figur
     bite(dmg) {
       if (player.dead) return;
       hp = Math.max(0, hp - dmg); calm = 0;
+      const p0 = player.position, inCamp = Math.hypot(p0.x - camp.x, p0.z - camp.z) < camp.r;
+      if (hp > 0 && woundsOn() && wounded(wounds, inCamp)) {
+        wounds++; saveWounds(); hp = Math.min(hp, maxHp(wounds));
+        say(wounds >= WOUND.max ? '🩸 Noch eine Wunde! Du hältst kaum noch etwas aus – zurück zur Krankenstation.' : '🩸 Der Biss hat eine Wunde gerissen. Sie heilt nicht von selbst – Lena kann sie in der Krankenstation versorgen.');
+      }
       player.hurt();
       hurt.classList.remove('on'); void hurt.offsetWidth; hurt.classList.add('on'); // rotes Aufblitzen neu starten
       const p = player.position; pop(p.x, p.z, `-${dmg}`, 'me');
@@ -112,7 +126,7 @@ export function createFight({ scene, player, zombies, camera, controls, camp, sp
       }
       calm += dt;
       const p = player.position;
-      hp = heal(hp, dt, Math.hypot(p.x - camp.x, p.z - camp.z) < camp.r, calm);
+      hp = heal(hp, dt, Math.hypot(p.x - camp.x, p.z - camp.z) < camp.r, calm, maxHp(wounds));
       renderHp();
       zombieBars();
     },

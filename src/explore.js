@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { RESOURCES, capacity } from './base.js';
-import { PLAYER } from './combat.js';
+import { PLAYER, WOUND, treatable } from './combat.js';
 import { recolor } from './zombies.js';
 import { el, createPops } from './hud.js';
+import { WOUNDS as WOUNDS_CH } from './story.js';
 import { SEARCH, REACH, TOWER_AREA, createLoot, loadLoot, saveLoot, ready, take, roll, danger } from './loot.js';
 
 const KEY = 'zuflucht.loot.v1';
@@ -28,7 +29,8 @@ const PETROVS = [
 ];
 const HOME = [[-0.75, 0.95], [0.85, 0.3], [0.55, -0.85]]; // Plätze am Lagerfeuer
 
-export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, human, spots, tower, camp, dotTex, fresh = false }) {
+// pharmacy = Apotheke aus loot.pharmacySite (Kapitel 9), fight = Kampf (Wunden versorgen)
+export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human, spots, tower, pharmacy, camp, dotTex, fresh = false }) {
   if (fresh) localStorage.removeItem(KEY);
   const st = loadLoot(localStorage.getItem(KEY) ?? '') ?? createLoot();
   const persist = () => { try { localStorage.setItem(KEY, saveLoot(st)); } catch { /* ohne Speichern */ } };
@@ -47,6 +49,8 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   const ring = layer.appendChild(el('div', 'srch off', '<i></i><span></span>'));
 
   let searching = null, progress = 0;
+  // Der Apothekenschrank ist erst ab Kapitel 9 zu öffnen (vorher ist die Tür verrammelt)
+  const usable = (s, now) => (s.kind !== 'apotheke' || story.state.ch >= WOUNDS_CH) && ready(st, s.id, now);
   function open(spot) {
     take(st, spot.id); persist();
     const got = roll(spot), added = [];
@@ -59,13 +63,14 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     added.forEach((t, i) => pop(spot.x, 0.4, spot.z, t, i * 220));
     base.say(added.length ? `📦 Kiste durchsucht: ${added.join('  ')}` : '📦 Kiste durchsucht – aber das Lager ist voll');
     story.loot();
+    if (spot.kind === 'apotheke' && story.chapter === 'apotheke') story.event('medizin');
   }
   function search(dt) {
     const p = player.position;
     let best = null, bd = REACH;
     if (!player.dead) for (const s of spots) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
-      if (d < bd && ready(st, s.id)) { best = s; bd = d; }
+      if (d < bd && usable(s)) { best = s; bd = d; }
     }
     if (best !== searching) { searching = best; progress = 0; }
     if (!best) { ring.classList.add('off'); return; }
@@ -98,7 +103,17 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   const home = new THREE.Mesh(arrow.geometry, new THREE.MeshBasicMaterial({ color: 0x8fd3ff, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }));
   home.renderOrder = 30; home.visible = false; home.scale.setScalar(1.5);
   scene.add(home);
-  const PLACES = { turm: tower, camp };
+  // ---------- Apotheke: grünes Leuchtkreuz über der Tür, von Weitem zu sehen ----------
+  const cross = new THREE.Group();
+  const green = new THREE.MeshBasicMaterial({ color: 0x3fe07a, fog: false });
+  cross.add(new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.055, 0.025), green), new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.17, 0.025), green));
+  const [pdx, pdz] = pharmacy.dir;
+  cross.position.set(pharmacy.x + pdx * 0.56, 0.5, pharmacy.z + pdz * 0.56); cross.rotation.y = Math.atan2(pdx, pdz);
+  scene.add(cross);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0x3fe07a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  halo.position.copy(cross.position); halo.scale.setScalar(0.8); scene.add(halo);
+  const PLACES = { turm: tower, camp, apotheke: { x: pharmacy.door[0], z: pharmacy.door[1] } };
+  let treatT = 0;
   let target = null, check = 0;
 
   // ---------- Familie Petrov ----------
@@ -161,9 +176,34 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       if (story.seen('befreit') && !story.seen('heim') && family && Math.hypot(p.x - camp.x, p.z - camp.z) < camp.r &&
           family.every(f => Math.hypot(f.root.position.x - camp.x, f.root.position.z - camp.z) < camp.r + 1.5)) story.event('heim');
     }
+    if (ch === 'apotheke' && !player.dead) {
+      const dp = Math.hypot(p.x - pharmacy.door[0], p.z - pharmacy.door[1]);
+      if (dp < 1.6 && story.event('apotheke')) base.say('✚ Die Apotheke! Die Tür ist aufgebrochen, drinnen ist alles still. Der Schrank steht gleich neben dem Eingang.');
+      // Schon früher geplündert? Dann ist der Schrank für die Story wieder voll
+      if (!story.seen('medizin')) for (const sp of spots) if (sp.kind === 'apotheke') delete st.taken[sp.id];
+      if (story.seen('medizin') && Math.hypot(p.x - camp.x, p.z - camp.z) < camp.r && story.event('zurueck')) base.say('🏕️ Zurück in der Zuflucht. Lena wartet an der Krankenstation.');
+    }
     // Petrovs erscheinen, sobald sie befreit sind (beim Neuladen direkt hinter der Spielfigur bzw. am Feuer)
     if (!family && !loading && story.seen('befreit')) makeFamily(story.seen('heim') ? i => HOME[i] : dTower < TOWER_AREA + 2 ? atTower : behind);
     target = story.target;
+  }
+
+  // ---------- Krankenstation: Wunden versorgen (davor stehen bleiben) ----------
+  function treat(dt) {
+    const p = player.position;
+    const station = !player.dead && base.state.buildings.find(b => b.type === 'sanitaet' && b.level >= 1 && Math.hypot(b.x - p.x, b.z - p.z) < 1.0);
+    const visit = story.chapter === 'apotheke' && story.seen('zurueck') && !story.seen('versorgt');
+    if (!station || (!fight.wounds && !visit)) { treatT = 0; return; }
+    if ((treatT += dt) < 1.5) return;                        // kurz stehen bleiben
+    treatT = 0;
+    const n = treatable(fight.wounds, base.state.res.medizin);
+    if (fight.wounds && !n) { treatT = -6; return base.say(`⛑️ Lena: „Für eine Wunde brauche ich ${WOUND.cost} 💊 – wir haben zu wenig Medizin.“`); }
+    if (n) {
+      base.state.res.medizin -= n * WOUND.cost; base.refresh(); fight.treat(n);
+      pop(station.x, 0.5, station.z, `−${n * WOUND.cost} 💊`);
+      base.say(n > 1 ? `⛑️ Lena hat ${n} Wunden versorgt.` : '⛑️ Lena hat deine Wunde versorgt.');
+    } else base.say('⛑️ Lena schaut dich an: „Keine Wunden. Glück gehabt.“');
+    if (visit && !fight.wounds) story.event('versorgt');
   }
 
   return {
@@ -172,7 +212,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       const t = performance.now() / 1000, p = player.position, now = Date.now();
       const camQ = camera.quaternion;
       spots.forEach((s, i) => {
-        const show = ready(st, s.id, now) && Math.hypot(s.x - p.x, s.z - p.z) < 14;
+        const show = usable(s, now) && Math.hypot(s.x - p.x, s.z - p.z) < 14;
         const y = 0.34 + Math.sin(t * 2.2 + i) * 0.025;
         P.set(s.x, y, s.z);
         Q.setFromAxisAngle(Y, t * 1.6 + i); S.setScalar(show ? 1 : 0);
@@ -189,6 +229,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       const on = SOS[Math.floor(sosT / 0.22) % SOS.length];
       beacon.material.opacity = on ? 1 : 0.08; bulb.material.color.setHex(on ? 0xffa080 : 0x552018);
 
+      halo.material.opacity = 0.55 + Math.sin(t * 2) * 0.25;
       if ((check += dt) > 0.25) { check = 0; storyStep(); }
 
       // Pfeil: liegt am Rand des Angriffskreises und zeigt zum Ziel
@@ -209,6 +250,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
         home.material.opacity = Math.min(0.85, (hd - camp.r - 1.5) * 0.6);   // blendet am Tor sanft ein
       }
 
+      treat(dt);
       if (family) moveFamily(dt, story.seen('heim'));
     },
     get state() { return st; },

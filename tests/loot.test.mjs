@@ -58,3 +58,18 @@ test('Zombie in der Nähe verhindert das Suchen (tote zählen nicht)', () => {
   assert.equal(danger(0, 0, [{ x: 0.5, z: 0, dead: true }]), false);
   assert.equal(danger(0, 0, [{ x: 3, z: 0, dead: false }]), false);
 });
+
+test('Apotheke: tief in der Innenstadt an einer Straße, ein Schrank voller Medizin davor', async () => {
+  const { pharmacySite, lootSpots: spotsFor, LOOT: L } = await import('../src/loot.js');
+  const { downtown } = await import('../src/map.js');
+  const ph = pharmacySite(map.cells);
+  assert.ok(downtown(ph.x, ph.z) > 25, 'mitten in der Stadt');
+  assert.ok(Math.hypot(ph.x, ph.z) > 20 && Math.hypot(ph.x, ph.z) < 40);
+  const road = map.cells.find(c => c.x === ph.x + ph.dir[0] && c.z === ph.z + ph.dir[1]);
+  assert.ok(road.model.startsWith('road'), 'die Tür zeigt zur Straße');
+  const all = spotsFor(map, site, 11, ph), cab = all.filter(s => s.kind === 'apotheke');
+  assert.equal(cab.length, 1);
+  assert.deepEqual(all.slice(0, spots.length), spots);            // alte Kisten behalten ihre Nummern (Spielstände!)
+  assert.ok(Math.hypot(cab[0].x - ph.door[0], cab[0].z - ph.door[1]) < 0.5);
+  assert.ok(L.apotheke.items.find(([r]) => r === 'medizin')[1] >= 20);
+});

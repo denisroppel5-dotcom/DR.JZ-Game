@@ -15,7 +15,7 @@ import { TYPES, capacity, hqLevel, beds, assigned, rates, hungry } from './base.
 //   { beds: 9 }                        so viele Betten (Lagerfeuer + Unterkünfte)
 //   { workers: 4 }                     so viele Überlebende arbeiten in Gebäuden
 //   { fed: true }                      es wächst mindestens so viel Nahrung und Wasser nach, wie gegessen wird
-//   to: 'turm' | 'camp'                (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
+//   to: 'turm' | 'camp' | 'apotheke'                (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
 export const CHAPTERS = [
   {
     id: 'nacht', title: 'Die erste Nacht', tutorial: true, who: 'Lena',
@@ -172,7 +172,28 @@ export const CHAPTERS = [
       'Als der Himmel im Osten grau wird, liegt Stille über dem Wald. Die Palisade ist zerkratzt und eingedellt, aber sie steht. Alle neun haben überlebt.',
       'Lena verbindet Saschas Arm – ein Kratzer, zum Glück kein Biss. Dann zählt sie die Medizin und runzelt die Stirn. „Das reicht nicht lange. Wenn noch jemand verletzt wird …“',
       'Viktor zeigt auf die Karte. „In der Innenstadt gibt es eine Apotheke. Mitten im dichtesten Gebiet.“',
-      'Fortsetzung folgt: Die Apotheke …',
+    ],
+  },
+  {
+    id: 'apotheke', title: 'Die Apotheke', who: 'Lena',
+    intro: [
+      'Lena stellt die letzten Fläschchen auf den Tisch. „Verbände, ein bisschen Jod, zwei Schachteln Schmerzmittel. Das ist alles.“',
+      'Viktor tippt auf die Karte: „Die Apotheke am Marktplatz. Mitten in der Innenstadt, wo die Hochhäuser stehen. Dort ist es voll von ihnen – aber niemand hat sie je geplündert.“',
+      'Lena sieht dich ernst an: „Da drin wirst du gebissen, ganz sicher. Ein Biss reißt manchmal eine Wunde 🩸, die nicht von selbst heilt – dann hältst du weniger aus. Komm zurück, und ich flicke dich in der Krankenstation zusammen. Dafür brauche ich Medizin.“',
+    ],
+    goals: [
+      { build: 'sanitaet', level: 2, text: 'Baue die Krankenstation auf Stufe 2 aus', tip: 'Stell dich vor die Krankenstation ⛑️ und tippe auf ⬆. Auf Stufe 2 stellt sie mehr Medizin her – die wirst du brauchen.' },
+      { event: 'apotheke', to: 'apotheke', text: 'Finde die Apotheke in der Innenstadt', tip: 'Folge dem Pfeil – das grüne Kreuz der Apotheke leuchtet schon von Weitem. Lock die Infizierten einzeln weg, statt in die Menge zu laufen. Wirst du schwach: zurück in die Zuflucht.' },
+      { event: 'medizin', to: 'apotheke', text: 'Plündere den Apothekenschrank', tip: 'Der Schrank steht neben der Tür. Durchsuchen geht nur, wenn kein Infizierter in der Nähe ist – räum erst die Straße frei.' },
+      { event: 'zurueck', to: 'camp', text: 'Bring die Medizin in die Zuflucht', tip: 'Der Pfeil zeigt den Heimweg. Lauf lieber um Gruppen herum.' },
+      { event: 'versorgt', text: 'Lass dich in der Krankenstation versorgen', tip: 'Stell dich vor die Krankenstation ⛑️. Lena versorgt jede Wunde 🩸 für 5 💊. Ohne Wunden schaut sie nur kurz nach dir.' },
+    ],
+    reward: { medizin: 40, schrott: 120, nahrung: 80 },
+    outro: [
+      'Lena näht, du beißt die Zähne zusammen. „Hält“, sagt sie zufrieden. Zum ersten Mal ist der Medizinschrank der Zuflucht voll.',
+      'Beim Auspacken fällt Viktor ein abgegriffenes Notizbuch zwischen den Schachteln auf. Auf dem Umschlag steht: „Dr. H. Albrecht – Gesundheitsamt Velden“.',
+      'Viktor blättert, dann setzt er sich langsam hin. „Er hat die ersten Fälle aufgeschrieben. Alle Kranken in der ersten Woche … wohnten am Wasserwerk.“',
+      'Fortsetzung folgt: Notizen eines Arztes …',
     ],
   },
 ];
@@ -181,6 +202,8 @@ export const CHAPTERS = [
 export const peopleAt = ch => 3 + CHAPTERS.slice(0, ch).reduce((n, c) => n + (c.joins ?? 0), 0);
 // Ab diesem Kapitel essen, trinken und arbeiten die Überlebenden (vorher kümmert sich die Story nicht darum)
 export const MOUTHS = CHAPTERS.findIndex(c => c.id === 'maeuler');
+// Ab diesem Kapitel können Bisse Wunden reißen (Krankenstation versorgt sie)
+export const WOUNDS = CHAPTERS.findIndex(c => c.id === 'apotheke');
 
 export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false, kills: 0, loots: 0 });
 

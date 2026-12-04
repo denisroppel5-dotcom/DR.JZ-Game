@@ -137,10 +137,10 @@ const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 
 // ---------- Karte aus Kacheln ----------
 const { cells, structures, pois } = generateMap(7);
 const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
-// Keine Graslücken zwischen Häusern und Straße: leere Stadtfelder (außer Gärten) werden Gehweg
-for (const c of cells) if (c.zone === 'city' && !c.model && !c.garden) { c.model = 'pavement'; c.k = 0; }
+// Keine Graslücken in der Stadt: jedes leere Stadtfeld wird Gehweg
+for (const c of cells) if (c.zone === 'city' && !c.model) { c.model = 'pavement'; c.k = 0; }
 const byModel = {};
-for (const c of cells) if (c.model && !c.model.startsWith('building')) (byModel[c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
+for (const c of cells) if (c.model) (byModel[c.model.startsWith('building') ? 'pavement' : c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
 for (const [name, list] of Object.entries(byModel)) {
   const src = meshes[name];
   const material = src.material.clone();
@@ -196,12 +196,15 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
 {
   const geo = new THREE.PlaneGeometry(200, 200, 250, 250); geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
-  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), ashy = new THREE.Color(0x6e6e5c);
+  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), ashy = new THREE.Color(0x6e6e5c), gravel = new THREE.Color(0x77736a);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), n = noise(x, z), d = Math.hypot(x, z), zone = zoneAt(Math.round(x), Math.round(z));
     c.copy(grass).lerp(dry, THREE.MathUtils.clamp(n * 0.6 + 0.2, 0, 1) * 0.5);
     if (zone === 'forest' || Math.max(Math.abs(x), Math.abs(z)) > SIZE / 2) c.lerp(moss, 0.55 + n * 0.15);
-    if (zone === 'city') c.lerp(ashy, cellAt.get(Math.round(x) + ',' + Math.round(z))?.garden ? 0.1 : 0.6);
+    // Weicher Übergang am Stadtrand: Kies/Schotter läuft in die Wiese aus statt harter Kante
+    let city = 0;
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) city += zoneAt(Math.round(x) + dx, Math.round(z) + dz) === 'city' ? 1 : 0;
+    c.lerp(gravel, THREE.MathUtils.smoothstep(city / 25 + n * 0.08, 0.05, 0.6) * 0.85);
     for (const p of pois) c.lerp(mud, 0.75 * THREE.MathUtils.smoothstep(1.6 + n * 0.3, 0.9, Math.hypot(x - p.x, z - p.z))); // Lichtung um Hütten/Camps
     c.lerp(mud, THREE.MathUtils.smoothstep(CAMP_R + 0.4 + n * 0.3, CAMP_R - 0.4, d)); // festgetretene Erde in der Zuflucht
     c.lerp(mud, 0.8 * THREE.MathUtils.smoothstep(0.45, 0.15, pathDist(x, z) + n * 0.06)); // Trampelpfad

@@ -516,7 +516,7 @@ let story = null; // Story + Tutorial (Kapitel, Ziele, Lenas Tipps)
 const base = createBuilding({ scene, camera, world, sight, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu'), onEvent: e => story?.event(e) });
 story = createStoryUI({ base, fresh: params.has('neu') });
 // Kampf: Schläger gegen Zombies; besiegte Zombies zählen für die Story
-const fight = createFight({ player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill(), onAttack: () => story.event('attack') });
+const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill() });
 if (params.has('debug')) window.zuflucht = { base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------

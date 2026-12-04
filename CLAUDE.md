@@ -14,6 +14,14 @@ Nach jeder **größeren Änderung** (neues Kapitel oder Feature, Umbau an Grafik
 
 Nicht nötig bei Kleinigkeiten (Texte, einzelne Zahlenwerte, reine Doku).
 
+## Weitere Agenten (in `.claude/agents/`)
+- **`kapitel-planer`**: vor jedem neuen Kapitel einen Plan schreiben lassen und dem Nutzer zur Freigabe zeigen, dann bauen.
+- **`spieltester`**: nach einem neuen Kapitel oder Änderungen an Zahlen (Kosten, Kampf, Horde) – Balance und Spielspaß prüfen.
+  Vorschläge dem Nutzer zeigen, nicht ungefragt umsetzen.
+- **`story-lektor`**: nach neuen Kapiteln oder vielen neuen Texten – Tippfehler, Figuren, Stimmigkeit der Handlung.
+Ablauf für ein neues Kapitel: `kapitel-planer` → Freigabe durch den Nutzer → bauen → `fehleranalyse`, `spieltester`
+und `story-lektor` (gleichzeitig) → Funde einarbeiten → hochladen.
+
 ## Nach jeder Änderung: Spiel auf GitHub aktualisieren
 Commit → Push auf den Arbeitszweig → Pull Request nach `main` → mergen → warten, bis GitHub Pages fertig gebaut hat.
 Spiel: https://denisroppel5-dotcom.github.io/DR.JZ-Game/

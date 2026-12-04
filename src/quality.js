@@ -1,15 +1,20 @@
-// FPS-Anzeige und automatische Grafikqualität: Schafft das Gerät keine 60 Bilder pro Sekunde,
-// werden Auflösung und Schatten Schritt für Schritt gesenkt, bis es flüssig läuft. Läuft es lange
-// flüssig, geht es wieder eine Stufe hoch. Die gefundene Stufe wird fürs nächste Mal gespeichert.
+// FPS-Anzeige und automatische Grafikqualität: Das Spiel startet mit hoher Auflösung (bis 2× Pixel).
+// Schafft das Gerät keine 60 Bilder pro Sekunde, werden Auflösung und Schatten gesenkt (bei starkem
+// Ruckeln gleich zwei Stufen), bis es flüssig läuft. Läuft es lange flüssig, geht es wieder eine Stufe
+// hoch. Die gefundene Stufe wird fürs nächste Mal gespeichert. Bildschirme mit 120/144 Hz werden auf
+// gleichmäßige 60 Bilder begrenzt (ruhiger, und das Handy wird nicht so warm).
 // Die Entscheidungen (decide) sind reine Logik ohne Browser → mit `node --test` prüfbar.
 
 export const TARGET = 60;
-const LOW = 50;        // darunter: Qualität senken
+const LOW = 55;        // darunter: Qualität senken (bei 60 Hz heißt das: es fallen Bilder aus)
+const BAD = 40;        // darunter: gleich zwei Stufen senken
 const HIGH = 58;       // darüber (lange genug): Qualität wieder erhöhen
 
 // Stufe 0 = schönste. pr = Auflösung (Pixel pro Bildschirmpunkt, höchstens so viel wie das Gerät hat)
 export const LEVELS = [
 // Die Schattenart bleibt immer weich: ein Wechsel weich ↔ hart war bei jedem Stufenwechsel als Flackern zu sehen.
+  { name: 'Ultra',   pr: 2,    shadows: true,  soft: true,  map: 2048 },
+  { name: 'Sehr hoch', pr: 1.75, shadows: true, soft: true, map: 2048 },
   { name: 'Hoch',    pr: 1.5,  shadows: true,  soft: true,  map: 2048 },
   { name: 'Mittel',  pr: 1.25, shadows: true,  soft: true,  map: 2048 },
   { name: 'Normal',  pr: 1,    shadows: true,  soft: true,  map: 1024 },
@@ -23,7 +28,7 @@ export function decide(st, fps) {
   if (st.wait > 0) { st.wait--; return st.level; }            // nach einem Wechsel erst einmal messen
   if (st.before != null) {                                      // hat das Senken überhaupt geholfen?
     const helped = fps > st.before * 1.08 || fps >= HIGH;
-    const prev = st.level - 1;
+    const prev = st.from;
     st.before = null;
     // Nein → das Gerät ist gedrosselt (z. B. Stromsparmodus mit 30 FPS): schöne Stufe zurück und nicht weiter senken
     if (!helped) { st.locked = true; return change(st, prev); }
@@ -31,11 +36,11 @@ export function decide(st, fps) {
   st.slow = fps < LOW ? st.slow + 1 : 0;
   st.fast = fps >= HIGH ? st.fast + 1 : 0;
   if (st.slow >= 2 && st.level < LEVELS.length - 1 && !st.locked) {
-    st.before = fps;
+    st.before = fps; st.from = st.level;
     // Diese Stufe war schon einmal zu langsam und ist es wieder → seltener neu versuchen (jeder Wechsel ist sichtbar)
     if (st.level < st.ceiling) st.retry = Math.min((st.retry ?? 30) * 2, 240);
     st.ceiling = Math.max(st.ceiling, st.level + 1);            // diese Stufe war zu viel
-    return change(st, st.level + 1);
+    return change(st, Math.min(st.level + (fps < BAD ? 2 : 1), LEVELS.length - 1));
   }
   // Wieder schöner: nach 10 flüssigen Sekunden; eine Stufe, die schon einmal zu langsam war, erst nach 30 (60, 120, 240)
   if (st.level > 0 && (st.fast >= (st.retry ?? 30) || (st.fast >= 10 && st.level - 1 >= st.ceiling))) return change(st, st.level - 1);
@@ -44,7 +49,7 @@ export function decide(st, fps) {
 function change(st, level) { st.level = level; st.slow = st.fast = 0; st.wait = 2; return level; }
 
 export function createQuality({ renderer, scene, sun, display }) {
-  const KEY = 'zuflucht.grafik';
+  const KEY = 'zuflucht.grafik2';   // neue Stufen (mit Ultra) → alte Einstellung nicht übernehmen
   const saved = Number(localStorage.getItem(KEY));
   // wait 3: die ersten Sekunden nach dem Laden sind immer langsamer (Shader werden gebaut)
   const st = { level: Number.isInteger(saved) && saved >= 0 && saved < LEVELS.length ? saved : 0, slow: 0, fast: 0, wait: 3, before: null, ceiling: 0, locked: false, retry: 30 };
@@ -62,23 +67,29 @@ export function createQuality({ renderer, scene, sun, display }) {
   }
   apply();
 
-  let frames = 0, t0 = performance.now(), fps = TARGET;
+  let frames = 0, t0 = performance.now(), fps = TARGET, next = 0;
+  const STEP = 1000 / TARGET;
   return {
     get fps() { return fps; },
     get level() { return LEVELS[st.level].name; },
+    // Gibt false zurück, wenn dieses Bild ausgelassen wird (Bildschirm schneller als 60 Hz)
     frame() {
+      const now = performance.now();
+      if (now < next - 3) return false;
+      next = now - next > 50 ? now + STEP : next + STEP;          // fester 60er-Takt; nach Pausen neu ansetzen
       frames++;
-      const now = performance.now(), dt = now - t0;
-      if (dt < 1000) return;
+      const dt = now - t0;
+      if (dt < 1000) return true;
       fps = Math.round(frames * 1000 / dt);
       frames = 0; t0 = now;
-      if (document.hidden || dt > 1500) return;                 // Tab war im Hintergrund: Messung zählt nicht
+      if (document.hidden || dt > 1500) return true;               // Tab war im Hintergrund: Messung zählt nicht
       if (display) {
         display.textContent = `${fps} FPS`;
         display.className = fps >= 55 ? 'good' : fps >= 40 ? 'ok' : 'bad';
       }
       const before = st.level;
       if (decide(st, fps) !== before) apply();
+      return true;
     },
   };
 }

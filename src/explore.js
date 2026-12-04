@@ -94,6 +94,10 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   const arrow = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }));
   arrow.renderOrder = 30; arrow.visible = false;           // auch hinter Häusern sichtbar
   scene.add(arrow);
+  // Heimweg: hellblauer Pfeil zur Zuflucht, sobald man draußen ist (etwas weiter außen, falls beide Pfeile zeigen)
+  const home = new THREE.Mesh(arrow.geometry, new THREE.MeshBasicMaterial({ color: 0x8fd3ff, transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }));
+  home.renderOrder = 30; home.visible = false; home.scale.setScalar(1.5);
+  scene.add(home);
   const PLACES = { turm: tower, camp };
   let target = null, check = 0;
 
@@ -195,6 +199,14 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
         const a = Math.atan2(dx, dz), r = PLAYER.reach + 0.13 + Math.sin(t * 4) * 0.02;
         arrow.position.set(p.x + Math.sin(a) * r, p.y + 0.008, p.z + Math.cos(a) * r);
         arrow.rotation.y = a + Math.PI;
+      }
+      const hx = camp.x - p.x, hz = camp.z - p.z, hd = Math.hypot(hx, hz);
+      home.visible = !player.dead && hd > camp.r + 1.5 && !(arrow.visible && target === 'camp');
+      if (home.visible) {
+        const a = Math.atan2(hx, hz), r = PLAYER.reach + (arrow.visible ? 0.4 : 0.18) + Math.sin(t * 3) * 0.015;
+        home.position.set(p.x + Math.sin(a) * r, p.y + 0.008, p.z + Math.cos(a) * r);
+        home.rotation.y = a + Math.PI;
+        home.material.opacity = Math.min(0.85, (hd - camp.r - 1.5) * 0.6);   // blendet am Tor sanft ein
       }
 
       if (family) moveFamily(dt, story.seen('heim'));

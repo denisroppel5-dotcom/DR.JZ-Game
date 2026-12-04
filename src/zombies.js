@@ -51,7 +51,7 @@ function humanPalette(outfit, pick, rand) {
 }
 
 // Eigene Kopie der Palette mit anderen Farben (die geladenen Texturen teilen sich alle Modelle)
-async function recolor(material, cells) {
+export async function recolor(material, cells) {
   const img = await new THREE.ImageLoader().loadAsync(`assets/q/tex/${material.name}.png`);
   const c = document.createElement('canvas');
   c.width = img.width; c.height = img.height;

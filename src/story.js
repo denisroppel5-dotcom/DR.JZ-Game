@@ -11,6 +11,8 @@ import { TYPES, capacity, hqLevel } from './base.js';
 //   { hq: 2 }                          Hauptquartier mindestens auf dieser Stufe
 //   { has: 'holz', n: 500 }            so viel von einem Rohstoff im Lager
 //   { kills: 3 }                       so viele Infizierte besiegt (seit Beginn des Kapitels)
+//   { loots: 3 }                       so viele Kisten durchsucht (seit Beginn des Kapitels)
+//   to: 'turm' | 'camp'                (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
 export const CHAPTERS = [
   {
     id: 'nacht', title: 'Die erste Nacht', tutorial: true, who: 'Lena',
@@ -103,17 +105,38 @@ export const CHAPTERS = [
     outro: [
       'Drei Nächte lang nur Rauschen. Dann, kurz nach Mitternacht, eine Stimme: „…hier spricht Mara, Leuchtturm Nordkap. Wir sind vierzig Leute. Wir haben einen Weg gefunden, das Fieber aufzuhalten. Wer das hört: Kommt zur Küste. Die Brücke an der B7 ist noch –“ Dann bricht die Verbindung ab.',
       'Alle sehen dich an. Die Küste ist zweihundert Kilometer entfernt, quer durch die Stadt.',
-      'Fortsetzung folgt: Im nächsten Kapitel erkundest du Velden, rettest Überlebende und bereitest den Konvoi zum Leuchtturm vor.',
+      'Und noch etwas: Das Licht auf dem Wasserturm blinkt immer noch. Wer auch immer dort oben ist – er wartet seit Wochen.',
+    ],
+  },
+  {
+    id: 'wasserturm', title: 'Der Wasserturm', who: 'Emil',
+    intro: [
+      'Emil breitet eine zerknitterte Stadtkarte auf dem Tisch aus. „Der Wasserturm steht im Norden von Velden. Wer dort SOS funkt, hat Strom – und vielleicht Vorräte.“',
+      'Kurt brummt: „Der Weg führt mitten durch die Stadt. In den Gassen und neben den Autowracks liegen noch Kisten. Nimm mit, was du tragen kannst.“',
+      'Lena drückt dir eine Taschenlampe in die Hand: „Der Pfeil am Boden zeigt dir den Weg. Und komm zurück, hörst du?“',
+    ],
+    goals: [
+      { loots: 3, text: 'Durchsuche 3 Kisten', tip: 'Kisten mit einem leuchtenden Funken darüber sind noch voll. Stell dich daneben und warte kurz – aber nicht, wenn ein Zombie in der Nähe ist.' },
+      { event: 'turm', to: 'turm', text: 'Erreiche den Wasserturm im Norden', tip: 'Folge dem Pfeil am Boden. Der Turm ist hoch, du siehst sein blinkendes Licht schon von Weitem.' },
+      { event: 'befreit', to: 'turm', text: 'Vertreibe die Infizierten am Turm', tip: 'Um den Turm drängen sich Infizierte. Lock sie einzeln weg und kämpf nicht gegen alle auf einmal.' },
+      { event: 'heim', to: 'camp', text: 'Bring die Familie Petrov in die Zuflucht', tip: 'Die Petrovs folgen dir. Geh langsam, damit sie mitkommen – der Pfeil zeigt zurück zur Zuflucht.' },
+    ],
+    reward: { schrott: 150, nahrung: 100, medizin: 15 },
+    outro: [
+      'Olga Petrov weint, als sie das Lagerfeuer sieht. Seit sechs Wochen hat sie mit ihrem Vater Viktor und ihrer Tochter Sascha auf dem Wasserturm ausgeharrt – mit einer Autobatterie, einer Taschenlampe und Regenwasser.',
+      'Viktor war Ingenieur im Wasserwerk von Velden. Als Lena fragt, wie das Fieber anfing, wird er still. „Darüber reden wir später“, sagt er nur.',
+      'Fortsetzung folgt: Mit den Petrovs seid ihr jetzt zehn. Jeder braucht Essen, Wasser und ein Bett …',
     ],
   },
 ];
 
-export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false, kills: 0 });
+export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false, kills: 0, loots: 0 });
 
 // Ist ein Ziel erfüllt? base = Spielstand aus base.js
-export function goalDone(g, base, seen = [], kills = 0) {
+export function goalDone(g, base, seen = [], kills = 0, loots = 0) {
   if (g.event) return seen.includes(g.event);
   if (g.kills) return kills >= g.kills;
+  if (g.loots) return loots >= g.loots;
   if (g.start) return base.buildings.some(b => b.type === g.start);
   if (g.build) return base.buildings.filter(b => b.type === g.build && b.level >= (g.level ?? 1)).length >= (g.n ?? 1);
   if (g.hq) return hqLevel(base) >= g.hq;
@@ -126,7 +149,7 @@ export function goalDone(g, base, seen = [], kills = 0) {
 export function status(st, base) {
   const chapter = CHAPTERS[st.ch];
   if (!chapter) return { chapter: null, goals: [], current: -1, complete: false, end: true };
-  let done = chapter.goals.map(g => goalDone(g, base, st.seen, st.kills));
+  let done = chapter.goals.map(g => goalDone(g, base, st.seen, st.kills, st.loots ?? 0));
   if (chapter.tutorial) {
     const last = done.lastIndexOf(true);
     done = done.map((d, i) => d || i < last);
@@ -144,6 +167,8 @@ export function event(st, name) {
 
 // Ein Infizierter wurde besiegt
 export function kill(st) { st.kills = (st.kills ?? 0) + 1; }
+// Eine Kiste wurde durchsucht
+export function loot(st) { st.loots = (st.loots ?? 0) + 1; }
 
 // Kapitel abschließen: Belohnung ins Lager (höchstens bis es voll ist), nächstes Kapitel beginnt
 export function claim(st, base) {
@@ -154,7 +179,7 @@ export function claim(st, base) {
     const add = Math.max(0, Math.min(n, capacity(base, r) - base.res[r]));
     base.res[r] += add; got[r] = Math.floor(add);
   }
-  st.ch++; st.introSeen = false; st.kills = 0;
+  st.ch++; st.introSeen = false; st.kills = 0; st.loots = 0;
   return { chapter: s.chapter, got };
 }
 
@@ -163,7 +188,7 @@ export function loadStory(text) {
   try {
     const d = JSON.parse(text);
     if (d?.v !== 1) return null;
-    return { v: 1, ch: Math.max(0, Math.min(CHAPTERS.length, Math.floor(d.ch) || 0)), seen: Array.isArray(d.seen) ? d.seen.filter(x => typeof x === 'string') : [], introSeen: !!d.introSeen, kills: Math.max(0, Math.floor(d.kills) || 0) };
+    return { v: 1, ch: Math.max(0, Math.min(CHAPTERS.length, Math.floor(d.ch) || 0)), seen: Array.isArray(d.seen) ? d.seen.filter(x => typeof x === 'string') : [], introSeen: !!d.introSeen, kills: Math.max(0, Math.floor(d.kills) || 0), loots: Math.max(0, Math.floor(d.loots) || 0) };
   } catch { return null; }
 }
 

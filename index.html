@@ -102,12 +102,16 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .dmg{position:absolute;transform:translate(-50%,-100%);font-weight:900;font-size:17px;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;animation:rise .9s ease-out forwards}
 .dmg.crit{color:#ffb347;font-size:23px}.dmg.me{color:#ff6b5e}
 .zbar{position:absolute;left:0;top:0;width:34px;height:5px;border-radius:3px;background:rgba(0,0,0,.55);overflow:hidden}.zbar b{display:block;height:100%;background:#e2524a}
+/* ---------- Etappe 6: Erkundung ---------- */
+.srch{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}.srch.off{display:none}
+.srch i{--p:0;width:30px;height:30px;border-radius:50%;background:conic-gradient(#ffd27a calc(var(--p)*360deg),rgba(0,0,0,.45) 0);-webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px)}
+.srch span{font-size:12px;font-weight:700;color:#fff3c4;text-shadow:0 1px 3px #000;white-space:nowrap}.srch.bad span{color:#ff8a7a}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 5 · Kampf</span><i id="fps"></i></div>
+<div class="top"><b>Zuflucht</b><span>Etappe 6 · Erkundung</span><i id="fps"></i></div>
 <div id="hint">Ziehen: laufen · Zombies im Kreis werden automatisch geschlagen · 🔨 bauen</div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>

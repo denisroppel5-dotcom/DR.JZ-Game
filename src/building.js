@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import {
   RESOURCES, TYPES, MAX_LEVEL, BUILDERS, createBase, build, upgrade, advance, cost, production, rates, capacity, hqLevel, buildSeconds, fits, footprint,
   whyNotBuild, whyNotUpgrade, countOf, maxCount, busyCount, progress, formatTime, save, load,
+  output, assign, beds, assigned, freeWorkers, hungry, canWork, MAX_WORKERS, EAT, WORK,
 } from './base.js';
 import { buildingModel, scaffold, ghostModel } from './base3d.js';
 
@@ -52,20 +53,24 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
   let resKey = '';
   function renderRes(force) {
     const r = rates(state);
-    const key = RESOURCES.map(x => Math.floor(state.res[x.id])).join() + busyCount(state) + hqLevel(state) + Object.values(r).join();
+    const key = RESOURCES.map(x => Math.floor(state.res[x.id])).join() + busyCount(state) + hqLevel(state) + Object.values(r).join() + '|' + state.people + beds(state) + assigned(state);
     if (key === resKey && !force) return;
     resKey = key;
     resBar.innerHTML = RESOURCES.map(x => {
       const n = Math.floor(state.res[x.id]), cap = capacity(state, x.id);
-      return `<span title="${x.name}: ${n} von ${cap}" class="${n >= cap ? 'full' : ''}">${x.icon} <b>${n}</b>${r[x.id] ? `<small>+${fmt(r[x.id])}/min</small>` : ''}</span>`;
+      const cls = n >= cap ? 'full' : state.people && EAT[x.id] && n <= 0 ? 'empty' : '';
+      return `<span title="${x.name}: ${n} von ${cap}" class="${cls}">${x.icon} <b>${n}</b>${r[x.id] ? `<small class="${r[x.id] < 0 ? 'neg' : ''}">${r[x.id] > 0 ? '+' : ''}${fmt(r[x.id])}/min</small>` : ''}</span>`;
     }).join('');
-    crew.textContent = `👷 ${BUILDERS - busyCount(state)}/${BUILDERS} frei`;
+    crew.innerHTML = `👷 ${BUILDERS - busyCount(state)}/${BUILDERS} frei` + (state.people ? ` · 👥 ${freeWorkers(state)} frei · 🛏️ ${beds(state)}` : '');
   }
   const fmt = n => (Number.isInteger(n) ? n : n.toFixed(1));
+  crew.onclick = () => say(state.people
+    ? `${state.people} Überlebende, ${beds(state)} Betten, ${assigned(state)} arbeiten, ${freeWorkers(state)} frei. Jeder isst und trinkt ${EAT.nahrung}/min.`
+    : `${BUILDERS} Bautrupps: so viele Baustellen gleichzeitig.`);
   resBar.onclick = () => say(RESOURCES.map(x => `${x.icon} ${Math.floor(state.res[x.id])}/${capacity(state, x.id)}`).join('  ') + '  ·  Lager wächst mit dem Hauptquartier');
 
   // Was ein Gebäude liefert, als kurzer Text, z. B. "+6 🪵/min"
-  const makesText = (type, lv) => Object.entries(production(type, lv)).map(([r, n]) => `+${fmt(n)} ${ICON[r]}/min`).join(' ');
+  const makesText = (type, lv, workers = 0) => Object.entries(production(type, lv, workers)).map(([r, n]) => `+${fmt(n)} ${ICON[r]}/min`).join(' ');
 
   function renderMenu() {
     menu.innerHTML = '<div class="mhead"><b>Bauen</b><button class="x" aria-label="Schließen">✕</button></div>';
@@ -181,20 +186,32 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
     if (!best) { near.classList.add('off'); nearKey = ''; return; }
     if (best.level >= 1) onEvent('near');
     const why = whyNotUpgrade(state, best);
-    const key = [best.id, best.level, !!best.job, why, resKey].join('|');
+    const key = [best.id, best.level, !!best.job, why, resKey, best.workers, hungry(state)].join('|');
     if (key !== nearKey) {
       nearKey = key;
       const t = TYPES[best.type];
       let lvl = best.level ? `Stufe ${best.level}` : 'im Bau';
-      if (t.makes && best.level) lvl += ` · ${makesText(best.type, best.level)}`;
+      if (t.makes && best.level) lvl += ` · ${Object.entries(output(state, best)).map(([r, n]) => `+${fmt(n)} ${ICON[r]}/min`).join(' ')}`;
       if (best.type === 'hq') lvl += ` · Lager ${capacity(state, 'holz')} 🪵`;
       let action;
       if (best.job) action = `<span class="busy">🔨 wird gebaut</span>`;
       else if (best.level >= MAX_LEVEL) action = `<span class="busy">★ höchste Stufe</span>`;
-      else action = `<button class="up"${why ? ' disabled' : ''}>⬆ Stufe ${best.level + 1}${t.makes ? `<small>dann ${makesText(best.type, best.level + 1)}</small>` : ''}<small>${costHtml(cost(best.type, best.level + 1), state.res)} · ⏱ ${formatTime(buildSeconds(best.type, best.level + 1) / speed)}</small></button>`;
-      near.innerHTML = `<div class="ninfo"><b>${t.icon} ${t.name}</b><span>${lvl}<small> · ${t.info}</small></span>${why && !best.job && best.level < MAX_LEVEL ? `<em>${why}</em>` : ''}</div>${action}`;
+      else action = `<button class="up"${why ? ' disabled' : ''}>⬆ Stufe ${best.level + 1}${t.makes ? `<small>dann ${makesText(best.type, best.level + 1, hungry(state) ? 0 : best.workers ?? 0)}</small>` : ''}<small>${costHtml(cost(best.type, best.level + 1), state.res)} · ⏱ ${formatTime(buildSeconds(best.type, best.level + 1) / speed)}</small></button>`;
+      // Arbeiter (ab Kapitel 7): − 👥 1/2 ＋
+      const w = best.workers ?? 0;
+      const work = state.people && canWork(best)
+        ? `<div class="work"><button class="wm"${w ? '' : ' disabled'} aria-label="Arbeiter abziehen">−</button><span>👥 ${w}/${MAX_WORKERS}${hungry(state) && w ? ' 😩' : ''}</span><button class="wp"${w < MAX_WORKERS && freeWorkers(state) ? '' : ' disabled'} aria-label="Arbeiter einteilen">＋</button></div>` : '';
+      near.innerHTML = `<div class="ninfo"><b>${t.icon} ${t.name}</b><span>${lvl}<small> · ${t.info}</small></span>${why && !best.job && best.level < MAX_LEVEL ? `<em>${why}</em>` : ''}${work}</div>${action}`;
       const up = near.querySelector('.up');
       if (up) up.onclick = doUpgrade;
+      const work1 = d => () => {
+        const r = assign(state, best.id, d);
+        if (!r.ok) return say(r.why);
+        persist(); renderRes(true); nearKey = '';
+        if (d > 0) say(`👥 Arbeitet jetzt hier – ${Math.round(WORK * 100)} % schneller`);
+      };
+      near.querySelector('.wm')?.addEventListener('click', work1(-1));
+      near.querySelector('.wp')?.addEventListener('click', work1(1));
     }
     near.classList.remove('off');
   }
@@ -222,7 +239,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
   function pops() {
     const now = Date.now(), dt = Math.min(5, (now - lastPop) / 1000); lastPop = now; // echte Zeit, wie die Produktion
     for (const b of state.buildings) {
-      const prod = Object.entries(production(b.type, b.level))[0];
+      const prod = Object.entries(output(state, b))[0];
       if (!prod) continue;
       const [r, perMin] = prod;
       if (state.res[r] >= capacity(state, r)) { acc.set(b.id, 0); continue; } // Lager voll: nichts kommt dazu
@@ -240,7 +257,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
   // ---------- Willkommen zurück: was passiert ist, während das Spiel zu war ----------
   const welcome = ui.appendChild(el('div', 'welcome off'));
   function showAway({ ms, done, gained }) {
-    if (ms < 60_000 || (!done.length && !Object.keys(gained).length)) return;
+    if (ms < 60_000 || (!done.length && !Object.keys(gained).length && !hungry(state))) return;
     const h = Math.floor(ms / 3600e3), m = Math.floor((ms % 3600e3) / 60000);
     const away = h >= 24 ? `${Math.floor(h / 24)} Tag${h >= 48 ? 'e' : ''}` : h ? `${h} h ${m} min` : `${m} min`;
     const got = RESOURCES.filter(r => gained[r.id]).map(r => `<span>${r.icon} +${gained[r.id]}</span>`).join('');
@@ -248,6 +265,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
     welcome.innerHTML = `<b>Willkommen zurück!</b><p>Du warst ${away} weg. In der Zuflucht ist einiges passiert:</p>` +
       (got ? `<div class="got">${got}</div>` : '') +
       (done.length ? `<p>Fertig gebaut: ${done.map(b => `${TYPES[b.type].icon} ${TYPES[b.type].name} (Stufe ${b.level})`).join(', ')}</p>` : '') +
+      (hungry(state) ? `<p class="warn">😩 Nahrung oder Wasser ist ausgegangen – solange arbeitet niemand. Baue Gärten oder pflücke Beeren.</p>` : '') +
       (full ? `<p class="warn">Lager voll: ${full} – Hauptquartier ausbauen, damit mehr hineinpasst.</p>` : '') +
       '<button>Weiter</button>';
     welcome.querySelector('button').onclick = () => welcome.classList.add('off');
@@ -263,6 +281,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
     showAway({ ms, done, gained });
   }
 
+  let wasHungry = hungry(state);
   renderRes(true);
   for (const b of state.buildings) sync(b, Date.now());
   if (loaded) showAway(loaded.away);
@@ -280,6 +299,9 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
       for (const b of done) say(`${TYPES[b.type].icon} ${TYPES[b.type].name} ist fertig – Stufe ${b.level}`);
       if (done.length) { persist(); renderRes(true); if (!menu.classList.contains('off')) renderMenu(); }
       renderRes();
+      const h = hungry(state);
+      if (h && !wasHungry) say('😩 Hunger! Nahrung oder Wasser ist leer – niemand arbeitet mehr.');
+      wasHungry = h;
       pops();
       for (const b of state.buildings) sync(b, now);
       placeLabels(now);

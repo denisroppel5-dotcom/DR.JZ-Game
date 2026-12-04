@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone } from '../src/story.js';
-import { createBase, build, tick, upgrade, TYPES, capacity } from '../src/base.js';
+import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS } from '../src/story.js';
+import { createBase, build, tick, upgrade, assign, canWork, TYPES, capacity } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [] };
 const T0 = 1_000_000;
@@ -65,7 +65,11 @@ test('jedes Kapitel ist mit den Regeln des Spiels erreichbar', () => {
     if (s.complete) { claim(st, base); continue; }
     const g = s.goals[s.current];
     rich(base);
+    if (st.ch >= MOUTHS) base.people = peopleAt(st.ch);
     if (g.event) event(st, g.event);
+    else if (g.workers) { const b = base.buildings.find(b => canWork(b) && (b.workers ?? 0) < 2); const r = assign(base, b.id, 1); assert.ok(r.ok, r.why); }
+    else if (g.beds) { const u = base.buildings.find(b => b.type === 'unterkunft'); assert.ok(upgrade(base, u.id, t).ok); }
+    else if (g.fed) { const r = build(base, 'garten', ...spot(), 0, { r: 9, blocked: [] }, t); assert.ok(r.ok, r.why); }
     else if (g.kills) kill(st);
     else if (g.loots) loot(st);
     else if (g.has) base.res[g.has] = g.n;
@@ -128,4 +132,26 @@ test('Kapitel 6: Kisten zählen pro Kapitel, Pfeil-Ziele zeigen auf Turm oder Zu
   claim(st, base);
   assert.equal(st.loots, 0);                                     // neues Kapitel: Zähler von vorn
   assert.equal(loadStory(saveStory({ ...st, loots: 2 })).loots, 2);
+});
+
+test('Kapitel 7: neun Überlebende, Betten, Arbeiter, genug zu essen', () => {
+  const ch = CHAPTERS.findIndex(c => c.id === 'maeuler');
+  assert.equal(ch, MOUTHS);
+  assert.equal(peopleAt(ch), 9);
+  const st = createStory(); st.ch = ch; st.introSeen = true;
+  const base = rich(createBase(T0));
+  const wide = { r: 9, blocked: [] };
+  for (const [type, x] of [['unterkunft', -3], ['garten', -1.5], ['brunnen', 0.5], ['holz', 2]]) { const r = build(base, type, x, 2.5, 0, wide, T0); assert.ok(r.ok, type + ': ' + r.why); tick(base, T0 + 1e9); }
+  rich(base); base.people = 9;
+  let s = status(st, base);
+  assert.deepEqual(s.goals.map(g => g.done), [false, false, false]);   // 6 Betten, niemand arbeitet, Garten reicht nicht
+  assert.ok(upgrade(base, base.buildings[0].id, T0 + 1e9).ok); tick(base, T0 + 2e9); rich(base);   // HQ 2, sonst keine Stufe 2
+  assert.ok(upgrade(base, base.buildings.find(b => b.type === 'unterkunft').id, T0 + 2e9).ok); tick(base, T0 + 3e9);
+  rich(base);
+  for (const b of base.buildings.filter(b => b.type !== 'garten' && canWork(b))) { assign(base, b.id, 1); assign(base, b.id, 1); }
+  s = status(st, base);
+  assert.ok(s.goals[0].done && s.goals[1].done);
+  assert.equal(s.goals[2].done, false);                              // ein Garten ohne Arbeiter: 4/min, gegessen wird 4,5/min
+  assign(base, base.buildings.find(b => b.type === 'garten').id, 1);
+  assert.ok(status(st, base).goals[2].done);                         // mit einem Arbeiter: 5/min
 });

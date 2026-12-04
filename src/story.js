@@ -2,7 +2,7 @@
 // Ziele (bauen, ausbauen …), eine Belohnung und eine Erzählung am Ende. Kapitel 1 ist das Tutorial:
 // Lena führt Schritt für Schritt durch die ersten Handgriffe.
 // Reine Logik ohne Three.js/Browser → mit `node --test` prüfbar. Die Anzeige steckt in storyui.js.
-import { TYPES, capacity, hqLevel } from './base.js';
+import { TYPES, capacity, hqLevel, beds, assigned, rates, hungry } from './base.js';
 
 // Ziel-Arten:
 //   { event: 'moved' }                 etwas ist passiert (gelaufen, Menü geöffnet, Gebäude gewählt …)
@@ -12,6 +12,9 @@ import { TYPES, capacity, hqLevel } from './base.js';
 //   { has: 'holz', n: 500 }            so viel von einem Rohstoff im Lager
 //   { kills: 3 }                       so viele Infizierte besiegt (seit Beginn des Kapitels)
 //   { loots: 3 }                       so viele Kisten durchsucht (seit Beginn des Kapitels)
+//   { beds: 9 }                        so viele Betten (Lagerfeuer + Unterkünfte)
+//   { workers: 4 }                     so viele Überlebende arbeiten in Gebäuden
+//   { fed: true }                      es wächst mindestens so viel Nahrung und Wasser nach, wie gegessen wird
 //   to: 'turm' | 'camp'                (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
 export const CHAPTERS = [
   {
@@ -62,7 +65,7 @@ export const CHAPTERS = [
     ],
   },
   {
-    id: 'stimmen', title: 'Stimmen im Wald', who: 'Lena',
+    id: 'stimmen', title: 'Stimmen im Wald', who: 'Lena', joins: 3,
     intro: [
       'Am Morgen stehen drei Fremde am Tor: eine Mutter mit Sohn und ein Mann mit verbundenem Arm. Sie haben euer Feuer gesehen.',
       'Lena: „Wir können sie nicht wegschicken. Aber wir brauchen Betten – und der Arm muss versorgt werden, sonst entzündet er sich.“',
@@ -114,7 +117,7 @@ export const CHAPTERS = [
     ],
   },
   {
-    id: 'wasserturm', title: 'Der Wasserturm', who: 'Emil',
+    id: 'wasserturm', title: 'Der Wasserturm', who: 'Emil', joins: 3,
     intro: [
       'Emil breitet eine zerknitterte Stadtkarte auf dem Tisch aus. „Der Wasserturm steht im Norden von Velden. Wer dort SOS funkt, hat Strom – und vielleicht Vorräte.“',
       'Kurt brummt: „Der Weg führt mitten durch die Stadt. In den Gassen und neben den Autowracks liegen noch Kisten. Nimm mit, was du tragen kannst.“',
@@ -130,10 +133,34 @@ export const CHAPTERS = [
     outro: [
       'Olga Petrov weint, als sie das Lagerfeuer sieht. Seit sechs Wochen hat sie mit ihrem Vater Viktor und ihrer Tochter Sascha auf dem Wasserturm ausgeharrt – mit einer Autobatterie, einer Taschenlampe und Regenwasser.',
       'Viktor war Ingenieur im Wasserwerk von Velden. Als Lena fragt, wie das Fieber anfing, wird er still. „Darüber reden wir später“, sagt er nur.',
-      'Fortsetzung folgt: Mit den Petrovs seid ihr jetzt zehn. Jeder braucht Essen, Wasser und ein Bett …',
+      'Mit den Petrovs seid ihr jetzt neun. Jeder braucht Essen, Wasser und ein Bett …',
+    ],
+  },
+  {
+    id: 'maeuler', title: 'Mehr Mäuler', who: 'Lena',
+    intro: [
+      'Neun Menschen leben jetzt in der Zuflucht. Abends am Feuer rechnet Lena nach und wird blass: „Jeder von uns isst und trinkt, jeden Tag. Wenn nicht mehr nachwächst, sind unsere Vorräte bald weg.“',
+      'Kurt zuckt mit den Schultern: „Dafür haben wir jetzt mehr Hände. Wer ein Bett hat, kann arbeiten. Schick die Leute in die Hütten und Gärten, dann geht alles schneller.“',
+      'Oben bei 🥫 und 💧 siehst du ab jetzt, wie viel pro Minute übrig bleibt – oder fehlt.',
+    ],
+    goals: [
+      { beds: 9, text: 'Betten für alle neun', tip: 'Am Lagerfeuer schlafen 3, jede Unterkunft hat pro Stufe 3 Betten. Baue eine zweite Unterkunft oder verbessere die erste.' },
+      { workers: 4, text: 'Teile 4 Arbeiter ein', tip: 'Stell dich vor eine Holzfällerhütte, einen Garten oder den Brunnen und tippe auf ＋. Jeder Arbeiter macht das Gebäude ein Viertel schneller, höchstens 2 pro Gebäude.' },
+      { fed: true, text: 'Genug Essen und Wasser für alle', tip: 'Steht neben 🥫 oder 💧 eine rote Zahl, verbraucht ihr mehr, als nachkommt. Baue Gärten, schick Arbeiter hinein oder verbessere den Brunnen. Sind die Vorräte leer, arbeitet niemand mehr.' },
+    ],
+    reward: { holz: 150, stein: 100, nahrung: 100 },
+    outro: [
+      'Zum ersten Mal seit dem Fieber gibt es genug für alle. Sascha hilft Kurt im Garten, Viktor und Emil reparieren die Pumpe am Brunnen. Abends wird am Feuer sogar gelacht.',
+      'Nur Kurt ist unruhig. Jede Nacht steht er auf dem Wachturm und starrt Richtung Stadt. „Es sind zu viele geworden“, sagt er leise. „Und sie kommen näher.“',
+      'Fortsetzung folgt: Die lange Nacht …',
     ],
   },
 ];
+
+// So viele Überlebende leben in der Zuflucht, wenn Kapitel ch beginnt (du, Lena, Kurt + wer dazukam)
+export const peopleAt = ch => 3 + CHAPTERS.slice(0, ch).reduce((n, c) => n + (c.joins ?? 0), 0);
+// Ab diesem Kapitel essen, trinken und arbeiten die Überlebenden (vorher kümmert sich die Story nicht darum)
+export const MOUTHS = CHAPTERS.findIndex(c => c.id === 'maeuler');
 
 export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false, kills: 0, loots: 0 });
 
@@ -146,6 +173,9 @@ export function goalDone(g, base, seen = [], kills = 0, loots = 0) {
   if (g.build) return base.buildings.filter(b => b.type === g.build && b.level >= (g.level ?? 1)).length >= (g.n ?? 1);
   if (g.hq) return hqLevel(base) >= g.hq;
   if (g.has) return (base.res[g.has] ?? 0) >= g.n;
+  if (g.beds) return beds(base) >= g.beds;
+  if (g.workers) return assigned(base) >= g.workers;
+  if (g.fed) { const r = rates(base); return !hungry(base) && r.nahrung >= 0 && r.wasser >= 0; }
   return false;
 }
 

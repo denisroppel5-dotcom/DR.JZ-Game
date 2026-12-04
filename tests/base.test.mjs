@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBase, build, upgrade, tick, cost, buildSeconds, fits, footprint, hqLevel, maxCount, save, load, progress, formatTime, BUILDERS, START_RESOURCES } from '../src/base.js';
+import { createBase, build, upgrade, tick, cost, buildSeconds, fits, footprint, hqLevel, maxCount, save, load, progress, formatTime, BUILDERS, START_RESOURCES, advance, production, rates, capacity } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [{ x: 0, z: 0, r: 0.5 }] }; // Lagerfeuer in der Mitte
 const T0 = 1_000_000;
@@ -40,8 +40,8 @@ test('nur 2 Baustellen gleichzeitig, Rohstoffe reichen nicht ewig', () => {
   assert.ok(build(s, 'garten', -2, -1, 0, AREA, T0).ok);
   assert.equal(BUILDERS, 2);
   assert.match(build(s, 'unterkunft', 1, -2.5, 0, AREA, T0).why, /Bautrupps/);
-  s.res.holz = 0;
   tick(s, T0 + 1e9);
+  s.res.holz = 0;
   assert.match(build(s, 'unterkunft', 1, -2.5, 0, AREA, T0).why, /Rohstoffe/);
 });
 
@@ -71,12 +71,43 @@ test('einzigartige Gebäude nur einmal', () => {
 test('Speichern und Laden; Bauten werden fertig, während das Spiel zu ist', () => {
   const s = createBase(T0);
   build(s, 'holz', -2, 1, 0, AREA, T0);
-  const back = load(save(s), T0 + 1e9);
+  const { state: back, away } = load(save(s), T0 + 60_000);
   assert.equal(back.buildings.length, 2);
   assert.equal(back.buildings[1].level, 1);
-  assert.equal(back.res.holz, s.res.holz);
+  assert.equal(away.done.length, 1);
+  assert.equal(away.ms, 60_000);
   assert.equal(load('kaputt'), null);
   assert.equal(load('{"v":1,"buildings":[]}'), null);
+});
+
+test('fertige Gebäude produzieren Rohstoffe, Baustellen nicht', () => {
+  const s = createBase(T0);
+  const b = build(s, 'holz', -2, 1, 0, AREA, T0).building;
+  const holz = s.res.holz, end = b.job.end;
+  advance(s, end - 1);
+  assert.equal(s.res.holz, holz);                                // im Bau: nichts
+  const { gained } = advance(s, end + 10 * 60_000);              // 10 Minuten nach Fertigstellung
+  assert.equal(gained.holz, 10 * production('holz', 1).holz);
+  assert.equal(rates(s).holz, production('holz', 1).holz);
+  assert.ok(production('holz', 2).holz > production('holz', 1).holz);
+  assert.deepEqual(production('hq', 3), {});
+});
+
+test('Gebäude, das während der Abwesenheit fertig wird, produziert erst ab dann', () => {
+  const s = createBase(T0);
+  const b = build(s, 'brunnen', -2, 1, 0, AREA, T0).building;
+  const wasser = s.res.wasser, end = b.job.end;
+  const { state, away } = load(save(s), end + 5 * 60_000);
+  assert.equal(Math.floor(state.res.wasser) - wasser, 5 * production('brunnen', 1).wasser);
+  assert.equal(away.gained.wasser, 5 * production('brunnen', 1).wasser);
+});
+
+test('Lager ist begrenzt und wächst mit dem Hauptquartier', () => {
+  const s = createBase(T0);
+  build(s, 'holz', -2, 1, 0, AREA, T0);
+  advance(s, T0 + 30 * 24 * 3600e3);                              // ein Monat weg
+  assert.equal(s.res.holz, capacity(s, 'holz'));
+  assert.ok(capacity(s, 'holz', 2) > capacity(s, 'holz', 1));
 });
 
 test('Zeitanzeige', () => {

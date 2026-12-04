@@ -29,8 +29,15 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - 🔨 antippen, Gebäude wählen. Die Vorschau steht vor der Spielfigur und wandert beim Laufen mit: **grün** = passt, **rot** = passt nicht.
 - Bauen kostet Rohstoffe (🪵 Holz, 🔩 Schrott, 🥫 Nahrung, 💧 Wasser, 💊 Medizin) und dauert. Es gibt **2 Bautrupps**, also höchstens 2 Baustellen gleichzeitig.
 - Steht man vor einem fertigen Gebäude, kann man es **verbessern** (bis Stufe 5). Kein Gebäude kann höher sein als das **Hauptquartier**; mit jeder HQ-Stufe darf man auch mehr Hütten, Gärten usw. bauen.
-- Der Bau-Stand wird im Browser gespeichert und läuft mit echter Uhrzeit weiter.
-- Rohstoffe gibt es vorerst nur als Startvorrat – Nachschub kommt mit Etappe 3.
+
+## Rohstoffe & Offline (Etappe 3)
+
+- Fertige Gebäude **produzieren** jede Minute Rohstoffe – auch wenn das Spiel zu ist:
+  Holzfällerhütte 🪵, Schrottplatz 🔩, Gemüsegarten 🥫, Brunnen 💧, Krankenstation 💊. Jede Stufe liefert 1,5× so viel.
+- Oben rechts steht unter jedem Rohstoff, wie viel pro Minute dazukommt. Über den Gebäuden steigt ab und zu „+4 🪵“ auf.
+- Das **Lager** ist begrenzt (anfangs 1000 Holz/Schrott, 600 Nahrung/Wasser, 150 Medizin) und wächst mit dem Hauptquartier. Ist ein Rohstoff voll, wird er orange und es kommt nichts mehr dazu. Antippen zeigt alle Lager-Grenzen.
+- Beim nächsten Öffnen zeigt **„Willkommen zurück!“**, wie lange man weg war, was dazugekommen ist und was fertig gebaut wurde – auch wenn die App am Handy nur im Hintergrund war.
+- Gespeichert wird im Browser (alle 5 Sekunden und beim Schließen). Achtung: Browserdaten löschen = Spielstand weg.
 
 Zum Testen: `?schnell` = zehnmal so schnell bauen, `?neu` = Spielstand löschen, `?debug` = Zeichenaufrufe/FPS anzeigen.
 
@@ -40,7 +47,7 @@ Zum Testen: `?schnell` = zehnmal so schnell bauen, `?neu` = Spielstand löschen,
 npm test
 ```
 
-Prüft, dass die Bau-Regeln stimmen (Kosten, Bauzeit, Platz, Stufen, Speichern), die Straßen nahtlos zusammenpassen, es alle Haustypen gibt, die Orte im Wald weit auseinanderliegen und die Karte für alle gleich aussieht.
+Prüft, dass die Bau-Regeln stimmen (Kosten, Bauzeit, Platz, Stufen, Speichern), Rohstoffe richtig wachsen (auch offline, mit Lager-Grenze), die Straßen nahtlos zusammenpassen, es alle Haustypen gibt, die Orte im Wald weit auseinanderliegen und die Karte für alle gleich aussieht.
 
 Tipp: Mit `index.html?cam=14,14,8` startet die Spielfigur an einer bestimmten Stelle (x, z, Kamera-Abstand).
 
@@ -53,9 +60,9 @@ Tipp: Mit `index.html?cam=14,14,8` startet die Spielfigur an einer bestimmten St
 | `src/assets.js` | Lädt die Quaternius-Modelle (Bäume, Requisiten, Autos, Figur) und ordnet die Texturen zu |
 | `src/controls.js` | Steuerung: Daumen-Stick, Zoomen/Drehen, Tastatur; Kamera folgt der Figur |
 | `src/player.js` | Spielfigur mit Laufanimation |
-| `src/base.js` | Bau-Regeln: Gebäude, Kosten, Bauzeiten, Stufen, Platz, Speichern – ohne 3D, testbar |
+| `src/base.js` | Regeln: Gebäude, Kosten, Bauzeiten, Stufen, Platz, Produktion, Lager, Speichern – ohne 3D, testbar |
 | `src/base3d.js` | Aussehen der baubaren Gebäude, Gerüste, grüne/rote Vorschau |
-| `src/building.js` | Bau-Menü, Platzieren, Verbessern, Bau-Timer im Spiel |
+| `src/building.js` | Bau-Menü, Platzieren, Verbessern, Bau-Timer, Rohstoffleiste, „Willkommen zurück“ |
 | `src/zombies.js` | Zombies: schlurfen umher, folgen dir, wenn du ihnen zu nahe kommst |
 | `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |
 | `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen, Gebäude, Orte im Wald) – ohne 3D, testbar |

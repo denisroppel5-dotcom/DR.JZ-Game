@@ -66,12 +66,21 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .tag{position:absolute;left:0;top:0;background:rgba(20,22,20,.85);padding:3px 8px 5px;border-radius:8px;font-size:12px;white-space:nowrap}
 .tag i{display:block;height:4px;margin-top:3px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}.tag i b{display:block;height:100%;background:var(--ember)}
 @media (max-width:560px){.ninfo small{display:none}.res span{padding:3px 7px;font-size:12px}}
+.res span{cursor:pointer}.res small{display:block;font-size:10px;line-height:1;opacity:.7;text-align:center;margin-top:1px}
+.res span.full{background:rgba(160,80,20,.85)}
+.card strong{color:#9fdc8a;font-weight:600}
+.pop{position:absolute;transform:translate(-50%,-100%);font-weight:800;font-size:15px;color:#fff3c4;text-shadow:0 1px 4px #000;animation:rise 1.6s ease-out forwards}
+@keyframes rise{from{opacity:0;margin-top:6px}15%{opacity:1}to{opacity:0;margin-top:-46px}}
+.welcome{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,calc(100% - 32px));background:rgba(22,24,22,.95);border-radius:16px;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.6);z-index:5}
+.welcome.off{display:none}.welcome b{font-size:20px}.welcome p{margin:8px 0;font-size:14px;opacity:.9}.welcome .warn{color:#ffb36b}
+.welcome .got{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.welcome .got span{background:rgba(255,255,255,.08);padding:5px 10px;border-radius:999px;font-weight:700}
+.welcome button{width:100%;margin-top:8px;padding:12px;border-radius:12px;background:var(--ember);color:#2a1608;font-weight:700}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 2 · Bauen</span></div>
+<div class="top"><b>Zuflucht</b><span>Etappe 3 · Rohstoffe</span></div>
 <div id="hint">Ziehen: laufen · 🔨 unten rechts: bauen</div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>

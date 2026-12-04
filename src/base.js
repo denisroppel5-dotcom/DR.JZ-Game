@@ -1,6 +1,6 @@
-// Etappe 2 – Bauen: Regeln für Gebäude in der Zuflucht (Kosten, Bauzeit, Stufen, Platz).
-// Reine Logik ohne Three.js → mit `node --test` prüfbar. Zeiten sind echte Uhrzeiten (ms),
-// damit Bauten später auch weiterlaufen, während das Spiel geschlossen ist.
+// Etappe 2 + 3 – Regeln für die Zuflucht: Gebäude (Kosten, Bauzeit, Stufen, Platz),
+// Rohstoff-Produktion und Lager. Reine Logik ohne Three.js → mit `node --test` prüfbar.
+// Zeiten sind echte Uhrzeiten (ms): Bauten und Produktion laufen weiter, während das Spiel zu ist.
 
 export const RESOURCES = [
   { id: 'holz', name: 'Holz', icon: '🪵' },
@@ -14,20 +14,23 @@ export const START_RESOURCES = { holz: 400, schrott: 250, nahrung: 150, wasser: 
 export const BUILDERS = 2;          // so viele Baustellen gleichzeitig
 export const MAX_LEVEL = 5;
 
+// Lager: so viel passt von jedem Rohstoff hinein (bei Hauptquartier Stufe 1, wächst mit jeder Stufe)
+export const STORAGE = { holz: 1000, schrott: 1000, nahrung: 600, wasser: 600, medizin: 150 };
+
 // size = Grundfläche [Breite, Tiefe] in Spieleinheiten (1 ≈ 7 m), unique = nur einmal baubar
-// base = Kosten für Stufe 1, secs = Bauzeit für Stufe 1
+// base = Kosten für Stufe 1, secs = Bauzeit für Stufe 1, makes = Produktion pro Minute auf Stufe 1
 export const TYPES = {
   hq:        { name: 'Hauptquartier',  icon: '🏚️', size: [1.3, 1.1], unique: true, base: { holz: 120, schrott: 80 }, secs: 40,
                info: 'Bestimmt, wie weit alle anderen Gebäude ausgebaut werden können.' },
-  holz:      { name: 'Holzfällerhütte', icon: '🪓', size: [0.9, 0.8], base: { holz: 40, schrott: 10 }, secs: 15,
+  holz:      { name: 'Holzfällerhütte', icon: '🪓', size: [0.9, 0.8], base: { holz: 40, schrott: 10 }, secs: 15, makes: { holz: 6 },
                info: 'Bringt Holz aus dem Wald.' },
-  schrott:   { name: 'Schrottplatz',   icon: '🔧', size: [1.0, 0.9], base: { holz: 50, schrott: 20 }, secs: 20,
+  schrott:   { name: 'Schrottplatz',   icon: '🔧', size: [1.0, 0.9], base: { holz: 50, schrott: 20 }, secs: 20, makes: { schrott: 4 },
                info: 'Sammelt Schrott aus der Stadt.' },
-  garten:    { name: 'Gemüsegarten',   icon: '🥕', size: [1.0, 0.8], base: { holz: 30, wasser: 20 }, secs: 15,
+  garten:    { name: 'Gemüsegarten',   icon: '🥕', size: [1.0, 0.8], base: { holz: 30, wasser: 20 }, secs: 15, makes: { nahrung: 4 },
                info: 'Liefert Nahrung.' },
-  brunnen:   { name: 'Brunnen',        icon: '🪣', size: [0.7, 0.7], unique: true, base: { holz: 30, schrott: 30 }, secs: 20,
+  brunnen:   { name: 'Brunnen',        icon: '🪣', size: [0.7, 0.7], unique: true, base: { holz: 30, schrott: 30 }, secs: 20, makes: { wasser: 6 },
                info: 'Liefert sauberes Wasser.' },
-  sanitaet:  { name: 'Krankenstation', icon: '⛑️', size: [1.0, 0.8], unique: true, base: { holz: 60, schrott: 40, medizin: 10 }, secs: 30,
+  sanitaet:  { name: 'Krankenstation', icon: '⛑️', size: [1.0, 0.8], unique: true, base: { holz: 60, schrott: 40, medizin: 10 }, secs: 30, makes: { medizin: 1 },
                info: 'Heilt Verletzte und stellt Medizin her.' },
   werkstatt: { name: 'Werkstatt',      icon: '🛠️', size: [1.0, 0.9], unique: true, base: { holz: 70, schrott: 60 }, secs: 30,
                info: 'Baut Waffen und Werkzeug.' },
@@ -47,9 +50,25 @@ export function cost(type, level) {
 }
 export const buildSeconds = (type, level) => Math.round(TYPES[type].secs * 1.8 ** (level - 1));
 
+// Produktion pro Minute eines Gebäudes auf einer Stufe (Stufe 0 = noch im Bau → nichts)
+export function production(type, level) {
+  const out = {};
+  if (level < 1) return out;
+  for (const [r, n] of Object.entries(TYPES[type].makes ?? {})) out[r] = Math.round(n * 1.5 ** (level - 1) * 10) / 10;
+  return out;
+}
+// Summe aller Gebäude pro Minute
+export function rates(s) {
+  const out = Object.fromEntries(RESOURCES.map(r => [r.id, 0]));
+  for (const b of s.buildings) for (const [r, n] of Object.entries(production(b.type, b.level))) out[r] += n;
+  return out;
+}
+export const capacity = (s, r, hq = hqLevel(s)) => Math.round(STORAGE[r] * 1.6 ** (hq - 1));
+
 export function createBase(now = Date.now()) {
   return {
     res: { ...START_RESOURCES },
+    last: now,                       // bis wann die Produktion schon gutgeschrieben ist
     nextId: 2,
     buildings: [{ id: 1, type: 'hq', x: 3.0, z: -1.2, rot: 3, level: 1, job: null, built: now }],
   };
@@ -123,12 +142,37 @@ export function upgrade(s, id, now = Date.now(), speed = 1) {
   return { ok: true, building: b };
 }
 
-// Schließt fertige Baustellen ab. Gibt die fertig gewordenen Gebäude zurück.
-export function tick(s, now = Date.now()) {
-  const done = [];
-  for (const b of s.buildings) if (b.job && now >= b.job.end) { b.level = b.job.to; b.job = null; b.built ??= now; done.push(b); }
-  return done;
+// Rohstoffe für die Zeit von s.last bis t gutschreiben (höchstens bis zum Lager-Limit)
+function produce(s, t) {
+  const min = Math.max(0, t - s.last) / 60000;
+  if (min > 0) {
+    const r = rates(s);
+    for (const k of Object.keys(r)) if (r[k]) {
+      const cap = capacity(s, k);
+      if (s.res[k] < cap) s.res[k] = Math.min(cap, s.res[k] + r[k] * min);
+    }
+  }
+  s.last = Math.max(s.last, t);
 }
+
+// Spielt die Zeit bis `now` durch: Produktion und fertige Baustellen, in der richtigen Reihenfolge
+// (wird eine Hütte fertig, während das Spiel zu ist, produziert sie erst ab diesem Moment).
+// Gibt { done: fertig gewordene Gebäude, gained: dazugekommene Rohstoffe } zurück.
+export function advance(s, now = Date.now()) {
+  const before = { ...s.res }, done = [];
+  const jobs = s.buildings.filter(b => b.job && b.job.end <= now).sort((a, b) => a.job.end - b.job.end);
+  for (const b of jobs) {
+    produce(s, b.job.end);
+    b.level = b.job.to; b.job = null; b.built ??= now;
+    done.push(b);
+  }
+  produce(s, now);
+  const gained = {};
+  for (const k of Object.keys(s.res)) { const d = Math.floor(s.res[k]) - Math.floor(before[k]); if (d > 0) gained[k] = d; }
+  return { done, gained };
+}
+// Kurzform: nur die fertig gewordenen Gebäude
+export const tick = (s, now = Date.now()) => advance(s, now).done;
 
 export const progress = (b, now = Date.now()) => (b.job ? Math.min(1, Math.max(0, (now - b.job.start) / (b.job.end - b.job.start))) : 1);
 
@@ -140,13 +184,16 @@ export function formatTime(sec) {
 }
 
 // Spielstand in Text verwandeln und zurück (Speichern übernimmt main.js)
+// Spielstand in Text verwandeln und zurück (Speichern übernimmt building.js).
+// load() rechnet gleich die Zeit nach, in der das Spiel zu war: { state, away: { ms, done, gained } }
 export const save = s => JSON.stringify({ v: 1, ...s });
 export function load(text, now = Date.now()) {
   try {
     const d = JSON.parse(text);
     if (d?.v !== 1 || !Array.isArray(d.buildings) || !d.buildings.some(b => b.type === 'hq')) return null;
-    const s = { res: { ...START_RESOURCES, ...d.res }, nextId: d.nextId, buildings: d.buildings.filter(b => TYPES[b.type]) };
-    tick(s, now); // was fertig wurde, während das Spiel zu war
-    return s;
+    const s = { res: { ...START_RESOURCES, ...d.res }, last: Math.min(d.last ?? now, now), nextId: d.nextId, buildings: d.buildings.filter(b => TYPES[b.type]) };
+    const ms = now - s.last;
+    const { done, gained } = advance(s, now);
+    return { state: s, away: { ms, done, gained } };
   } catch { return null; }
 }

@@ -1,9 +1,10 @@
-// Etappe 2 – Bauen im Spiel: Bau-Menü, Vorschau beim Platzieren, Verbessern, Baustellen-Anzeige, Speichern.
+// Etappe 2 + 3 – Bauen im Spiel: Bau-Menü, Vorschau beim Platzieren, Verbessern, Baustellen-Anzeige,
+// Rohstoffleiste mit Lager-Limit, "+3 🪵" über produzierenden Gebäuden, Speichern und "Willkommen zurück".
 // Ablauf: "Bauen" antippen → Gebäude wählen → die Vorschau steht vor der Spielfigur und wandert mit ihr →
 // "Hier bauen". Steht man vor einem fertigen Gebäude, erscheint unten "Verbessern".
 import * as THREE from 'three';
 import {
-  RESOURCES, TYPES, MAX_LEVEL, BUILDERS, createBase, build, upgrade, tick, cost, buildSeconds, fits, footprint,
+  RESOURCES, TYPES, MAX_LEVEL, BUILDERS, createBase, build, upgrade, advance, cost, production, rates, capacity, hqLevel, buildSeconds, fits, footprint,
   whyNotBuild, whyNotUpgrade, countOf, maxCount, busyCount, progress, formatTime, save, load,
 } from './base.js';
 import { buildingModel, scaffold, ghostModel } from './base3d.js';
@@ -16,8 +17,13 @@ const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), {
 export function createBuilding({ scene, camera, world, player, area, speed = 1, fresh = false }) {
   // ---------- Spielstand ----------
   if (fresh) localStorage.removeItem(KEY);
-  let state = load(localStorage.getItem(KEY) ?? '') ?? createBase();
+  const loaded = load(localStorage.getItem(KEY) ?? '');
+  const state = loaded?.state ?? createBase();
   const persist = () => { try { localStorage.setItem(KEY, save(state)); } catch { /* privater Modus: dann eben ohne Speichern */ } };
+  // Regelmäßig speichern und beim Schließen/Wegwechseln der App (Handy: Home-Taste)
+  setInterval(persist, 5000);
+  addEventListener('pagehide', persist);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); else catchUp(); });
 
   // ---------- Oberfläche ----------
   const ui = document.body.appendChild(el('div', 'bui'));
@@ -36,10 +42,24 @@ export function createBuilding({ scene, camera, world, player, area, speed = 1, 
     clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.add('off'), 2200);
   }
 
-  function renderRes() {
-    resBar.innerHTML = RESOURCES.map(r => `<span title="${r.name}">${r.icon} <b>${Math.floor(state.res[r.id])}</b></span>`).join('');
+  // Rohstoffleiste: Zahl, darunter klein "+6/min"; orange, wenn das Lager voll ist. Antippen zeigt Details.
+  let resKey = '';
+  function renderRes(force) {
+    const r = rates(state);
+    const key = RESOURCES.map(x => Math.floor(state.res[x.id])).join() + busyCount(state) + hqLevel(state) + Object.values(r).join();
+    if (key === resKey && !force) return;
+    resKey = key;
+    resBar.innerHTML = RESOURCES.map(x => {
+      const n = Math.floor(state.res[x.id]), cap = capacity(state, x.id);
+      return `<span title="${x.name}: ${n} von ${cap}" class="${n >= cap ? 'full' : ''}">${x.icon} <b>${n}</b>${r[x.id] ? `<small>+${fmt(r[x.id])}/min</small>` : ''}</span>`;
+    }).join('');
     crew.textContent = `👷 ${BUILDERS - busyCount(state)}/${BUILDERS} frei`;
   }
+  const fmt = n => (Number.isInteger(n) ? n : n.toFixed(1));
+  resBar.onclick = () => say(RESOURCES.map(x => `${x.icon} ${Math.floor(state.res[x.id])}/${capacity(state, x.id)}`).join('  ') + '  ·  Lager wächst mit dem Hauptquartier');
+
+  // Was ein Gebäude liefert, als kurzer Text, z. B. "+6 🪵/min"
+  const makesText = (type, lv) => Object.entries(production(type, lv)).map(([r, n]) => `+${fmt(n)} ${ICON[r]}/min`).join(' ');
 
   function renderMenu() {
     menu.innerHTML = '<div class="mhead"><b>Bauen</b><button class="x" aria-label="Schließen">✕</button></div>';
@@ -47,7 +67,7 @@ export function createBuilding({ scene, camera, world, player, area, speed = 1, 
     for (const [id, t] of Object.entries(TYPES)) {
       const why = whyNotBuild(state, id);
       const card = grid.appendChild(el('button', 'card' + (why ? ' no' : ''),
-        `<i>${t.icon}</i><b>${t.name}</b><small>${t.info}</small>` +
+        `<i>${t.icon}</i><b>${t.name}</b><small>${t.info}${t.makes ? ` <strong>${makesText(id, 1)}</strong>` : ''}</small>` +
         `<em>${costHtml(cost(id, 1), state.res)} <span>⏱ ${formatTime(buildSeconds(id, 1) / speed)}</span></em>` +
         `<u>${why ?? `${countOf(state, id)}/${maxCount(state, id)} gebaut`}</u>`));
       card.onclick = () => (why ? say(why) : startPlacing(id));
@@ -151,15 +171,17 @@ export function createBuilding({ scene, camera, world, player, area, speed = 1, 
     nearId = best?.id ?? null;
     if (!best) { near.classList.add('off'); nearKey = ''; return; }
     const why = whyNotUpgrade(state, best);
-    const key = [best.id, best.level, !!best.job, why, JSON.stringify(state.res)].join('|');
+    const key = [best.id, best.level, !!best.job, why, resKey].join('|');
     if (key !== nearKey) {
       nearKey = key;
       const t = TYPES[best.type];
-      const lvl = best.level ? `Stufe ${best.level}` : 'im Bau';
+      let lvl = best.level ? `Stufe ${best.level}` : 'im Bau';
+      if (t.makes && best.level) lvl += ` · ${makesText(best.type, best.level)}`;
+      if (best.type === 'hq') lvl += ` · Lager ${capacity(state, 'holz')} 🪵`;
       let action;
       if (best.job) action = `<span class="busy">🔨 wird gebaut</span>`;
       else if (best.level >= MAX_LEVEL) action = `<span class="busy">★ höchste Stufe</span>`;
-      else action = `<button class="up"${why ? ' disabled' : ''}>⬆ Stufe ${best.level + 1}<small>${costHtml(cost(best.type, best.level + 1), state.res)} · ⏱ ${formatTime(buildSeconds(best.type, best.level + 1) / speed)}</small></button>`;
+      else action = `<button class="up"${why ? ' disabled' : ''}>⬆ Stufe ${best.level + 1}${t.makes ? `<small>dann ${makesText(best.type, best.level + 1)}</small>` : ''}<small>${costHtml(cost(best.type, best.level + 1), state.res)} · ⏱ ${formatTime(buildSeconds(best.type, best.level + 1) / speed)}</small></button>`;
       near.innerHTML = `<div class="ninfo"><b>${t.icon} ${t.name}</b><span>${lvl}<small> · ${t.info}</small></span>${why && !best.job && best.level < MAX_LEVEL ? `<em>${why}</em>` : ''}</div>${action}`;
       const up = near.querySelector('.up');
       if (up) up.onclick = doUpgrade;
@@ -178,23 +200,74 @@ export function createBuilding({ scene, camera, world, player, area, speed = 1, 
   addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
     if (k === 'b') (menu.classList.contains('off') && !placing ? openMenu() : (closeMenu(), cancelPlacing()));
-    else if (k === 'escape') { closeMenu(); cancelPlacing(); }
+    else if (k === 'escape') { closeMenu(); cancelPlacing(); welcome.classList.add('off'); }
     else if (k === 'r') rotate();
     else if (k === 'enter' && placing) confirmPlacing();
     else if (k === 'u' && !placing) doUpgrade();
   });
 
-  renderRes();
+  // ---------- "+2 🪵" steigt über produzierenden Gebäuden auf ----------
+  const acc = new Map(); // id → angesammelte Menge seit dem letzten Aufsteigen
+  let lastPop = Date.now();
+  function pops() {
+    const now = Date.now(), dt = Math.min(5, (now - lastPop) / 1000); lastPop = now; // echte Zeit, wie die Produktion
+    for (const b of state.buildings) {
+      const prod = Object.entries(production(b.type, b.level))[0];
+      if (!prod) continue;
+      const [r, perMin] = prod;
+      if (state.res[r] >= capacity(state, r)) { acc.set(b.id, 0); continue; } // Lager voll: nichts kommt dazu
+      const a = (acc.get(b.id) ?? Math.random() * perMin / 3) + perMin * dt / 60;
+      if (a < Math.max(1, perMin / 3)) { acc.set(b.id, a); continue; }   // etwa alle 20 Sekunden
+      acc.set(b.id, a - Math.floor(a));
+      V.set(b.x, 0.6, b.z).project(camera);
+      if (V.z > 1 || Math.abs(V.x) > 1 || Math.abs(V.y) > 1) continue;
+      const p = labels.appendChild(el('div', 'pop', `+${Math.floor(a)} ${ICON[r]}`));
+      p.style.left = (V.x + 1) / 2 * innerWidth + 'px'; p.style.top = (1 - V.y) / 2 * innerHeight + 'px';
+      setTimeout(() => p.remove(), 1600);
+    }
+  }
+
+  // ---------- Willkommen zurück: was passiert ist, während das Spiel zu war ----------
+  const welcome = ui.appendChild(el('div', 'welcome off'));
+  function showAway({ ms, done, gained }) {
+    if (ms < 60_000 || (!done.length && !Object.keys(gained).length)) return;
+    const h = Math.floor(ms / 3600e3), m = Math.floor((ms % 3600e3) / 60000);
+    const away = h >= 24 ? `${Math.floor(h / 24)} Tag${h >= 48 ? 'e' : ''}` : h ? `${h} h ${m} min` : `${m} min`;
+    const got = RESOURCES.filter(r => gained[r.id]).map(r => `<span>${r.icon} +${gained[r.id]}</span>`).join('');
+    const full = RESOURCES.filter(r => gained[r.id] && state.res[r.id] >= capacity(state, r.id)).map(r => r.icon).join(' ');
+    welcome.innerHTML = `<b>Willkommen zurück!</b><p>Du warst ${away} weg. In der Zuflucht ist einiges passiert:</p>` +
+      (got ? `<div class="got">${got}</div>` : '') +
+      (done.length ? `<p>Fertig gebaut: ${done.map(b => `${TYPES[b.type].icon} ${TYPES[b.type].name} (Stufe ${b.level})`).join(', ')}</p>` : '') +
+      (full ? `<p class="warn">Lager voll: ${full} – Hauptquartier ausbauen, damit mehr hineinpasst.</p>` : '') +
+      '<button>Weiter</button>';
+    welcome.querySelector('button').onclick = () => welcome.classList.add('off');
+    welcome.classList.remove('off');
+  }
+  // Auch wenn die App nur im Hintergrund war (Handy), danach nachrechnen und zusammenfassen
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); });
+  function catchUp() {
+    const now = Date.now(), ms = hiddenAt ? now - hiddenAt : 0;
+    const { done, gained } = advance(state, now);
+    persist(); renderRes(true);
+    showAway({ ms, done, gained });
+  }
+
+  renderRes(true);
   for (const b of state.buildings) sync(b, Date.now());
+  if (loaded) showAway(loaded.away);
+  persist();
 
   return {
     get state() { return state; },
     get placing() { return placing; },
     update() {
       const now = Date.now();
-      const done = tick(state, now);
+      const { done } = advance(state, now);
       for (const b of done) say(`${TYPES[b.type].icon} ${TYPES[b.type].name} ist fertig – Stufe ${b.level}`);
-      if (done.length) { persist(); renderRes(); if (!menu.classList.contains('off')) renderMenu(); }
+      if (done.length) { persist(); renderRes(true); if (!menu.classList.contains('off')) renderMenu(); }
+      renderRes();
+      pops();
       for (const b of state.buildings) sync(b, now);
       placeLabels(now);
       if (placing) updatePlacing();

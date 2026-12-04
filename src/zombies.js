@@ -84,7 +84,10 @@ function shamble(model, rand) {
 }
 
 // human: Spielfigur-Modell (eigene Ladung, nicht die der Spielfigur)
-export async function createZombies(scene, world, groundY, human, spots, rand) {
+// horde = so viele zusätzliche Infizierte für Horden-Angriffe (Kapitel 8). Sie warten unsichtbar,
+// bis summon() sie an den Stadtrand stellt; von dort marschieren sie auf die Zuflucht zu.
+export async function createZombies(scene, world, groundY, human, spots, rand, { horde = 0, camp = { x: 0, z: 0, r: 5 }, wallEvery = 1.5 } = {}) {
+  spots = [...spots, ...Array.from({ length: horde }, () => [0, -200])];
   const pick = a => a[Math.floor(rand(0, a.length))];
   let mat; human.scene.traverse(o => { if (o.isSkinnedMesh) mat = o.material; });
   // Jede Kleidung zweimal mit anderer Haut und anderen Haaren
@@ -130,6 +133,20 @@ export async function createZombies(scene, world, groundY, human, spots, rand) {
       get x() { return root.position.x; }, get z() { return root.position.z; },
     };
   });
+  // Die letzten `horde` Zombies gehören zur Horde und schlafen erst einmal
+  for (const z of list.slice(list.length - horde)) { z.horde = true; z.off = true; z.root.visible = false; }
+
+  // Schaden an einem Zombie (Schläger oder Wachturm). from = woher der Schlag kommt (für den Rückstoß)
+  function hurt(z, dmg, crit, fromX, fromZ, knock = PLAYER.knock) {
+    z.hp -= dmg; z.flash = 1; z.angry = 8; z.stun = ZOMBIE.stun * (crit ? 1.6 : 1);
+    z.attack = 'rest'; z.t = ZOMBIE.cooldown * 0.4;              // Treffer unterbricht das Ausholen
+    const dx = z.x - fromX, dz = z.z - fromZ, d = Math.hypot(dx, dz) || 1, k = knock * (crit ? 1.5 : 1) / ZOMBIE.stun;
+    z.kx = dx / d * k; z.kz = dz / d * k;                        // Rückstoß
+    const killed = z.hp <= 0;
+    if (killed) { z.dead = true; z.deadT = 0; z.death.reset().play(); z.punch.stop(); z.flinch.stop(); }
+    else { z.flinchT = 0; z.flinch.reset().play(); }
+    return killed;
+  }
 
   function reset(z) {
     z.dead = false; z.hp = z.maxHp; z.deadT = 0; z.stun = 0; z.angry = 0; z.attack = 'idle'; z.t = 0;
@@ -147,22 +164,31 @@ export async function createZombies(scene, world, groundY, human, spots, rand) {
       for (const z of list) {
         if (z.dead || !inSwing(px, pz, facing, z.x, z.z)) continue;
         const { dmg, crit } = swingDamage();
-        z.hp -= dmg; z.flash = 1; z.angry = 8; z.stun = ZOMBIE.stun * (crit ? 1.6 : 1);
-        z.attack = 'rest'; z.t = ZOMBIE.cooldown * 0.4;              // Treffer unterbricht das Ausholen
-        const dx = z.x - px, dz = z.z - pz, d = Math.hypot(dx, dz) || 1, k = PLAYER.knock * (crit ? 1.5 : 1) / ZOMBIE.stun;
-        z.kx = dx / d * k; z.kz = dz / d * k;                        // Rückstoß
-        const killed = z.hp <= 0;
-        if (killed) { z.dead = true; z.deadT = 0; z.death.reset().play(); z.punch.stop(); z.flinch.stop(); }
-        else { z.flinchT = 0; z.flinch.reset().play(); }
+        const killed = hurt(z, dmg, crit, px, pz);
         hits.push({ x: z.x, z: z.z, dmg, crit, killed, zombie: z });
       }
       return hits;
     },
     // Alle Zombies wieder ruhig (nach einer Niederlage)
     calm() { for (const z of list) { z.angry = 0; z.attack = 'idle'; } },
+    // Wachturm trifft einen Zombie (kleiner Rückstoß weg vom Turm). Gibt true zurück, wenn er fällt.
+    shoot(z, dmg, fromX, fromZ) { return hurt(z, dmg, false, fromX, fromZ, 0.08); },
+    // Ein schlafender Horden-Zombie erscheint bei (x, z) und marschiert auf die Zuflucht zu
+    summon(x, z0) {
+      const z = list.find(q => q.horde && q.off) ?? list.find(q => q.horde && q.dead && q.deadT > 3); // notfalls einen Gefallenen wiederverwenden
+      if (!z) return null;
+      reset(z); z.off = false; z.home = [x, z0]; z.root.position.set(x, groundY(x, z0), z0);
+      z.march = true; z.siege = false; z.wallT = rand(0, 1); z.stuck = 0; z.detour = 0;
+      z.root.rotation.y = Math.atan2(camp.x - x, camp.z - z0); z.root.visible = true;
+      return z;
+    },
+    // Alle Horden-Zombies verschwinden (Morgengrauen oder Durchbruch)
+    dismiss() { for (const z of list) if (z.horde) { z.off = true; z.march = false; z.siege = false; z.root.visible = false; } },
     // alive = Spielfigur kann angegriffen werden; bite(schaden, zombie) wird bei einem Treffer aufgerufen
-    update(dt, player, alive = true, bite = () => {}) {
+    // wallHit(zombie) wird aufgerufen, wenn ein Horden-Zombie auf die Palisade einschlägt
+    update(dt, player, alive = true, bite = () => {}, wallHit = () => {}) {
       for (const z of list) {
+        if (z.off) continue;
         const p = z.root.position, dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz);
         z.baseY ??= z.model.position.y;
         // Aufblitzen nach einem Treffer
@@ -172,12 +198,13 @@ export async function createZombies(scene, world, groundY, human, spots, rand) {
           z.deadT += dt;
           if (z.deadT > 6) z.model.position.y = z.baseY - Math.min(0.3, (z.deadT - 6) * 0.08);
           z.root.visible = z.deadT < 10 && d < NEAR + 4;
-          if (z.deadT > ZOMBIE.respawn && Math.hypot(player.x - z.home[0], player.z - z.home[1]) > 8) reset(z);
+          if (z.horde) { if (z.deadT > 10) { z.off = true; z.root.visible = false; } }
+          else if (z.deadT > ZOMBIE.respawn && Math.hypot(player.x - z.home[0], player.z - z.home[1]) > 8) reset(z);
           if (z.root.visible) { z.death.setEffectiveWeight(1); z.walk.setEffectiveWeight(0); z.idle.setEffectiveWeight(0); z.mixer.update(dt); }
           continue;
         }
         z.root.visible = d < NEAR + 4;
-        if (d > NEAR) continue;
+        if (d > NEAR && !z.march) continue;                          // die Horde marschiert auch ungesehen weiter
         z.angry = Math.max(0, z.angry - dt);
         let tx, tz, speed = 0;
         if (z.stun > 0) {                                           // benommen: zurückgestoßen, keine Bewegung
@@ -187,6 +214,20 @@ export async function createZombies(scene, world, groundY, human, spots, rand) {
         } else {
           const hunting = alive && (d < SEE || z.angry > 0);
           if (hunting && d > ZOMBIE.range * 0.8 && z.attack !== 'windup') { tx = player.x; tz = player.z; speed = CHASE; }   // hinterher!
+          else if (!hunting && z.march) {                            // Horde: auf die Zuflucht zu, an der Palisade zuschlagen
+            const cx = camp.x - p.x, cz = camp.z - p.z, cd = Math.hypot(cx, cz);
+            z.siege = cd < camp.r + 0.45;
+            if (z.siege) {
+              tx = camp.x; tz = camp.z;
+              if ((z.wallT -= dt) < 0) { z.wallT = wallEvery; z.punchT = 0; z.punch.reset().play(); wallHit(z); }
+            } else {
+              // Steckt er fest (Haus, Wrack), eine Weile schräg daran vorbei laufen
+              if (z.detour > 0) z.detour -= dt;
+              else if (z.stuck > 1.2) { z.detour = 1.4; z.side = rand(0, 1) < 0.5 ? -1 : 1; z.stuck = 0; }
+              const a = Math.atan2(cx, cz) + (z.detour > 0 ? z.side * 1.1 : 0);
+              tx = p.x + Math.sin(a); tz = p.z + Math.cos(a); speed = WALK * 1.3;
+            }
+          }
           else if (!hunting) {
             z.wait -= dt;
             if (z.wait < 0) { z.goal = [z.home[0] + rand(-1.5, 1.5), z.home[1] + rand(-1.5, 1.5)]; z.wait = rand(4, 10); }
@@ -205,6 +246,7 @@ export async function createZombies(scene, world, groundY, human, spots, rand) {
         }
         if (speed) {
           const [nx, nz] = world.resolve(p.x + Math.sin(z.root.rotation.y) * speed * dt, p.z + Math.cos(z.root.rotation.y) * speed * dt, 0.06);
+          if (z.march) z.stuck = Math.hypot(nx - p.x, nz - p.z) < speed * dt * 0.3 ? z.stuck + dt : Math.max(0, z.stuck - dt);
           p.x = nx; p.z = nz;
         }
         p.y = groundY(p.x, p.z);

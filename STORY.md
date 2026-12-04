@@ -1,7 +1,7 @@
 # Zuflucht – Die Geschichte
 
 Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die Figuren sind und wohin die Reise geht.
-**Spielbar** sind bisher Kapitel 1–7 (Akt I und der Anfang von Akt II). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
+**Spielbar** sind bisher Kapitel 1–8 (Akt I und der Anfang von Akt II). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
 
 ## Die Welt
 
@@ -42,7 +42,7 @@ Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehe
 |---|---|---|---|
 | 6 ✅ | Der Wasserturm *(spielbar)* | Wer hat das SOS gefunkt? Expedition zum Wasserturm im Norden der Stadt. Ziele: 3 Kisten durchsuchen, den Turm erreichen, die Infizierten dort vertreiben, die Familie Petrov zur Zuflucht bringen. Belohnung: 🔩 150, 🥫 100, 💊 15. | Kisten durchsuchen, Pfeil zum Ziel, Begleiter folgen dir (erste Waffe aus der Werkstatt kommt später) |
 | 7 ✅ | Mehr Mäuler *(spielbar)* | Mit den Petrovs sind es neun Leute. Jeder braucht Essen, Wasser, ein Bett. Ziele: Betten für alle neun, 4 Arbeiter einteilen, genug Essen und Wasser für alle. Belohnung: 🪵 150, 🪨 100, 🥫 100. Am Ende ist Kurt unruhig: „Es sind zu viele geworden. Und sie kommen näher.“ | Überlebende als Arbeiter (+25 % pro Arbeiter, höchstens 2 pro Gebäude), Betten, Verbrauch von Nahrung/Wasser, Hunger stoppt die Arbeit |
-| 8 | Die lange Nacht | Kurts Warnung wird wahr: Eine Horde zieht auf die Zuflucht zu. | Tag/Nacht, Horden-Angriff, Wachtürme und Palisade verteidigen |
+| 8 ✅ | Die lange Nacht *(spielbar)* | Kurts Warnung wird wahr: Eine Horde zieht aus der Stadt auf die Zuflucht zu. Ziele: zweiten Wachturm bauen, die Nacht beginnen lassen, 3 Wellen überstehen. Bricht die Palisade, wird geplündert und die Nacht wiederholt. Belohnung: 🔩 150, 💊 20, 🪵 150. Am Ende reicht die Medizin nicht – Viktor kennt eine Apotheke mitten in der Stadt. | Nacht (dunkles Licht), Horde in Wellen, Palisade mit Lebenspunkten, Wachtürme schießen |
 | 9 | Die Apotheke | Lenas Medizin wird knapp. In der Innenstadt gibt es eine Apotheke – mitten im dichtesten Zombie-Gebiet. | Gefährliche Erkundung, Verletzungen, Krankenstation heilt |
 | 10 | Notizen eines Arztes | In der Apotheke liegt ein Notizbuch: Das Fieber begann im Wasserwerk von Velden. | Story-Fund, öffnet Akt III |
 

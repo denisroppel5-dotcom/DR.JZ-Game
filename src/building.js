@@ -86,8 +86,8 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
     }
     menu.querySelector('.x').onclick = closeMenu;
   }
-  const openMenu = () => { cancelPlacing(); renderMenu(); menu.classList.remove('off'); onEvent('menu'); };
-  const closeMenu = () => menu.classList.add('off');
+  const openMenu = () => { cancelPlacing(); renderMenu(); menu.classList.remove('off'); document.body.classList.add('menu-open'); onEvent('menu'); };
+  const closeMenu = () => { menu.classList.add('off'); document.body.classList.remove('menu-open'); }; // solange offen: Ziel-Liste ausblenden (verdeckt sonst das ×)
   buildBtn.onclick = () => (menu.classList.contains('off') ? openMenu() : closeMenu());
 
   // ---------- Platzieren ----------

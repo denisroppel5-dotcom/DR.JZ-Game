@@ -16,8 +16,12 @@ export function createStoryUI({ base, fresh = false }) {
 
   const panel = document.body.appendChild(el('div', 'goals off'));
   const modal = document.body.appendChild(el('div', 'story off'));
-  let collapsed = false, panelKey = '', glowing = null, open = false, check = 0, walked = 0;
-  panel.onclick = () => { collapsed = !collapsed; panelKey = ''; };
+  // Aufgaben: als kleiner Knopf oben links eingeklappt (mehr Platz zum Spielen), Tippen klappt auf und wieder zu.
+  // Im Tutorial (Kapitel 1) anfangs offen, damit Lenas Tipps zu sehen sind. Die eigene Wahl wird gespeichert.
+  const CKEY = 'zuflucht.aufgaben';
+  let collapsed = localStorage.getItem(CKEY) ? localStorage.getItem(CKEY) === 'zu' : st.ch > 0;
+  let panelKey = '', glowing = null, open = false, check = 0, walked = 0, lastGoal = '';
+  panel.onclick = () => { collapsed = !collapsed; panelKey = ''; try { localStorage.setItem(CKEY, collapsed ? 'zu' : 'auf'); } catch { /* egal */ } };
 
   // Erzählung (Anfang oder Ende eines Kapitels) als Fenster
   function show(title, paragraphs, button, extra = '', then) {
@@ -42,8 +46,12 @@ export function createStoryUI({ base, fresh = false }) {
     const list = s.goals.filter(g => !c.tutorial || g === cur)
       .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}${g.kills && !g.done ? ` (${st.kills}/${g.kills})` : ''}${g.loots && !g.done ? ` (${st.loots ?? 0}/${g.loots})` : ''}${g.beds && !g.done ? ` (${beds(base.state)}/${g.beds} 🛏️)` : ''}${g.workers && !g.done ? ` (${assigned(base.state)}/${g.workers} 👥)` : ''}${g.has && !g.done ? ` (${Math.floor(base.state.res[g.has] ?? 0)}/${g.n} ${ICON[g.has]})` : ''}</li>`).join('');
     const tip = cur?.tip ? `<div class="gtip"><b>${c.who}:</b> ${cur.tip}</div>` : '';
-    panel.innerHTML = `<div class="ghead">📖 Kapitel ${st.ch + 1} · ${c.title}<span>${n}/${s.goals.length} ${collapsed ? '▾' : '▴'}</span></div>` +
-      (collapsed ? (cur ? `<ul><li class="now">▸ ${cur.text}</li></ul>` : '') : `<ul>${list}</ul>${tip}`);
+    // Neue Aufgabe, während eingeklappt: Knopf leuchtet kurz auf
+    const goalId = `${st.ch}:${s.current}`;
+    if (goalId !== lastGoal) { if (lastGoal && collapsed) { panel.classList.remove('ping'); void panel.offsetWidth; panel.classList.add('ping'); } lastGoal = goalId; }
+    panel.classList.toggle('mini', collapsed);
+    panel.innerHTML = collapsed ? `<div class="ghead">📖 Aufgaben<span>${n}/${s.goals.length} ▾</span></div>`
+      : `<div class="ghead">📖 Kapitel ${st.ch + 1} · ${c.title}<span>${n}/${s.goals.length} ▴</span></div><ul>${list}</ul>${tip}`;
     panel.classList.remove('off');
   }
 

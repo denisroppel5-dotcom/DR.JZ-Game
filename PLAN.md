@@ -11,6 +11,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Schöne, ruhige Schatten, Wind in den Bäumen, Lagerfeuer, Asche in der Luft
 - [x] Bildrate: Grafikstufe passt sich automatisch an, nur Sichtbares wird gezeichnet
 - [x] Speichern im Browser, „Willkommen zurück“ mit allem, was offline passiert ist
+- [x] Aufgaben als Knopf oben links (antippen klappt auf/zu)
 - [x] Einstellungen ⚙️: Grafik „Qualität“ (hohe Auflösung, 60 FPS) oder „Leistung“ (niedrige Auflösung, 30 FPS)
 - [x] Automatische Tests (`npm test`, 76 Tests)
 

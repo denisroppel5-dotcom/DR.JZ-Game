@@ -1,5 +1,5 @@
 // FPS-Anzeige und automatische Grafikqualität: Das Spiel startet mit hoher Auflösung (bis 2× Pixel).
-// Schafft das Gerät keine 60 Bilder pro Sekunde, werden Auflösung und Schatten gesenkt (bei starkem
+// Schafft das Gerät keine 60 Bilder pro Sekunde, werden erst die Schatten, dann die Auflösung gesenkt (bei starkem
 // Ruckeln gleich zwei Stufen), bis es flüssig läuft. Läuft es lange flüssig, geht es wieder eine Stufe
 // hoch. Die gefundene Stufe wird fürs nächste Mal gespeichert. Bildschirme mit 120/144 Hz werden auf
 // gleichmäßige 60 Bilder begrenzt (ruhiger, und das Handy wird nicht so warm).
@@ -13,13 +13,14 @@ const HIGH = 58;       // darüber (lange genug): Qualität wieder erhöhen
 // Stufe 0 = schönste. pr = Auflösung (Pixel pro Bildschirmpunkt, höchstens so viel wie das Gerät hat)
 export const LEVELS = [
 // Die Schattenart bleibt immer weich: ein Wechsel weich ↔ hart war bei jedem Stufenwechsel als Flackern zu sehen.
-  { name: 'Ultra',   pr: 2,    shadows: true,  soft: true,  map: 2048 },
-  { name: 'Sehr hoch', pr: 1.75, shadows: true, soft: true, map: 2048 },
-  { name: 'Hoch',    pr: 1.5,  shadows: true,  soft: true,  map: 2048 },
-  { name: 'Mittel',  pr: 1.25, shadows: true,  soft: true,  map: 2048 },
-  { name: 'Normal',  pr: 1,    shadows: true,  soft: true,  map: 1024 },
-  { name: 'Niedrig', pr: 0.85, shadows: true,  soft: true,  map: 1024 },
-  { name: 'Minimal', pr: 0.75, shadows: false, soft: true,  map: 1024 },
+  // Erst Schatten sparen, die Auflösung zuletzt: Eine niedrige Auflösung sieht auf dem Handy sofort verschwommen aus.
+  { name: 'Ultra',     pr: 2,    shadows: true,  soft: true, map: 2048 },
+  { name: 'Sehr hoch', pr: 2,    shadows: true,  soft: true, map: 1024 },
+  { name: 'Hoch',      pr: 1.75, shadows: true,  soft: true, map: 1024 },
+  { name: 'Mittel',    pr: 1.5,  shadows: true,  soft: true, map: 1024 },
+  { name: 'Normal',    pr: 1.5,  shadows: false, soft: true, map: 1024 },
+  { name: 'Niedrig',   pr: 1.25, shadows: false, soft: true, map: 1024 },
+  { name: 'Minimal',   pr: 1,    shadows: false, soft: true, map: 1024 },
 ];
 
 // Entscheidet anhand der FPS der letzten Sekunden. st = { level, slow, fast, wait, before, ceiling, locked }
@@ -59,7 +60,7 @@ const PERF_LEVEL = LEVELS.findIndex(l => l.name === 'Niedrig');
 export function createQuality({ renderer, scene, sun, display }) {
   const MKEY = 'zuflucht.modus';
   let mode = MODES[localStorage.getItem(MKEY)] ? localStorage.getItem(MKEY) : 'qualitaet';
-  const KEY = 'zuflucht.grafik2';   // neue Stufen (mit Ultra) → alte Einstellung nicht übernehmen
+  const KEY = 'zuflucht.grafik3';   // neue Stufen (Auflösung zuletzt senken) → alte Einstellung nicht übernehmen
   const saved = Number(localStorage.getItem(KEY));
   // wait 3: die ersten Sekunden nach dem Laden sind immer langsamer (Shader werden gebaut)
   const st = { level: Number.isInteger(saved) && saved >= 0 && saved < LEVELS.length ? saved : 0, slow: 0, fast: 0, wait: 3, before: null, ceiling: 0, locked: false, retry: 30 };

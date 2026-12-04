@@ -18,8 +18,10 @@ function tex(file, srgb = true) {
 
 export const windTime = { value: 0 };
 // Blätter und Gras wiegen sich im Wind (Verschiebung wächst mit der Höhe im Modell)
+// Der Schatten bekommt dieselbe Bewegung (eigenes Tiefen-Material), sonst liegt auf den wiegenden Blättern
+// ein stillstehender Schatten und es flackert.
 function wind(m) {
-  m.onBeforeCompile = sh => {
+  const sway = sh => {
     sh.uniforms.uTime = windTime;
     sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -31,6 +33,10 @@ function wind(m) {
       transformed.x += sin(uTime * 1.3 + base.x * 0.7 + base.y * 0.3) * sway;
       transformed.z += cos(uTime * 1.1 + base.y * 0.6) * sway * 0.6;`);
   };
+  m.onBeforeCompile = sway;
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: m.map, alphaTest: m.alphaTest, side: m.side });
+  depth.onBeforeCompile = sway;
+  m.userData.depth = depth;
   return m;
 }
 

@@ -39,9 +39,17 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - Beim nächsten Öffnen zeigt **„Willkommen zurück!“**, wie lange man weg war, was dazugekommen ist und was fertig gebaut wurde – auch wenn die App am Handy nur im Hintergrund war.
 - Gespeichert wird im Browser (alle 5 Sekunden und beim Schließen). Achtung: Browserdaten löschen = Spielstand weg.
 
+## Story & Tutorial (Etappe 4)
+
+- Beim ersten Start erzählt ein Fenster, wie alles begann. Danach führt **Lena** Schritt für Schritt durch das Spiel: laufen, Bau-Menü öffnen, Holzfällerhütte bauen, Brunnen bauen. Der Knopf, den man als Nächstes drücken soll, leuchtet.
+- Oben links steht das aktuelle **Kapitel** mit seinen Zielen. Antippen klappt die Liste zu oder auf.
+- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–5; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
+- Der Story-Fortschritt wird wie der Spielstand im Browser gespeichert. `?neu` startet beides von vorn.
+
 ## Kamera, Bildrate & Zombies
 
-- **Kamera weicht aus:** Steht ein Gebäude zwischen Kamera und Spielfigur (oder dem Weg vor ihr), dreht sich die Kamera von selbst ein Stück zur Seite oder schaut steiler von oben. Wer selbst dreht (2 Finger / Q, E), hat kurz Vorrang.
+- **Kamera weicht aus:** Steht ein Gebäude zwischen Kamera und Spielfigur (oder dem Weg vor ihr), dreht sich die Kamera von selbst ein Stück zur Seite oder schaut steiler von oben. Die Bewegung läuft wie an einer gedämpften Feder (`src/smooth.js`): sanft anfahren, sanft bremsen, kein Hin-und-her. Kurzes Verdecken (Laterne, Hausecke) wird ignoriert. Wer selbst dreht (2 Finger / Q, E), hat kurz Vorrang.
+- **Schatten:** Der Schattenbereich wird auf ganze Schatten-Pixel gerastert (im Licht-Raum), damit Kanten beim Laufen nicht flackern; Blätter wiegen sich auch im Schatten mit; die Schattenart bleibt in allen Grafikstufen gleich.
 - **FPS-Anzeige** oben links unter dem Titel (grün ≥ 55, gelb ≥ 40, rot darunter). Ziel sind **60 FPS**: Schafft das Gerät das nicht, senkt das Spiel Schritt für Schritt Auflösung und Schatten (Hoch → Mittel → Normal → Niedrig → Minimal) und geht wieder hoch, wenn es lange flüssig läuft. Die Stufe wird gespeichert. Im **Stromsparmodus** begrenzt das iPhone Browser auf 30 FPS – dann senkt das Spiel die Grafik nicht unnötig.
 - **Zombies:** alle sind infizierte Menschen mit demselben Körper wie die Spielfigur. Sie unterscheiden sich nur in Farbe und Kleidung: 14 Outfits (Bauarbeiter, Polizist, Ärztin, Jogger, Soldat, Häftling, Koch …), dazu blasse Haut in mehreren Tönen, verschiedene Haarfarben, manche mit Glatze. Alle haben milchige Augen und schlurfen mit nach vorn gestreckten Armen und schiefem Kopf. Welches Farbfeld welches Kleidungsstück färbt, steht oben in `src/zombies.js` – so lassen sich leicht neue Outfits ergänzen.
 
@@ -80,6 +88,9 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/base3d.js` | Aussehen der baubaren Gebäude, Gerüste, grüne/rote Vorschau |
 | `src/building.js` | Bau-Menü, Platzieren, Verbessern, Bau-Timer, Rohstoffleiste, „Willkommen zurück“ |
 | `src/zombies.js` | Zombies (infizierte Menschen, 14 Outfits): Aussehen, Haltung, schlurfen umher, folgen dir |
+| `src/story.js` | Story: Kapitel, Ziele, Belohnungen – testbar |
+| `src/storyui.js` | Story-Fenster, Ziel-Liste, Lenas Tipps, leuchtende Knöpfe |
+| `src/smooth.js` | Weiche Bewegung ohne Ruck (Kamera) – testbar |
 | `src/quality.js` | FPS-Anzeige und automatische Grafikqualität (Ziel 60 FPS) – testbar |
 | `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |
 | `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen, Gebäude, Orte im Wald) – ohne 3D, testbar |

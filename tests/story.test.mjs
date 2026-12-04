@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CHAPTERS, createStory, status, event, claim, saveStory, loadStory, goalDone } from '../src/story.js';
+import { createBase, build, tick, upgrade, TYPES, capacity } from '../src/base.js';
+
+const AREA = { r: 4.3, blocked: [] };
+const T0 = 1_000_000;
+const rich = s => { s.res = { holz: 900, schrott: 900, nahrung: 500, wasser: 500, medizin: 140 }; return s; };
+
+test('Tutorial: Schritte nacheinander, Ereignisse zählen', () => {
+  const st = createStory(), base = createBase(T0);
+  assert.equal(status(st, base).current, 0);
+  event(st, 'moved');
+  assert.equal(status(st, base).current, 1);
+  assert.equal(event(st, 'moved'), false);                       // zweimal zählt nicht doppelt
+  event(st, 'menu'); event(st, 'pick:holz');
+  assert.equal(status(st, base).current, 3);
+  build(base, 'holz', -2, 1, 0, AREA, T0);
+  assert.equal(status(st, base).current, 4);                     // Bau begonnen, wartet auf Fertigstellung
+  tick(base, T0 + 1e9);
+  assert.equal(status(st, base).current, 5);
+});
+
+test('alter Spielstand: späteres Ziel erfüllt → frühere Tutorial-Schritte gelten als erledigt', () => {
+  const st = createStory(), base = createBase(T0);
+  build(base, 'brunnen', -2, 1, 0, AREA, T0); tick(base, T0 + 1e9);
+  const s = status(st, base);
+  assert.equal(s.current, 7);                                    // nur noch "vor ein Gebäude stellen"
+  assert.ok(s.goals.slice(0, 7).every(g => g.done));
+});
+
+test('Kapitel abschließen gibt die Belohnung (nie über das Lager hinaus) und startet das nächste', () => {
+  const st = createStory(), base = createBase(T0);
+  assert.equal(claim(st, base), null);                           // noch nicht fertig
+  for (const e of ['moved', 'menu', 'pick:holz', 'near']) event(st, e);
+  build(base, 'holz', -2, 1, 0, AREA, T0); build(base, 'brunnen', -2, -1, 0, AREA, T0); tick(base, T0 + 1e9);
+  base.res.holz = capacity(base, 'holz') - 10;
+  const r = claim(st, base);
+  assert.equal(r.got.holz, 10);
+  assert.equal(base.res.holz, capacity(base, 'holz'));
+  assert.equal(st.ch, 1);
+  assert.equal(status(st, base).chapter.id, 'wurzeln');
+});
+
+test('jedes Kapitel ist mit den Regeln des Spiels erreichbar', () => {
+  // Alle Kapitel nacheinander durchspielen: bauen, ausbauen, warten – mit genug Rohstoffen
+  const st = createStory(), base = rich(createBase(T0));
+  let t = T0, x = -3;
+  const spot = () => { x += 1.2; return [x > 3 ? x - 6 : x, x > 3 ? 2.4 : -2.6]; };
+  for (let guard = 0; guard < 200 && st.ch < CHAPTERS.length; guard++) {
+    const s = status(st, base);
+    if (s.complete) { claim(st, base); continue; }
+    const g = s.goals[s.current];
+    rich(base);
+    if (g.event) event(st, g.event);
+    else if (g.has) base.res[g.has] = g.n;
+    else if (g.hq) assert.ok(upgrade(base, base.buildings[0].id, t).ok);
+    else {
+      const type = g.start ?? g.build, have = base.buildings.find(b => b.type === type);
+      if (!have) { const [bx, bz] = spot(); const r = build(base, type, bx, bz, 0, { r: 9, blocked: [] }, t); assert.ok(r.ok, `${type}: ${r.why}`); }
+      else if (!have.job) { const r = upgrade(base, have.id, t); assert.ok(r.ok, `${type}: ${r.why}`); }
+    }
+    t += 1e8; tick(base, t);
+  }
+  assert.equal(st.ch, CHAPTERS.length);
+  assert.ok(status(st, base).end);
+});
+
+test('Ziele beziehen sich nur auf echte Gebäude', () => {
+  for (const c of CHAPTERS) for (const g of c.goals) {
+    const type = g.start ?? g.build;
+    if (type) assert.ok(TYPES[type], `${c.id}: ${type}`);
+    assert.ok(g.text, `${c.id}: Ziel ohne Text`);
+  }
+});
+
+test('Speichern/Laden, kaputter Spielstand', () => {
+  const st = createStory(); event(st, 'moved'); st.ch = 2;
+  assert.deepEqual(loadStory(saveStory(st)), st);
+  assert.equal(loadStory('quatsch'), null);
+  assert.equal(loadStory('{"v":1,"ch":99,"seen":[1,"menu"]}').ch, CHAPTERS.length);
+  assert.deepEqual(loadStory('{"v":1,"ch":1,"seen":[1,"menu"]}').seen, ['menu']);
+  assert.equal(goalDone({ has: 'holz', n: 5 }, { res: { holz: 5 }, buildings: [] }), true);
+});

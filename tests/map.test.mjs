@@ -34,6 +34,7 @@ test('Stadt hat Hochhäuser, Wohnblocks und Einfamilienhäuser; Wald hat weit ve
   assert.ok(pois.some(p => p.type === 'cabin') && pois.some(p => p.type === 'camp'));
   for (const a of pois) for (const b of pois) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 11, 'Orte zu nah beieinander');
   const at = new Map(cells.map(c => [c.x + ',' + c.z, c]));
+  assert.ok(cells.filter(c => c.alley).length > 50, 'Gassen fehlen');
   for (const s of structures) assert.ok(!at.get(Math.floor(s.x) + ',' + Math.floor(s.z))?.model?.startsWith('road'), 'Gebäude auf Straße');
 });
 

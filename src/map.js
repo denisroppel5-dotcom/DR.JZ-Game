@@ -35,7 +35,10 @@ export function rng(seed) {
   };
 }
 
-const onRoadLine = v => ((v % 5) + 5) % 5 === 1; // Straße alle 5 Kacheln → Blöcke aus 4×4 Häusern
+// Straße alle 6 Kacheln; mitten durch jeden Block läuft eine Gasse → 4 Viertel aus 2×2 Kacheln
+const mod6 = v => ((v % 6) + 6) % 6;
+const onRoadLine = v => mod6(v) === 1;
+const onAlleyLine = v => mod6(v) === 4;
 const wobble = (x, z) => Math.sin(x * 0.7) * 1.3 + Math.cos(z * 0.55 + 1) * 1.1 + Math.sin((x - z) * 0.3) * 0.8 + Math.sin(x * 0.11 + z * 0.07) * 4;
 
 // Wie tief man in der Stadt ist (0 = Stadtrand, 25+ = Zentrum mit Hochhäusern)
@@ -52,7 +55,7 @@ export function zoneAt(x, z) {
 }
 
 // Liefert { cells, structures, pois }:
-// - cells: Kacheln { x, z, zone, model, k, ruin, wreck, trees, built }
+// - cells: Kacheln { x, z, zone, model, k, ruin, wreck, trees, built, alley }
 //   model = null heißt: nur Boden (durchgehende Fläche, ohne Kachelraster).
 // - structures: eigene Gebäude { type: 'tower' | 'block' | 'house', x, z, w, d, h, k, ruin }
 //   (Mittelpunkt x/z, Grundfläche w×d, Höhe h, k = Drehung in 90°-Schritten zur Straße)
@@ -82,19 +85,24 @@ export function generateMap(seed = 7) {
     c.wreck = r() < 0.14;
     c.built = true;
   }
+  // Gassen zwischen den Häusern
+  for (const c of cells.values()) {
+    if (c.zone !== 'city' || c.built || !(onAlleyLine(c.x) || onAlleyLine(c.z))) continue;
+    Object.assign(c, { model: 'pavement', k: Math.floor(r() * 4), built: true, alley: true });
+  }
 
   // 2. Große Gebäude je Block-Viertel (2×2 Kacheln): Zentrum = Hochhäuser, Mitte = Wohnblocks
   for (const c of cells.values()) {
-    const lx = (((c.x - 2) % 5) + 5) % 5, lz = (((c.z - 2) % 5) + 5) % 5;
-    if (c.zone !== 'city' || c.built || lx % 2 || lz % 2) continue;  // nur linke obere Ecke eines Viertels
+    const lx = mod6(c.x - 2), lz = mod6(c.z - 2);
+    if (c.zone !== 'city' || c.built || !(lx === 0 || lx === 3) || !(lz === 0 || lz === 3)) continue; // nur linke obere Ecke eines Viertels
     const q = [[c.x, c.z], [c.x + 1, c.z], [c.x, c.z + 1], [c.x + 1, c.z + 1]];
     const dt = downtown(c.x + 0.5, c.z + 0.5), v = r();
     const k = Math.max(0, front(c.x, c.z), front(c.x + 1, c.z + 1));
-    if (dt > 14 && v < 0.75 && free(q)) {
+    if (dt > 14 && v < 0.5 && free(q)) {
       occupy(q);
       const ruin = r() < 0.12;
       structures.push({ type: 'tower', x: c.x + 0.5, z: c.z + 0.5, w: 1.6, d: 1.6, h: ruin ? 1.5 + r() * 1.5 : 2.6 + r() * 1.6 + Math.min(dt - 14, 14) * 0.18, k, ruin });
-    } else if (dt > 5 && v < 0.6 && free(q)) {
+    } else if (dt > 5 && v < 0.8 && free(q)) {
       const half = r() < 0.5 ? q.slice(0, 2) : q.slice(2); // Wohnblock auf halber oder ganzer Viertelfläche
       const whole = r() < 0.35;
       const used = whole ? q : half;

@@ -17,7 +17,7 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 
 | Handy | PC |
 |---|---|
-| 1 Finger ziehen: Karte verschieben | Maus ziehen oder WASD / Pfeiltasten |
+| 1 Finger ziehen: laufen (Daumen-Stick) | WASD / Pfeiltasten oder Maus ziehen |
 | 2 Finger auseinander/zusammen: zoomen | Mausrad |
 | 2 Finger drehen: Kamera drehen | Q / E |
 
@@ -29,7 +29,7 @@ npm test
 
 Prüft, dass die Straßen nahtlos zusammenpassen, es alle Haustypen gibt, die Orte im Wald weit auseinanderliegen und die Karte für alle gleich aussieht.
 
-Tipp: Mit `index.html?cam=14,14,8` startet die Kamera an einer bestimmten Stelle (x, z, Abstand).
+Tipp: Mit `index.html?cam=14,14,8` startet die Spielfigur an einer bestimmten Stelle (x, z, Kamera-Abstand).
 
 ## Ordner
 
@@ -38,7 +38,9 @@ Tipp: Mit `index.html?cam=14,14,8` startet die Kamera an einer bestimmten Stelle
 | `src/main.js` | Szene, Licht, Zuflucht, Effekte |
 | `src/buildings.js` | Hochhäuser, Wohnblocks, Einfamilienhäuser, Waldhütten, verlassene Camps |
 | `src/trees.js` | Baumarten (Fichte, Tanne, Eiche, Birke, Herbstbaum, tot) mit Wind |
-| `src/controls.js` | Kamera-Steuerung (Touch, Maus, Tastatur) |
+| `src/controls.js` | Steuerung: Daumen-Stick, Zoomen/Drehen, Tastatur; Kamera folgt der Figur |
+| `src/player.js` | Spielfigur mit Laufanimation |
+| `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |
 | `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen, Gebäude, Orte im Wald) – ohne 3D, testbar |
 | `assets/models/` | 3D-Modelle (siehe `CREDITS.md`) |
 | `vendor/` | Three.js (3D-Engine), lokal mitgeliefert |

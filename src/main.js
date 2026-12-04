@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { generateMap, rng, zoneAt, CAMP_R, SIZE } from './map.js';
 import { createControls } from './controls.js';
+import { createWorld } from './collision.js';
+import { createPlayer } from './player.js';
 import { TREES, treeMaterial, windTime } from './trees.js';
 import { buildStructures, MATERIALS } from './buildings.js';
 
@@ -21,7 +23,8 @@ scene.background = new THREE.Color(FOG);
 scene.fog = new THREE.FogExp2(FOG, 0.02);
 
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 200);
-const controls = createControls(camera, renderer.domElement, { bounds: SIZE / 2 - 1, maxDist: 40 });
+const controls = createControls(camera, renderer.domElement, { joy: $('joy'), knob: $('knob') });
+const world = createWorld(); // Hindernisse für die Spielfigur
 
 scene.add(new THREE.HemisphereLight(0xb8d4ec, 0x4a3f2c, 1.25));
 // Tiefe Abendsonne aus Westen: lange Schatten, warmes Licht auf den Ruinen
@@ -102,6 +105,12 @@ for (const [name, list] of Object.entries(byModel)) {
 
 // ---------- Eigene Gebäude: Hochhäuser, Wohnblocks, Einfamilienhäuser, Hütten, Camps ----------
 const built = buildStructures(structures, pois);
+// Hindernisse: Gebäude (Rechtecke), Kartenrand
+const swap = k => Math.abs(k) % 2 === 1;
+for (const s of structures) { const sw = swap(s.k - 2); world.box(s.x, s.z, sw ? s.d : s.w, sw ? s.w : s.d); }
+for (const c of cells) if (c.model?.startsWith('building')) world.box(c.x, c.z, 0.82, 0.82);
+for (const p of pois) if (p.type === 'cabin') world.box(p.x, p.z, swap(p.k) ? 0.56 : 0.72, swap(p.k) ? 0.72 : 0.56);
+{ const E = SIZE / 2 + 0.5; world.box(-E - 1, 0, 2, 2 * E + 4); world.box(E + 1, 0, 2, 2 * E + 4); world.box(0, -E - 1, 2 * E + 4, 2); world.box(0, E + 1, 2 * E + 4, 2); }
 for (const [k, geo] of Object.entries(built.geos)) {
   const m = new THREE.Mesh(geo, MATERIALS[k]);
   m.castShadow = m.receiveShadow = true;
@@ -161,6 +170,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
       : (v < 0.25 ? 'spruce' : v < 0.62 ? 'oak' : v < 0.8 ? 'birch' : v < 0.9 ? 'autumn' : 'dead');
     const h = forest ? rand(0.75, 1.25) : rand(0.6, 1.0), w = h * rand(0.85, 1.15);
     const variant = Math.floor(R() * TREES[kind].length);
+    if (kind !== 'bush') world.circle(x, z, 0.055 * w);
     add(kind, variant, mat4(x, 0, z, rand(-0.04, 0.04), rand(0, 6.3), rand(-0.04, 0.04), w, h, w),
       new THREE.Color().setHSL(rand(-0.02, 0.02) + 1, 0, 1).multiplyScalar(rand(0.85, 1.12)));
   }
@@ -198,6 +208,7 @@ for (const c of wrecks) {
   const side = rand(-0.18, 0.18), tilt = R() < 0.2 ? rand(0.15, 0.3) : 0;
   const ox = c.x + Math.cos(along) * side, oz = c.z - Math.sin(along) * side;
   carBody.push(mat4(ox, 0.09, oz, 0, yaw, tilt));
+  world.circle(ox, oz, 0.17);
   carTop.push(mat4(ox - Math.sin(yaw) * 0.04, 0.2, oz - Math.cos(yaw) * 0.04, 0, yaw, tilt));
   carCol.push([0x7a4b3a, 0x4d5a63, 0x6b6a58, 0x5e3b38, 0x8a7a5a][Math.floor(R() * 5)]);
 }
@@ -219,6 +230,25 @@ for (const c of cells) {
   }
 }
 instanced(new THREE.DodecahedronGeometry(1, 0), std(0xffffff, { flatShading: true }), rubble, rubbleCol);
+
+// Gassen: Müllcontainer, Müllsäcke, Paletten
+{
+  const bins = [], binCol = [], bags = [], pallets = [];
+  for (const c of cells) {
+    if (!c.alley) continue;
+    if (R() < 0.3) {
+      const ox = rand(-0.28, 0.28), oz = rand(-0.28, 0.28), yaw = Math.floor(R() * 4) * Math.PI / 2 + rand(-0.2, 0.2);
+      bins.push(mat4(c.x + ox, 0.15, c.z + oz, 0, yaw, 0, 0.3, 0.18, 0.18));
+      binCol.push([0x3f6b4a, 0x34506b, 0x7a5a3a, 0x5a5a56][Math.floor(R() * 4)]);
+      world.circle(c.x + ox, c.z + oz, 0.15);
+    }
+    for (let i = 0, n = R() < 0.5 ? Math.floor(rand(1, 4)) : 0; i < n; i++) { const s = rand(0.04, 0.06); bags.push(mat4(c.x + rand(-0.4, 0.4), 0.06 + s * 0.7, c.z + rand(-0.4, 0.4), rand(0, 3), rand(0, 3), 0, s * 1.1, s * 0.9, s)); }
+    if (R() < 0.15) pallets.push(mat4(c.x + rand(-0.3, 0.3), 0.07, c.z + rand(-0.3, 0.3), 0, rand(0, 3), R() < 0.5 ? 0 : 1.3, 0.16, 0.02, 0.16));
+  }
+  instanced(new THREE.BoxGeometry(1, 1, 1), std(0xffffff, { roughness: 0.6, metalness: 0.3 }), bins, binCol);
+  instanced(new THREE.IcosahedronGeometry(1, 1), std(0x1c1f22, { roughness: 0.4 }), bags);
+  instanced(new THREE.BoxGeometry(1, 1, 1), std(0x9a7a52), pallets);
+}
 
 // Unkraut wuchert durch Asphalt und Pflaster
 const weeds = [];
@@ -269,16 +299,17 @@ for (const side of [-1, 1]) {
 instanced(new THREE.SphereGeometry(1, 8, 6), std(0x8c7c5c), bags);
 
 // Zelte
-const tentGeo = new THREE.ConeGeometry(0.5, 0.6, 4); tentGeo.rotateY(Math.PI / 4); tentGeo.translate(0, 0.3, 0);
+const tentGeo = new THREE.ConeGeometry(0.32, 0.38, 4); tentGeo.rotateY(Math.PI / 4); tentGeo.translate(0, 0.3, 0);
 [[1.7, 0.4, 0x7d7356], [0.6, 1.8, 0x5f6a4a], [1.4, -1.3, 0x8a6f4d], [-1.8, 1.2, 0x6a6150]].forEach(([x, z, col]) => {
   const t = new THREE.Mesh(tentGeo, std(col, { flatShading: true }));
   t.position.set(x, 0.06, z); t.rotation.y = Math.atan2(x, z); t.scale.set(1, 1, 1.5);
   t.castShadow = t.receiveShadow = true; camp.add(t);
+  world.circle(x, z, 0.3);
 });
 
 // Kisten und Fässer
 const crates = [], barrels = [];
-[[-0.9, -1.6], [-1.15, -1.45], [-1.0, -1.5, 0.22], [2.1, -0.5], [-2.2, -0.3]].forEach(([x, z, y = 0]) => crates.push(mat4(x, 0.17 + y, z, 0, rand(0, 1.5), 0, 0.22)));
+[[-0.9, -1.6], [-1.15, -1.45], [-1.0, -1.5, 0.22], [2.1, -0.5], [-2.2, -0.3]].forEach(([x, z, y = 0]) => crates.push(mat4(x, 0.07 + y * 0.6, z, 0, rand(0, 1.5), 0, 0.14)) && world.circle(x, z, 0.1));
 [[2.2, 0.1], [2.35, 0.3], [-0.2, 2.3], [-2.0, 0.1]].forEach(([x, z]) => barrels.push(mat4(x, 0.17, z, 0, 0, 0, 0.1, 0.2, 0.1)));
 instanced(new THREE.BoxGeometry(1, 1, 1), std(0x8a6a44), crates);
 instanced(new THREE.CylinderGeometry(1, 1, 1, 10), std(0x4f5b4e, { metalness: 0.3, roughness: 0.6 }), barrels);
@@ -296,6 +327,9 @@ for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) box(0
 const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
 lamp.position.set(0, 1.62, 0); tower.add(lamp);
 tower.position.set(Math.cos(GATE + 0.55) * (WALL_R - 0.5), 0.05, Math.sin(GATE + 0.55) * (WALL_R - 0.5));
+world.circle(tower.position.x, tower.position.z, 0.38);
+world.circle(0, 0, 0.32); // Lagerfeuer
+world.ring(0, 0, WALL_R, 0.12, GATE, 0.26);
 
 // Lagerfeuer
 const fire = new THREE.Group(); camp.add(fire);
@@ -341,6 +375,17 @@ const ash = new THREE.Points(ashGeo, new THREE.PointsMaterial({ map: dotTex, col
 ash.frustumCulled = false;
 scene.add(ash);
 
+// ---------- Spielfigur ----------
+// Bodenhöhe: Straßen und Pflaster liegen etwas höher als die Wiese
+const groundY = (x, z) => (cellAt.get(Math.round(x) + ',' + Math.round(z))?.model ? 0.055 : 0);
+const camParam = new URLSearchParams(location.search).get('cam'); // zum Testen: index.html?cam=x,z,abstand,winkel
+const [sx, sz, sd, sa] = camParam ? camParam.split(',').map(Number) : [0.8, 0.9];
+const player = createPlayer(scene, world, groundY, [sx, sz]);
+if (sd) controls.dist = sd;
+if (sa != null && !isNaN(sa)) controls.angle = sa;
+player.update(0, 0, 0);
+controls.snap(player.position);
+
 // ---------- Größe, Schleife ----------
 function resize() {
   const w = innerWidth, h = innerHeight;
@@ -354,7 +399,9 @@ addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  controls.update(dt);
+  const [mx, mz] = controls.move();
+  player.update(dt, mx, mz);
+  controls.update(dt, player.position);
   windTime.value = t;
 
   // Schattenbereich folgt der Kamera (auf Texel gerastert, damit Schatten nicht flimmern)
@@ -395,7 +442,4 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   $('load').classList.add('off');
   document.documentElement.dataset.ready = '1';
 }));
-// Startansicht per Adresse festlegen (zum Testen): index.html?cam=x,z,abstand,winkel
-const camParam = new URLSearchParams(location.search).get('cam');
-if (camParam) { const [x, z, d, a] = camParam.split(',').map(Number); controls.target.set(x, 0, z); if (d) controls.dist = d; if (a != null && !isNaN(a)) controls.angle = a; }
 controls.onFirstInput = () => setTimeout(() => $('hint').classList.add('off'), 1500);

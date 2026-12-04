@@ -1,36 +1,35 @@
-// Kampf im Spiel: verbindet Spielfigur, Zombies und Anzeige. Angriffsknopf (Handy) bzw. Leertaste/F (PC),
-// Zielhilfe zum nächsten Zombie, Lebensbalken, roter Rand bei Treffern, Schadenszahlen, Lebensbalken über
-// verletzten Zombies, Heilen in der Zuflucht und eine Niederlage (Lena bringt dich zurück ins Lager).
-// Die Regeln (Schaden, Reichweite …) stehen in combat.js.
+// Kampf im Spiel: verbindet Spielfigur, Zombies und Anzeige. Die Figur schlägt von selbst zu, sobald ein Zombie
+// in ihren Angriffsradius kommt (Kreis am Boden, wird rot, wenn einer drin ist). Dazu Lebensbalken, roter Rand bei
+// Treffern, Schadenszahlen, Lebensbalken über verletzten Zombies, Heilen in der Zuflucht und eine Niederlage
+// (Lena bringt dich zurück ins Lager). Die Regeln (Schaden, Reichweite, Radius …) stehen in combat.js.
 import * as THREE from 'three';
 import { PLAYER, nearestTarget, heal } from './combat.js';
 
 const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
 
-export function createFight({ player, zombies, camera, controls, camp, spawn, onKill = () => {}, onAttack = () => {} }) {
-  let hp = PLAYER.hp, calm = 99, check = 0;
+export function createFight({ scene, player, zombies, camera, controls, camp, spawn, onKill = () => {}, onAttack = () => {} }) {
+  let hp = PLAYER.hp, calm = 99;
 
   const ui = document.body.appendChild(el('div', 'fight'));
   const bar = ui.appendChild(el('div', 'hp', '<i><b></b></i><span></span>'));
-  const btn = ui.appendChild(el('button', 'abtn', '<b>🏏</b><span>Schlagen</span>'));
   const hurt = ui.appendChild(el('div', 'hurt'));
   const fx = ui.appendChild(el('div', 'fx'));
   const lost = ui.appendChild(el('div', 'story off'));
 
-  // Angreifen: Knopf (auch gedrückt halten = immer wieder schlagen) und Tastatur
-  let holding = false;
-  function attack() {
-    if (player.dead) return;
-    const p = player.position, t = nearestTarget(p.x, p.z, zombies.list);
-    if (player.attack(t ? Math.atan2(t.x - p.x, t.z - p.z) : null)) onAttack();
+  // Angriffsradius als dünner Kreis am Boden um die Figur
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(PLAYER.reach - 0.012, PLAYER.reach, 48).rotateX(-Math.PI / 2), ringMat);
+  ring.renderOrder = 1;
+  scene.add(ring);
+  const WHITE = new THREE.Color(0xffffff), RED = new THREE.Color(0xff4a3a);
+
+  // Automatischer Angriff: nächster Zombie im Radius → hindrehen und zuschlagen
+  function autoAttack() {
+    const p = player.position, t = nearestTarget(p.x, p.z, zombies.list, PLAYER.reach);
+    ringMat.color.copy(t ? RED : WHITE); ringMat.opacity = t ? 0.6 : 0.3;
+    if (!t || player.dead || player.swinging) return;
+    if (player.attack(Math.atan2(t.x - p.x, t.z - p.z))) onAttack();
   }
-  btn.addEventListener('pointerdown', e => { e.stopPropagation(); holding = true; attack(); });
-  const release = () => { holding = false; };
-  btn.addEventListener('pointerup', release); btn.addEventListener('pointercancel', release); btn.addEventListener('pointerleave', release);
-  addEventListener('keydown', e => {
-    if (e.target.tagName === 'INPUT') return;
-    if (e.code === 'Space' || e.key.toLowerCase() === 'f') { e.preventDefault(); attack(); }
-  });
 
   const V = new THREE.Vector3();
   const toScreen = (x, y, z) => {
@@ -101,9 +100,9 @@ export function createFight({ player, zombies, camera, controls, camp, spawn, on
     },
     // swingHit: der Schläger trifft genau jetzt (aus player.update)
     update(dt, swingHit) {
-      // Knopf weg, solange gebaut wird (Bau-Menü oder Platzieren liegen an derselben Stelle)
-      if ((check += dt) > 0.2) { check = 0; btn.style.display = document.querySelector('.menu:not(.off), .place:not(.off)') ? 'none' : ''; }
-      if (holding && !player.swinging) attack();
+      const p0 = player.position;
+      ring.position.set(p0.x, p0.y + 0.006, p0.z); ring.visible = !player.dead;
+      autoAttack();
       if (swingHit) {
         const p = player.position;
         for (const h of zombies.strike(p.x, p.z, player.facing)) {

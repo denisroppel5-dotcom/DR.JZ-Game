@@ -27,7 +27,7 @@ Ziel: aus einem Lagerfeuer eine funktionierende Zuflucht machen und ein Lebensze
 
 | Kapitel | Titel | Ziele | Belohnung | Was passiert |
 |---|---|---|---|---|
-| 1 | Die erste Nacht *(Tutorial)* | Laufen, einmal zuschlagen, Bau-Menü öffnen, Holzfällerhütte wählen und bauen, Brunnen bauen, vor ein Gebäude stellen | 🪵 100, 🔩 60 | Lena findet dich am Waldrand. Sie erklärt Schritt für Schritt, wie man baut. |
+| 1 | Die erste Nacht *(Tutorial)* | Laufen, Bau-Menü öffnen, Holzfällerhütte wählen und bauen, Brunnen bauen, vor ein Gebäude stellen | 🪵 100, 🔩 60 | Lena findet dich am Waldrand. Sie erklärt Schritt für Schritt, wie man baut. |
 | 2 | Wurzeln schlagen | Gemüsegarten, Schrottplatz, Hauptquartier Stufe 2, 3 Infizierte besiegen | 🥫 80, 💧 80, 🔩 100 | Die Dosen gehen aus – eigenes Essen muss her. Nachts hört Kurt Stimmen im Wald. |
 | 3 | Stimmen im Wald | Unterkunft, Krankenstation, Holzfällerhütte Stufe 2 | 💊 20, 🪵 150 | Drei Fremde kommen zur Zuflucht, darunter Emil. Er berichtet: Die Zombies ziehen in Gruppen umher. |
 | 4 | Augen in der Dunkelheit | Wachturm, Werkstatt, Hauptquartier Stufe 3 | 🔩 200, 🪵 100 | Spuren am Zaun. Vom Wachturm sieht man ein SOS-Licht auf dem Wasserturm. |

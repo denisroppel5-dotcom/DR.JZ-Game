@@ -12,6 +12,7 @@ export const PLAYER = {
   hitAt: 0.24,           // Sekunden nach Beginn des Schwungs trifft der Schläger
   knock: 0.28,           // Rückstoß in Einheiten
   autoAim: 0.75,         // so nah muss ein Zombie sein, damit sich die Figur zum Schlag zu ihm dreht
+  reach: 0.4,            // Angriffsradius: Kommt ein Zombie so nah, schlägt die Figur von selbst zu (Kreis am Boden)
 };
 // Infizierte
 export const ZOMBIE = {

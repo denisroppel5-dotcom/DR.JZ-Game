@@ -54,3 +54,11 @@ test('Zombie holt aus, trifft nur, wenn man noch nah ist, und macht dann Pause',
   zombieAttack(y, 0.1, 0.2);
   assert.equal(zombieAttack(y, ZOMBIE.windup, 0.6), false); // rechtzeitig zurückgewichen
 });
+
+test('Automatischer Angriff nur im Radius', () => {
+  const list = [{ x: 0.5, z: 0, dead: false }, { x: 0, z: 0.3, dead: true }];
+  assert.equal(nearestTarget(0, 0, list, PLAYER.reach), null);   // 0,5 entfernt, der nahe ist tot
+  list[0].x = 0.35;
+  assert.equal(nearestTarget(0, 0, list, PLAYER.reach), list[0]);
+  assert.ok(PLAYER.reach <= PLAYER.range);                       // wer den Schlag auslöst, wird auch getroffen
+});

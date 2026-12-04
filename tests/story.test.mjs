@@ -13,27 +13,26 @@ test('Tutorial: Schritte nacheinander, Ereignisse zählen', () => {
   event(st, 'moved');
   assert.equal(status(st, base).current, 1);
   assert.equal(event(st, 'moved'), false);                       // zweimal zählt nicht doppelt
-  event(st, 'attack');                                           // Schläger ausprobiert
   event(st, 'menu'); event(st, 'pick:holz');
-  assert.equal(status(st, base).current, 4);
+  assert.equal(status(st, base).current, 3);
   build(base, 'holz', -2, 1, 0, AREA, T0);
-  assert.equal(status(st, base).current, 5);                     // Bau begonnen, wartet auf Fertigstellung
+  assert.equal(status(st, base).current, 4);                     // Bau begonnen, wartet auf Fertigstellung
   tick(base, T0 + 1e9);
-  assert.equal(status(st, base).current, 6);
+  assert.equal(status(st, base).current, 5);
 });
 
 test('alter Spielstand: späteres Ziel erfüllt → frühere Tutorial-Schritte gelten als erledigt', () => {
   const st = createStory(), base = createBase(T0);
   build(base, 'brunnen', -2, 1, 0, AREA, T0); tick(base, T0 + 1e9);
   const s = status(st, base);
-  assert.equal(s.current, 8);                                    // nur noch "vor ein Gebäude stellen"
-  assert.ok(s.goals.slice(0, 8).every(g => g.done));
+  assert.equal(s.current, 7);                                    // nur noch "vor ein Gebäude stellen"
+  assert.ok(s.goals.slice(0, 7).every(g => g.done));
 });
 
 test('Kapitel abschließen gibt die Belohnung (nie über das Lager hinaus) und startet das nächste', () => {
   const st = createStory(), base = createBase(T0);
   assert.equal(claim(st, base), null);                           // noch nicht fertig
-  for (const e of ['moved', 'attack', 'menu', 'pick:holz', 'near']) event(st, e);
+  for (const e of ['moved', 'menu', 'pick:holz', 'near']) event(st, e);
   build(base, 'holz', -2, 1, 0, AREA, T0); build(base, 'brunnen', -2, -1, 0, AREA, T0); tick(base, T0 + 1e9);
   base.res.holz = capacity(base, 'holz') - 10;
   const r = claim(st, base);

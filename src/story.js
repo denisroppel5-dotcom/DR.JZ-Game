@@ -18,11 +18,10 @@ export const CHAPTERS = [
       'Einundvierzig Tage ist es her, dass das Fieber kam. Erst husteten die Leute, dann hörten sie auf zu sprechen – und dann standen sie wieder auf.',
       'Velden, deine Stadt, ist verloren. Du bist allein in den Wald geflohen und irgendwann zusammengebrochen.',
       'Als du aufwachst, knistert ein Lagerfeuer. Eine junge Frau mit Sanitäterjacke beugt sich über dich: „Ich bin Lena. Kurt und ich haben dich gefunden. Hier am Waldrand ist es sicher – noch. Hilf uns, eine Zuflucht daraus zu machen.“',
-      'Neben dir liegt dein Baseballschläger. Irgendwann auf der Flucht hast du Nägel hineingeschlagen. Er hat dir schon einmal das Leben gerettet.',
+      'Neben dir liegt dein Baseballschläger. Irgendwann auf der Flucht hast du Nägel hineingeschlagen. Er hat dir schon einmal das Leben gerettet. Kommt dir ein Infizierter zu nahe, schlägst du ganz von selbst zu.',
     ],
     goals: [
       { event: 'moved', text: 'Sieh dich im Lager um', tip: 'Zieh mit einem Finger über den Bildschirm, um zu laufen. Am PC: WASD oder Pfeiltasten.' },
-      { event: 'attack', text: 'Probiere deinen Schläger aus', tip: 'Kurt: „Draußen vor der Palisade schlurfen Infizierte herum. Zeig mal, wie du mit dem Ding umgehst.“ Tippe auf 🏏 Schlagen – am PC Leertaste.', glow: '.abtn' },
       { event: 'menu', text: 'Öffne das Bau-Menü', tip: 'Wir brauchen Holz für die Nacht. Tippe unten rechts auf 🔨 Bauen.', glow: '.bbtn' },
       { event: 'pick:holz', text: 'Wähle die Holzfällerhütte', tip: 'Die Holzfällerhütte 🪓 bringt jede Minute Holz aus dem Wald. Wähle sie aus.', glow: '.card[data-type="holz"]' },
       { start: 'holz', text: 'Stelle die Hütte auf', tip: 'Die Vorschau steht vor dir. Ist sie grün, tippe auf ✓ Hier bauen. Ist sie rot, lauf ein Stück zur Seite.', glow: '.place .ok' },
@@ -47,7 +46,7 @@ export const CHAPTERS = [
       { build: 'garten', text: 'Baue einen Gemüsegarten 🥕' },
       { build: 'schrott', text: 'Baue einen Schrottplatz 🔧' },
       { hq: 2, text: 'Baue das Hauptquartier auf Stufe 2 aus', tip: 'Stell dich vor das Hauptquartier 🏚️ und tippe auf ⬆ Stufe 2.' },
-      { kills: 3, text: 'Besiege 3 Infizierte vor der Zuflucht', tip: 'Geh durchs Tor nach draußen. Schlag zu, solange ein Zombie noch ausholt – und halte Abstand, wenn es mehrere sind. In der Zuflucht heilst du schnell.' },
+      { kills: 3, text: 'Besiege 3 Infizierte vor der Zuflucht', tip: 'Geh durchs Tor nach draußen. Kommt ein Zombie in den Kreis um dich, schlägst du von selbst zu. Halte Abstand, wenn es mehrere sind – in der Zuflucht heilst du schnell.' },
     ],
     reward: { nahrung: 80, wasser: 80, schrott: 100 },
     outro: [

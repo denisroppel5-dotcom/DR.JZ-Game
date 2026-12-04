@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decide, LEVELS } from '../src/quality.js';
+import { decide, LEVELS, pace } from '../src/quality.js';
 
 const fresh = (level = 0) => ({ level, slow: 0, fast: 0, wait: 0, before: null, ceiling: 0, locked: false });
 const run = (st, list) => { for (const f of list) decide(st, f); return st.level; };
@@ -64,4 +64,36 @@ test('starkes Ruckeln → gleich zwei Stufen runter; Stromsparmodus → zurück 
   run(st2, [30, 30, 30, 30, 30]);          // 30 FPS fest: Senken hilft nicht
   assert.equal(st2.level, 1);
   assert.equal(st2.locked, true);
+});
+
+// Bild-Takt: zählt, wie viele Bildwechsel zwischen zwei gezeichneten Bildern liegen
+function paced(hz, fps, secs = 60, jitter = 1) {
+  const st = { next: 0, last: 0, vsync: 1000 / 60 }, per = 1000 / hz, gaps = {};
+  let last = null, seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 1; i < secs * hz; i++) {
+    if (!pace(st, 1000 + i * per + rnd() * jitter, 1000 / fps)) continue;
+    if (last != null && i > hz) gaps[i - last] = (gaps[i - last] ?? 0) + 1;   // erste Sekunde: vsync wird noch gemessen
+    last = i;
+  }
+  return gaps;
+}
+
+test('Bild-Takt: 60 Hz zeichnet jedes Bild, auch wenn der Bildschirm minimal schneller läuft', () => {
+  assert.deepEqual(Object.keys(paced(60, 60)), ['1']);
+  assert.deepEqual(Object.keys(paced(60.2, 60)), ['1']);     // starres Raster ließ hier alle ~5 s ein Bild aus
+  assert.deepEqual(Object.keys(paced(59.94, 60, 60, 5)), ['1']);
+});
+
+test('Bild-Takt: Leistungsmodus (30 FPS) gleichmäßig jedes 2. Bild, 120 Hz → 60 FPS jedes 2. Bild', () => {
+  for (const hz of [60, 59.94, 60.2]) assert.deepEqual(Object.keys(paced(hz, 30)), ['2'], `${hz} Hz`);
+  assert.deepEqual(Object.keys(paced(120, 60, 60, 4)), ['2']);
+  assert.deepEqual(Object.keys(paced(120, 30)), ['4']);
+});
+
+test('Bild-Takt: nach einer Pause (Tab im Hintergrund) geht es sofort weiter', () => {
+  const st = { next: 0, last: 0, vsync: 1000 / 60 };
+  for (let t = 0; t < 1000; t += 1000 / 60) pace(st, t, 1000 / 60);
+  assert.equal(pace(st, 60000, 1000 / 60), true);
+  assert.equal(pace(st, 60000 + 1000 / 60, 1000 / 60), true);
 });

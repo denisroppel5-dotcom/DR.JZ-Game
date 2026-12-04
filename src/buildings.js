@@ -95,7 +95,7 @@ function mats() {
   MATERIALS.block2 = m(facade({ wall: '#9c5a45', frame: '#d9d2c3', glassTone: ['#2f3d45', '#7c97a4'], boarded: 0.1, broken: 0.2, dark: 0.3 }));
   MATERIALS.house = m(siding('#ffffff'));
   MATERIALS.cabin = m(logs());
-  MATERIALS.detail = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85 });
+  MATERIALS.detail = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 });
 }
 
 // ---------- Geometrie-Helfer ----------
@@ -211,11 +211,12 @@ export function buildStructures(structures, pois) {
     } else {
       // Verlassenes Camp: eingefallene Zelte, ausgebrannte Feuerstelle, verstreute Ausrüstung
       for (const [x, z, c, tilt] of [[-0.5, -0.3, 0x5f6a4a, 0.5], [0.45, -0.4, 0x7a6248, 1.1], [0.1, 0.55, 0x45606a, 0.2]]) {
-        const g = new THREE.ConeGeometry(0.3, 0.38, 4); g.rotateY(Math.PI / 4); g.scale(1, 1, 1.4); g.translate(0, 0.19, 0);
-        L(g, c, x, 0, z, rand(0, 3), 0, tilt * (R() < 0.5 ? 1 : -1) * 0.6);
+        // eingesunkenes Tunnelzelt (weich gerundet)
+        const g = new THREE.CylinderGeometry(0.24, 0.24, 0.5, 16, 1, true, Math.PI / 2, Math.PI); g.rotateX(Math.PI / 2); g.scale(1, 0.6 + R() * 0.3, 1);
+        L(g, c, x, 0, z, rand(0, 3), 0, tilt * (R() < 0.5 ? 1 : -1) * 0.25);
       }
-      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; L(new THREE.DodecahedronGeometry(0.05, 0), 0x3a3836, Math.cos(a) * 0.16, 0.03, Math.sin(a) * 0.16, a); }
-      for (const a of [0.2, 1.5, 2.8]) L(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 5), 0x1e1a18, 0, 0.03, 0, a, Math.PI / 2);
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; L(new THREE.IcosahedronGeometry(0.05, 1), 0x3a3836, Math.cos(a) * 0.16, 0.03, Math.sin(a) * 0.16, a); }
+      for (const a of [0.2, 1.5, 2.8]) L(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 10), 0x1e1a18, 0, 0.03, 0, a, Math.PI / 2);
       L(box(0.16, 0.16, 0.16), 0x8a6a44, 0.6, 0.08, 0.3, 0.3);
       L(box(0.14, 0.12, 0.14), 0x7a5c3c, 0.66, 0.06, 0.48, 1.1);
       L(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10), 0x5a3a2a, -0.55, 0.07, 0.35, 0, Math.PI / 2, 0); // umgekipptes Fass

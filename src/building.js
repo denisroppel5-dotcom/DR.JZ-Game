@@ -174,7 +174,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
   }
 
   // ---------- Vor einem Gebäude stehen: Infos und Verbessern ----------
-  let nearId = null, nearKey = '';
+  let nearId = null, nearKey = '', measured = false;
   function updateNear(now) {
     let best = null, bestD = 0.4;
     if (!placing && menu.classList.contains('off')) for (const b of state.buildings) {
@@ -188,7 +188,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
     const why = whyNotUpgrade(state, best);
     const key = [best.id, best.level, !!best.job, why, resKey, best.workers, hungry(state)].join('|');
     if (key !== nearKey) {
-      nearKey = key;
+      nearKey = key; measured = false;
       const t = TYPES[best.type];
       let lvl = best.level ? `Stufe ${best.level}` : 'im Bau';
       if (t.makes && best.level) lvl += ` · ${Object.entries(output(state, best)).map(([r, n]) => `+${fmt(n)} ${ICON[r]}/min`).join(' ')}`;
@@ -214,6 +214,8 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
       near.querySelector('.wp')?.addEventListener('click', work1(1));
     }
     near.classList.remove('off');
+    // Höhe des Fensters merken: Die Arbeiter-Anzeige 👷 rückt darüber (lag am Handy sonst darunter und war nicht antippbar)
+    if (!measured) { document.body.style.setProperty('--nearh', near.offsetHeight + 'px'); measured = true; }
   }
   function doUpgrade() {
     if (nearId == null) return;

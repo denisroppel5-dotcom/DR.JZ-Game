@@ -44,7 +44,7 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 
 - Beim ersten Start erzählt ein Fenster, wie alles begann. Danach führt **Lena** Schritt für Schritt durch das Spiel: laufen, Bau-Menü öffnen, Holzfällerhütte bauen, Brunnen bauen. Der Knopf, den man als Nächstes drücken soll, leuchtet.
 - Oben links steht das aktuelle **Kapitel** mit seinen Zielen. Antippen klappt die Liste zu oder auf.
-- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–8; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
+- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–10; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
 - Der Story-Fortschritt wird wie der Spielstand im Browser gespeichert. `?neu` startet beides von vorn.
 
 ## Kampf (Etappe 5)
@@ -72,6 +72,14 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - **Arbeiter einteilen:** vor eine Holzfällerhütte, einen Steinbruch, Garten, Brunnen … stellen und auf **＋** tippen. Jeder Arbeiter macht das Gebäude **25 % schneller**, höchstens 2 pro Gebäude.
 - **Hunger:** Sind Nahrung oder Wasser leer, arbeitet niemand mehr (auch während das Spiel zu ist, ab genau diesem Moment). Dann helfen Beeren pflücken, Gärten bauen oder den Brunnen ausbauen.
 - Die Werte stehen oben in `src/base.js` (`EAT`, `WORK`, `MAX_WORKERS`, Betten).
+
+## Notizen eines Arztes (Etappe 10)
+
+- Kapitel 10: Aus Dr. Albrechts Notizbuch fehlen Seiten. Sie liegen im Gesundheitsamt, in seinem Auto (bewacht von 4 Infizierten) und bei Albrecht selbst – er wandert als Infizierter im weißen Kittel im Norden herum (helles Licht über ihm).
+- **Notizbuch 📓** (unten rechts, links neben ⚙️): alle gefundenen Seiten zum Nachlesen, fehlende stehen grau da. Gefundene Seiten werden als Story-Ereignisse gespeichert (keine neuen Speicherdaten).
+- Danach: Seiten zu Viktor ans Feuer bringen, vor dem Funkturm 📡 stehen bleiben → Funkkontakt zu Mara.
+- Texte und Fundorte: `src/notes.js` (`NOTES`, `noteSites`), Anzeige `src/notebook.js`, Fundorte im Spiel `src/explore.js`.
+- Steht man vor einem Gebäude, rückt die Arbeiter-Anzeige 👷 über das Fenster und ⚙️/📓 werden ausgeblendet (am Handy lagen sie darunter).
 
 ## Die Apotheke (Etappe 9)
 
@@ -152,6 +160,8 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/story.js` | Story: Kapitel, Ziele, Belohnungen – testbar |
 | `src/storyui.js` | Story-Fenster, Ziel-Liste, Lenas Tipps, leuchtende Knöpfe |
 | `src/smooth.js` | Weiche Bewegung ohne Ruck (Kamera) – testbar |
+| `src/notes.js` | Dr. Albrechts Notizseiten und ihre Fundorte (Kapitel 10) – testbar |
+| `src/notebook.js` | Notizbuch 📓: Knopf und Fenster zum Lesen der gefundenen Seiten |
 | `src/settings.js` | Einstellungen ⚙️: Grafik Qualität (60 FPS) oder Leistung (30 FPS) |
 | `src/quality.js` | FPS-Anzeige und automatische Grafikqualität (Ziel 60 FPS) – testbar |
 | `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |

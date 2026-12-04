@@ -27,6 +27,6 @@ Commit → Push auf den Arbeitszweig → Pull Request nach `main` → mergen →
 Spiel: https://denisroppel5-dotcom.github.io/DR.JZ-Game/
 
 ## Sonstiges
-- Tests: `npm test` (reine Logik in `src/base.js`, `story.js`, `combat.js`, `loot.js`, `gather.js`, `map.js`, `horde.js`, `quality.js`).
+- Tests: `npm test` (reine Logik in `src/base.js`, `story.js`, `combat.js`, `loot.js`, `gather.js`, `map.js`, `horde.js`, `quality.js`, `notes.js`).
 - Zum Testen im Browser: `index.html?debug` (stellt `window.zuflucht` bereit), `?neu` setzt den Spielstand zurück.
 - Kommentare im Code kurz und auf Deutsch.

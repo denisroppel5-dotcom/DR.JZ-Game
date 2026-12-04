@@ -95,7 +95,6 @@ const loadingRoads = Promise.all(MODELS.map(name => loader.loadAsync(`assets/mod
   g.scene.traverse(o => { if (o.isMesh) meshes[name] = o; });
 })));
 const loadingSurvivor = loadModel(loader, 'survivor');
-const loadingZombies = Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n).then(gltf => ({ name: n, gltf }))));
 const loadingInfected = loadModel(loader, 'survivor'); // eigene Kopie: infizierte Menschen (die der Spielfigur bekommt Geister-Teile)
 
 // Quaternius-Modelle (Meter) → Spielwelt: Figur 1,8 m = 0,26 Einheiten
@@ -118,7 +117,7 @@ const COLORS = ['Light', 'Light2', 'Grey', 'Red', 'Yellow', 'Blue', 'Dark', 'Gre
 const TALL = [['3Story_Balcony', 4.21], ['4Story', 5.09], ['4Story_Center', 5.09], ['6Story_Stack', 7.8]];
 QMODELS.push(...[...SMALL, ...SHOP, ...WIDE, ...TALL.map(t => t[0])].map(n => 'bld/' + n));
 const qparts = {};
-const [, survivor, zombieModels, infected] = await Promise.all([loadingRoads, loadingSurvivor, loadingZombies, loadingInfected,
+const [, survivor, infected] = await Promise.all([loadingRoads, loadingSurvivor, loadingInfected,
   Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })))]);
 // Sammeln, am Ende pro Modellteil ein InstancedMesh
 // In 4×4-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
@@ -499,7 +498,7 @@ for (const c of cells) {
   const street = c.alley || c.model?.startsWith('road');
   if ((street && R() < 0.06) || (c.zone === 'forest' && !c.trees && R() < 0.05)) zSpots.push([c.x + rand(-0.3, 0.3), c.z + rand(-0.3, 0.3)]);
 }
-const zombies = await createZombies(scene, world, groundY, infected, zombieModels, zSpots, rand);
+const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand);
 controls.snap(player.position);
 
 // Bauen (Etappe 2). Zum Testen: ?schnell = zehnmal so schnell bauen, ?neu = Spielstand löschen

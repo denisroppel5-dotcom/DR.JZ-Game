@@ -1,39 +1,53 @@
 // Zombies: schlurfen ziellos umher und folgen der Spielfigur, wenn sie ihr zu nahe kommt.
-// Die meisten sind infizierte Menschen: der Körper der Spielfigur mit blasser, kranker Haut, schmutziger
-// Kleidung in vielen Farben und schlurfender Haltung (Arme nach vorn, gebeugt, Kopf schief).
-// Dazu ein paar der Comic-Zombies, die statt grüner/blauer Haut ebenfalls blasse Menschenhaut bekommen.
+// Alle Zombies sind infizierte Menschen mit demselben Körper wie die Spielfigur. Sie unterscheiden sich
+// nur in Hautfarbe, Haaren und Kleidung (Arbeiter, Polizist, Ärztin, Jogger …) und haben eine schlurfende
+// Haltung (Arme nach vorn, gebeugt, Kopf schief).
 // Nur Zombies in der Nähe werden bewegt und animiert (spart Rechenzeit auf dem Handy).
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 
 const HEIGHT = 0.27, WALK = 0.22, CHASE = 0.5, SEE = 1.8, NEAR = 18;
-const CELL = 16; // Farbfelder in den Quaternius-Paletten: 16 × 16 Pixel, (Spalte, Zeile)
+const CELL = 16; // Farbfelder in der Palette der Spielfigur: 16 × 16 Pixel, alle in Zeile 0
 
-// Farben für infizierte Menschen (Felder in der Palette der Spielfigur)
-const SKIN = ['#a3a58c', '#9c9a86', '#b0a493', '#8f9c87', '#a8a08f', '#97a08a'];
-const HAIR = ['#322615', '#1d1b19', '#5a4a32', '#7b766a', '#3b2a1c', '#8a6a3a'];
-const SHIRT = ['#6b5a45', '#4a5560', '#7a3b30', '#5d6b4a', '#3d3d48', '#7a6a3a', '#5a3f4f', '#2f4a63', '#6e2a2a'];
-const PANTS = ['#3f4a5a', '#4b4538', '#2f3a2f', '#55504a', '#3a3431', '#5b5a63'];
+// Was welches Farbfeld färbt (Spalte in Zeile 0):
+// 0 Augen · 1 Haut · 2 Haare, Bart, Augenbrauen · 3 Kapuze, Schulterklappen, Armband, Schuhe
+// 4 Shirt unter der Jacke · 5 Jacke mit Ärmeln · 6 Knöpfe · 7 Hose · 8 Ärmelbündchen
+// 9 Narbe und Streifen im Gesicht · 10 Taschenklappen
+const SKIN = ['#a3a58c', '#9c9a86', '#b0a493', '#8f9c87', '#a8a08f', '#97a08a', '#7d7a68', '#6f6a5a'];
+const HAIR = ['#322615', '#1d1b19', '#5a4a32', '#7b766a', '#3b2a1c', '#8a6a3a', '#a09a8a'];
+
+// Kleidung: Jacke, Shirt darunter, Hose, Kapuze+Schuhe, Bündchen, Taschen
+const OUTFITS = [
+  { name: 'Wanderer',   jacket: '#6b5a45', shirt: '#8a8470', pants: '#3f4a5a', hood: '#2a2622', cuffs: '#4e4234' },
+  { name: 'Bauarbeiter', jacket: '#b8621e', shirt: '#7a7468', pants: '#3a4a63', hood: '#3a3028', cuffs: '#c9c25a', pockets: '#c9c25a' },
+  { name: 'Polizist',   jacket: '#22293a', shirt: '#5d6f8c', pants: '#22293a', hood: '#15171c', cuffs: '#22293a', pockets: '#a8975a' },
+  { name: 'Ärztin',     jacket: '#c4c2b4', shirt: '#5f8a8a', pants: '#5f8a8a', hood: '#d0cec4', cuffs: '#c4c2b4' },
+  { name: 'Jogger',     jacket: '#8a2a2a', shirt: '#8a2a2a', pants: '#2c2c34', hood: '#e0dcd0', cuffs: '#d8d4c8' },
+  { name: 'Kapuzenpulli', jacket: '#4a5560', shirt: '#4a5560', pants: '#454a52', hood: '#4a5560', cuffs: '#3c454e' },
+  { name: 'Geschäftsmann', jacket: '#3a3a40', shirt: '#c9c6bc', pants: '#3a3a40', hood: '#1a1a1c', cuffs: '#c9c6bc', pockets: '#7a1f1f' },
+  { name: 'Soldat',     jacket: '#4d5636', shirt: '#6b6a4a', pants: '#4d5636', hood: '#3a3524', cuffs: '#3e452b' },
+  { name: 'Häftling',   jacket: '#c06a1e', shirt: '#c06a1e', pants: '#c06a1e', hood: '#4a4440', cuffs: '#a65a18' },
+  { name: 'Mechaniker', jacket: '#2f4a63', shirt: '#2f4a63', pants: '#2f4a63', hood: '#2a2622', cuffs: '#263d52', pockets: '#5a2a1a' },
+  { name: 'Punk',       jacket: '#1d1d20', shirt: '#7a1f2f', pants: '#3a4a63', hood: '#1d1d20', cuffs: '#8a8a90', pockets: '#8a8a90' },
+  { name: 'Jäger',      jacket: '#5d6b4a', shirt: '#7a3b30', pants: '#4b4538', hood: '#c45a1a', cuffs: '#4b4538' },
+  { name: 'Studentin',  jacket: '#5a3f4f', shirt: '#b8b09a', pants: '#3f5a7a', hood: '#d8d0c0', cuffs: '#5a3f4f' },
+  { name: 'Koch',       jacket: '#cfcbbd', shirt: '#cfcbbd', pants: '#2a2a2e', hood: '#2a2a2e', cuffs: '#cfcbbd', pockets: '#6e2a2a' },
+];
 const shade = (hex, f) => '#' + new THREE.Color(hex).multiplyScalar(f).getHexString();
 
-function humanPalette(pick) {
-  const skin = pick(SKIN), shirt = pick(SHIRT), pants = pick(PANTS);
+function humanPalette(outfit, pick, rand) {
+  const skin = pick(SKIN);
+  const hair = rand(0, 1) < 0.2 ? shade(skin, 0.92) : pick(HAIR);     // jeder Fünfte: Glatze und ohne Bart
+  const o = outfit;
   return [
-    [1, 0, skin], [8, 0, shade(skin, 0.85)],       // Gesicht, Hände
-    [2, 0, pick(HAIR)],
-    [5, 0, shirt], [4, 0, shade(shirt, 0.75)], [6, 0, shade(shirt, 1.2)],
-    [7, 0, pants], [10, 0, shade(pants, 0.85)], [3, 0, '#26221f'],
-    [9, 0, '#4a0a0a'],                              // Mund: dunkles Blut
-    [0, 0, '#cfc9a8'],                              // Augen: trüb und milchig
+    [0, 0, '#cfc9a8'],                    // Augen: trüb und milchig
+    [1, 0, skin], [2, 0, hair],
+    [3, 0, o.hood], [4, 0, o.shirt], [5, 0, o.jacket],
+    [6, 0, shade(o.jacket, 0.6)], [7, 0, o.pants], [8, 0, o.cuffs],
+    [9, 0, '#4a0a0a'],                    // Narbe und Gesichtsstreifen: verkrustetes Blut
+    [10, 0, o.pockets ?? shade(o.jacket, 0.8)],
   ];
 }
-// Comic-Zombies: grüne, blaue und gelbe Haut → blasse Menschenhaut, Gesichter etwas fahler
-const CLASSIC = {
-  Zombie_Basic: [[1, 6, '#a3a58c'], [2, 6, '#8a8c76'], [8, 6, '#b8b39c']],
-  Zombie_Ribcage: [[1, 6, '#a3a58c'], [2, 6, '#8a8c76'], [8, 6, '#b8b39c']],
-  Zombie_Chubby: [[1, 7, '#a89e8c'], [5, 7, '#b8b39c']],
-  Zombie_Arm: [[1, 5, '#9ca08a']],
-};
 
 // Eigene Kopie der Palette mit anderen Farben (die geladenen Texturen teilen sich alle Modelle)
 async function recolor(material, cells) {
@@ -64,48 +78,42 @@ function shamble(model, rand) {
   return () => { for (const [b, q] of offsets) b.quaternion.multiply(q); };
 }
 
-// human: Spielfigur-Modell (eigene Ladung, nicht die der Spielfigur); classic: [{ name, gltf }]
-export async function createZombies(scene, world, groundY, human, classic, spots, rand) {
+// human: Spielfigur-Modell (eigene Ladung, nicht die der Spielfigur)
+export async function createZombies(scene, world, groundY, human, spots, rand) {
   const pick = a => a[Math.floor(rand(0, a.length))];
-  // 8 Varianten infizierter Menschen (jede eine eigene Palette) + die Comic-Zombies
-  const atlas = (g) => { let m; g.scene.traverse(o => { if (o.isSkinnedMesh) m = o.material; }); return m; };
-  const humanMat = atlas(human);
-  const variants = await Promise.all(Array.from({ length: 8 }, () => recolor(humanMat, humanPalette(pick))));
-  const classicMats = await Promise.all(classic.map(({ name, gltf }) => recolor(atlas(gltf), CLASSIC[name] ?? [])));
+  let mat; human.scene.traverse(o => { if (o.isSkinnedMesh) mat = o.material; });
+  // Jede Kleidung zweimal mit anderer Haut und anderen Haaren
+  const variants = await Promise.all([...OUTFITS, ...OUTFITS].map(o => recolor(mat, humanPalette(o, pick, rand))));
 
   const list = spots.map(([x, z], i) => {
-    const isHuman = i % 10 < 7;                                     // 7 von 10 sind infizierte Menschen
-    const g = isHuman ? human : classic[i % classic.length].gltf;
-    const model = clone(g.scene);
-    const mat = isHuman ? variants[i % variants.length] : classicMats[i % classic.length];
+    const model = clone(human.scene);
+    const look = variants[i % variants.length];
     model.traverse(o => {
       if (!o.isMesh) return;
-      if (isHuman && !o.isSkinnedMesh) { o.visible = false; return; } // Messer und Schläger der Spielfigur
-      if (o.isSkinnedMesh) o.material = mat;
+      if (!o.isSkinnedMesh) { o.visible = false; return; }        // Messer und Schläger der Spielfigur
+      o.material = look;
     });
     const box = new THREE.Box3().setFromObject(model);
     model.scale.setScalar(HEIGHT / (box.max.y - box.min.y) * rand(0.9, 1.1));
-    if (isHuman) model.position.y = -box.min.y * model.scale.y;
+    model.position.y = -box.min.y * model.scale.y;
     // Nur zeichnen, was im Bild ist: Hülle einmal aus der Pose berechnen und großzügig erweitern,
     // damit Arme/Beine beim Laufen nicht über den Rand ragen
     model.updateMatrixWorld(true);
     model.traverse(o => {
-      if (!o.isMesh || !o.visible) return;
+      if (!o.isSkinnedMesh) return;
       o.castShadow = true;
-      if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.5; }
-      else o.frustumCulled = false;
+      o.computeBoundingSphere(); o.boundingSphere.radius *= 1.5;
     });
     const root = new THREE.Group(); root.add(model);
     root.position.set(x, groundY(x, z), z); root.rotation.y = rand(0, 6.3);
     scene.add(root);
     const mixer = new THREE.AnimationMixer(model);
-    const act = n => mixer.clipAction(g.animations.find(a => a.name === n));
+    const act = n => mixer.clipAction(human.animations.find(a => a.name === n));
     const walk = act('Walk'), idle = act('Idle');
     walk.play(); idle.play();
-    const pose = isHuman ? shamble(model, rand) : null;
-    mixer.update(rand(0, 3)); pose?.();                             // nicht alle im Gleichschritt
-    // Menschen schlurfen langsamer und unterschiedlich schnell
-    const pace = isHuman ? rand(0.55, 0.75) : 0.9;
+    const pose = shamble(model, rand);
+    mixer.update(rand(0, 3)); pose();                               // nicht alle im Gleichschritt
+    const pace = rand(0.55, 0.75);                                  // schlurfen langsam und unterschiedlich schnell
     return { root, mixer, walk, idle, pose, pace, home: [x, z], goal: [x, z], wait: rand(0, 4), w: 0 };
   });
 
@@ -135,7 +143,7 @@ export async function createZombies(scene, world, groundY, human, classic, spots
         z.walk.setEffectiveWeight(z.w); z.idle.setEffectiveWeight(1 - z.w);
         z.walk.timeScale = speed === CHASE ? 1.5 : z.pace;
         z.mixer.update(dt);
-        z.pose?.();
+        z.pose();
       }
     },
   };

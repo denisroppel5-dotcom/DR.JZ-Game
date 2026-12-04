@@ -19,7 +19,8 @@ const dispose = obj => obj.traverse(o => o.geometry?.dispose());
 // Ungefähre Höhe für die Kamera-Sichtprüfung (Türme sind zu dünn, Gärten/Brunnen zu flach, um zu verdecken)
 const SIGHT_H = { hq: 0.85, holz: 0.6, schrott: 0.4, sanitaet: 0.55, werkstatt: 0.5, unterkunft: 0.6 };
 
-export function createBuilding({ scene, camera, world, sight, player, area, speed = 1, fresh = false }) {
+// onEvent(name): meldet der Story, was der Spieler getan hat ('menu', 'pick:holz', 'near')
+export function createBuilding({ scene, camera, world, sight, player, area, speed = 1, fresh = false, onEvent = () => {} }) {
   // ---------- Spielstand ----------
   if (fresh) localStorage.removeItem(KEY);
   const loaded = load(localStorage.getItem(KEY) ?? '');
@@ -75,11 +76,12 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
         `<i>${t.icon}</i><b>${t.name}</b><small>${t.info}${t.makes ? ` <strong>${makesText(id, 1)}</strong>` : ''}</small>` +
         `<em>${costHtml(cost(id, 1), state.res)} <span>⏱ ${formatTime(buildSeconds(id, 1) / speed)}</span></em>` +
         `<u>${why ?? `${countOf(state, id)}/${maxCount(state, id)} gebaut`}</u>`));
+      card.dataset.type = id;
       card.onclick = () => (why ? say(why) : startPlacing(id));
     }
     menu.querySelector('.x').onclick = closeMenu;
   }
-  const openMenu = () => { cancelPlacing(); renderMenu(); menu.classList.remove('off'); };
+  const openMenu = () => { cancelPlacing(); renderMenu(); menu.classList.remove('off'); onEvent('menu'); };
   const closeMenu = () => menu.classList.add('off');
   buildBtn.onclick = () => (menu.classList.contains('off') ? openMenu() : closeMenu());
 
@@ -89,6 +91,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
     closeMenu();
     const ghost = ghostModel(type); scene.add(ghost);
     placing = { type, rot: 0, ghost, x: 0, z: 0, why: null };
+    onEvent('pick:' + type);
     placeBar.innerHTML = `<div class="pinfo"><b>${TYPES[type].icon} ${TYPES[type].name}</b><span class="pwhy"></span></div>` +
       '<button class="rot">↻ Drehen</button><button class="no">✕</button><button class="ok">✓ Hier bauen</button>';
     placeBar.querySelector('.rot').onclick = rotate;
@@ -176,6 +179,7 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
     }
     nearId = best?.id ?? null;
     if (!best) { near.classList.add('off'); nearKey = ''; return; }
+    if (best.level >= 1) onEvent('near');
     const why = whyNotUpgrade(state, best);
     const key = [best.id, best.level, !!best.job, why, resKey].join('|');
     if (key !== nearKey) {
@@ -267,6 +271,8 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
   return {
     get state() { return state; },
     get placing() { return placing; },
+    // nach Änderungen von außen (z. B. Story-Belohnung): Leiste neu zeichnen und speichern
+    refresh() { renderRes(true); persist(); },
     update() {
       const now = Date.now();
       const { done } = advance(state, now);

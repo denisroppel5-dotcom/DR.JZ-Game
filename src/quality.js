@@ -9,11 +9,12 @@ const HIGH = 58;       // darüber (lange genug): Qualität wieder erhöhen
 
 // Stufe 0 = schönste. pr = Auflösung (Pixel pro Bildschirmpunkt, höchstens so viel wie das Gerät hat)
 export const LEVELS = [
-  { name: 'Hoch',    pr: 1.5,  shadows: true,  soft: true,  map: 1024 },
-  { name: 'Mittel',  pr: 1.25, shadows: true,  soft: true,  map: 1024 },
-  { name: 'Normal',  pr: 1,    shadows: true,  soft: false, map: 1024 },
-  { name: 'Niedrig', pr: 0.85, shadows: true,  soft: false, map: 512 },
-  { name: 'Minimal', pr: 0.75, shadows: false, soft: false, map: 512 },
+// Die Schattenart bleibt immer weich: ein Wechsel weich ↔ hart war bei jedem Stufenwechsel als Flackern zu sehen.
+  { name: 'Hoch',    pr: 1.5,  shadows: true,  soft: true,  map: 2048 },
+  { name: 'Mittel',  pr: 1.25, shadows: true,  soft: true,  map: 2048 },
+  { name: 'Normal',  pr: 1,    shadows: true,  soft: true,  map: 1024 },
+  { name: 'Niedrig', pr: 0.85, shadows: true,  soft: true,  map: 1024 },
+  { name: 'Minimal', pr: 0.75, shadows: false, soft: true,  map: 1024 },
 ];
 
 // Entscheidet anhand der FPS der letzten Sekunden. st = { level, slow, fast, wait, before, ceiling, locked }
@@ -31,11 +32,13 @@ export function decide(st, fps) {
   st.fast = fps >= HIGH ? st.fast + 1 : 0;
   if (st.slow >= 2 && st.level < LEVELS.length - 1 && !st.locked) {
     st.before = fps;
+    // Diese Stufe war schon einmal zu langsam und ist es wieder → seltener neu versuchen (jeder Wechsel ist sichtbar)
+    if (st.level < st.ceiling) st.retry = Math.min((st.retry ?? 30) * 2, 240);
     st.ceiling = Math.max(st.ceiling, st.level + 1);            // diese Stufe war zu viel
     return change(st, st.level + 1);
   }
-  // Wieder schöner: nach 10 flüssigen Sekunden; eine Stufe, die schon einmal zu langsam war, erst nach 30
-  if (st.level > 0 && (st.fast >= 30 || (st.fast >= 10 && st.level - 1 >= st.ceiling))) return change(st, st.level - 1);
+  // Wieder schöner: nach 10 flüssigen Sekunden; eine Stufe, die schon einmal zu langsam war, erst nach 30 (60, 120, 240)
+  if (st.level > 0 && (st.fast >= (st.retry ?? 30) || (st.fast >= 10 && st.level - 1 >= st.ceiling))) return change(st, st.level - 1);
   return st.level;
 }
 function change(st, level) { st.level = level; st.slow = st.fast = 0; st.wait = 2; return level; }
@@ -44,7 +47,7 @@ export function createQuality({ renderer, scene, sun, display }) {
   const KEY = 'zuflucht.grafik';
   const saved = Number(localStorage.getItem(KEY));
   // wait 3: die ersten Sekunden nach dem Laden sind immer langsamer (Shader werden gebaut)
-  const st = { level: Number.isInteger(saved) && saved >= 0 && saved < LEVELS.length ? saved : 0, slow: 0, fast: 0, wait: 3, before: null, ceiling: 0, locked: false };
+  const st = { level: Number.isInteger(saved) && saved >= 0 && saved < LEVELS.length ? saved : 0, slow: 0, fast: 0, wait: 3, before: null, ceiling: 0, locked: false, retry: 30 };
 
   function apply() {
     const L = LEVELS[st.level];

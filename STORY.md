@@ -1,0 +1,65 @@
+# Zuflucht – Die Geschichte
+
+Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die Figuren sind und wohin die Reise geht.
+**Spielbar** sind bisher Kapitel 1–5 (Akt I). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
+
+## Die Welt
+
+- **Das Fieber:** Vor 41 Tagen brach eine Krankheit aus. Erst Husten und Fieber, dann verstummen die Kranken, sterben – und stehen wieder auf. Woher es kam, weiß niemand. (Geheimnis für Akt II/III, siehe unten.)
+- **Velden:** eine mittelgroße Stadt mit Hochhäusern, Wohnblocks und einem alten Wasserturm im Norden. Heute voller Infizierter, die durch die Straßen schlurfen.
+- **Der Waldrand:** Am Rand der Stadt, wo der Wald beginnt, liegt ein altes Lagerfeuer mit Wachturm und Palisade. Hier entsteht die **Zuflucht**.
+- **Der Leuchtturm Nordkap:** 200 km entfernt an der Küste. Von dort kommt in Kapitel 5 ein Funkspruch – angeblich gibt es dort ein Mittel gegen das Fieber.
+
+## Die Figuren
+
+| Figur | Wer | Rolle im Spiel |
+|---|---|---|
+| **Du** | Überlebende*r aus Velden, im Wald zusammengebrochen | Spielfigur, baut die Zuflucht auf; kämpft mit einem Baseballschläger voller Nägel |
+| **Lena** | Junge Sanitäterin, hat dich gefunden | Erklärt das Spiel (Tutorial), kümmert sich um Verletzte und Medizin |
+| **Kurt** | Alter Förster, mürrisch, kennt jeden Baum | Holz, Nahrung, Verteidigung; sieht Gefahren früh |
+| **Emil** | Elektriker, kommt in Kapitel 3 verletzt zur Zuflucht | Technik: Funkturm, Strom, später Fahrzeuge |
+| **Mara** | Stimme aus dem Funkgerät, Leuchtturm Nordkap | Ziel der Reise, Auftraggeberin in Akt III |
+| **Die Infizierten** | Ehemalige Bewohner von Velden: Bauarbeiter, Polizisten, Ärztinnen, Köche … | Gegner; werden nachts mehr und ziehen in Horden umher |
+
+## Akt I – Die Zuflucht (spielbar)
+
+Ziel: aus einem Lagerfeuer eine funktionierende Zuflucht machen und ein Lebenszeichen der Außenwelt finden.
+
+| Kapitel | Titel | Ziele | Belohnung | Was passiert |
+|---|---|---|---|---|
+| 1 | Die erste Nacht *(Tutorial)* | Laufen, einmal zuschlagen, Bau-Menü öffnen, Holzfällerhütte wählen und bauen, Brunnen bauen, vor ein Gebäude stellen | 🪵 100, 🔩 60 | Lena findet dich am Waldrand. Sie erklärt Schritt für Schritt, wie man baut. |
+| 2 | Wurzeln schlagen | Gemüsegarten, Schrottplatz, Hauptquartier Stufe 2, 3 Infizierte besiegen | 🥫 80, 💧 80, 🔩 100 | Die Dosen gehen aus – eigenes Essen muss her. Nachts hört Kurt Stimmen im Wald. |
+| 3 | Stimmen im Wald | Unterkunft, Krankenstation, Holzfällerhütte Stufe 2 | 💊 20, 🪵 150 | Drei Fremde kommen zur Zuflucht, darunter Emil. Er berichtet: Die Zombies ziehen in Gruppen umher. |
+| 4 | Augen in der Dunkelheit | Wachturm, Werkstatt, Hauptquartier Stufe 3 | 🔩 200, 🪵 100 | Spuren am Zaun. Vom Wachturm sieht man ein SOS-Licht auf dem Wasserturm. |
+| 5 | Das Signal | Funkturm, Brunnen Stufe 2, 300 Schrott lagern | 🔩 150, 💊 20 | Mara meldet sich vom Leuchtturm Nordkap: Es gibt einen Weg, das Fieber aufzuhalten. Dann bricht die Verbindung ab. |
+
+## Akt II – Velden (geplant)
+
+Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehen. Braucht neue Spielteile: **Erkundungen**, **mehr Waffen und Gegnerarten** (der Nahkampf mit dem Nagelschläger ist schon spielbar), **Überlebende als Arbeiter**, **Tag und Nacht**.
+
+| Kapitel | Titel | Idee | Neue Spielteile |
+|---|---|---|---|
+| 6 | Der Wasserturm | Wer hat das SOS gefunkt? Expedition zum Wasserturm im Norden der Stadt. Dort: die Familie Petrov, eingeschlossen seit Wochen. | Erkundung in die Stadt, Kisten durchsuchen, erste Waffe aus der Werkstatt |
+| 7 | Mehr Mäuler | Mit den Petrovs sind es zehn Leute. Jeder braucht Essen, Wasser, ein Bett. | Überlebende als Arbeiter (Gebäude laufen schneller), Verbrauch von Nahrung/Wasser |
+| 8 | Die lange Nacht | Kurts Warnung wird wahr: Eine Horde zieht auf die Zuflucht zu. | Tag/Nacht, Horden-Angriff, Wachtürme und Palisade verteidigen |
+| 9 | Die Apotheke | Lenas Medizin wird knapp. In der Innenstadt gibt es eine Apotheke – mitten im dichtesten Zombie-Gebiet. | Gefährliche Erkundung, Verletzungen, Krankenstation heilt |
+| 10 | Notizen eines Arztes | In der Apotheke liegt ein Notizbuch: Das Fieber begann im Wasserwerk von Velden. | Story-Fund, öffnet Akt III |
+
+## Akt III – Das Leuchtfeuer (geplant)
+
+Ziel: Kontakt zum Leuchtturm aufnehmen, einen Konvoi bauen und entscheiden, wie es weitergeht.
+
+- **Kapitel 11 – Der Bus:** Emil will einen alten Schulbus reparieren (viel Schrott, Werkstatt Stufe 3+).
+- **Kapitel 12 – Das Wasserwerk:** Was ist dort passiert? Wer das Wasserwerk erkundet, findet heraus, dass das Fieber kein Unfall war.
+- **Kapitel 13 – Die Brücke an der B7:** Der einzige Weg zur Küste. Die Brücke ist halb eingestürzt und wird von einer riesigen Horde belagert.
+- **Kapitel 14 – Bleiben oder gehen:** Die große Entscheidung:
+  - **Gehen:** Mit dem Konvoi zum Leuchtturm. Ende: Ankunft am Meer, Maras Leute – und die Frage, ob ihr Mittel wirklich wirkt.
+  - **Bleiben:** Die Zuflucht wird eine neue Stadt. Ende: Velden wird Stück für Stück zurückerobert.
+- Nach dem Ende geht das Spiel als **freies Bauen** weiter (Endlos-Modus mit immer größeren Horden).
+
+## Ideen für später
+
+- Tagebuch-Seiten und Notizen in der Stadt, die die Vorgeschichte erzählen.
+- Besondere Infizierte: der „Feuerwehrmann“ (sehr stark), die „Läuferin“ (schnell).
+- Nebenaufträge per Funkturm: andere Gruppen bitten um Hilfe oder bieten Tausch an.
+- Jahreszeiten: Im Winter wächst im Garten nichts.

@@ -20,7 +20,8 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 | 1 Finger ziehen: laufen (Daumen-Stick) | WASD / Pfeiltasten oder Maus ziehen |
 | 2 Finger auseinander/zusammen: zoomen | Mausrad |
 | 2 Finger drehen: Kamera drehen | Q / E |
-| 🔨-Knopf unten rechts: Bau-Menü | B |
+| 🏏-Knopf unten rechts: schlagen (gedrückt halten = weiter schlagen) | Leertaste / F |
+| 🔨-Knopf rechts: Bau-Menü | B |
 | Vorschau drehen / bauen / abbrechen | R / Enter / Esc |
 | Vor einem Gebäude stehen → „⬆ Stufe …“ | U (verbessern) |
 
@@ -39,11 +40,29 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - Beim nächsten Öffnen zeigt **„Willkommen zurück!“**, wie lange man weg war, was dazugekommen ist und was fertig gebaut wurde – auch wenn die App am Handy nur im Hintergrund war.
 - Gespeichert wird im Browser (alle 5 Sekunden und beim Schließen). Achtung: Browserdaten löschen = Spielstand weg.
 
+## Story & Tutorial (Etappe 4)
+
+- Beim ersten Start erzählt ein Fenster, wie alles begann. Danach führt **Lena** Schritt für Schritt durch das Spiel: laufen, Bau-Menü öffnen, zuschlagen, Holzfällerhütte bauen, Brunnen bauen. Der Knopf, den man als Nächstes drücken soll, leuchtet.
+- Oben links steht das aktuelle **Kapitel** mit seinen Zielen. Antippen klappt die Liste zu oder auf.
+- Ist ein Kapitel geschafft, geht die Geschichte weiter und es gibt Rohstoffe als **Belohnung**. Spielbar sind Kapitel 1–5; die ganze Geschichte (auch was noch kommt) steht in [STORY.md](STORY.md).
+- Der Story-Fortschritt wird wie der Spielstand im Browser gespeichert. `?neu` startet beides von vorn.
+
+## Kampf (Etappe 5)
+
+- Du startest mit einem **Baseballschläger voller Nägel**. 🏏 antippen (PC: Leertaste oder F) = zuschlagen. Die Figur dreht sich von selbst zum nächsten Zombie in der Nähe.
+- Ein Schlag macht 24–34 Schaden, manchmal einen **kritischen Treffer** (doppelter Schaden, Zahl mit „!“). Ein Zombie hat 55–85 Leben, braucht also 2–4 Treffer. Getroffene Zombies taumeln zurück, werden kurz rot und zeigen einen Lebensbalken.
+- **Zombies greifen an:** Sie holen erst aus (gut eine halbe Sekunde) und schlagen dann zu (6–11 Schaden). Wer vorher wegläuft oder zuerst trifft, wird nicht verletzt. Wer einen Zombie schlägt, wird von ihm verfolgt.
+- **Leben** oben links (100). In der Zuflucht heilst du schnell, draußen langsam – aber erst, wenn dich 6 Sekunden lang kein Zombie getroffen hat.
+- Bei 0 Leben stürzt du: Lena und Kurt bringen dich zurück in die Zuflucht, du stehst mit 60 Leben wieder auf.
+- Besiegte Zombies bleiben liegen und kommen nach etwa einer Minute wieder (nur, wenn du nicht in der Nähe bist).
+- Die Werte (Schaden, Reichweite, Ausholzeit …) stehen oben in `src/combat.js`.
+
 ## Kamera, Bildrate & Zombies
 
-- **Kamera weicht aus:** Steht ein Gebäude zwischen Kamera und Spielfigur (oder dem Weg vor ihr), dreht sich die Kamera von selbst ein Stück zur Seite oder schaut steiler von oben. Wer selbst dreht (2 Finger / Q, E), hat kurz Vorrang.
+- **Kamera weicht aus:** Steht ein Gebäude zwischen Kamera und Spielfigur (oder dem Weg vor ihr), dreht sich die Kamera von selbst ein Stück zur Seite oder schaut steiler von oben. Die Bewegung läuft wie an einer gedämpften Feder (`src/smooth.js`): sanft anfahren, sanft bremsen, kein Hin-und-her. Kurzes Verdecken (Laterne, Hausecke) wird ignoriert. Wer selbst dreht (2 Finger / Q, E), hat kurz Vorrang.
+- **Schatten:** Der Schattenbereich wird auf ganze Schatten-Pixel gerastert (im Licht-Raum), damit Kanten beim Laufen nicht flackern; Blätter wiegen sich auch im Schatten mit; die Schattenart bleibt in allen Grafikstufen gleich.
 - **FPS-Anzeige** oben links unter dem Titel (grün ≥ 55, gelb ≥ 40, rot darunter). Ziel sind **60 FPS**: Schafft das Gerät das nicht, senkt das Spiel Schritt für Schritt Auflösung und Schatten (Hoch → Mittel → Normal → Niedrig → Minimal) und geht wieder hoch, wenn es lange flüssig läuft. Die Stufe wird gespeichert. Im **Stromsparmodus** begrenzt das iPhone Browser auf 30 FPS – dann senkt das Spiel die Grafik nicht unnötig.
-- **Zombies:** 7 von 10 sind infizierte Menschen – blasse, kranke Haut, milchige Augen, blutiger Mund, schmutzige Kleidung in vielen Farben, schlurfender Gang mit nach vorn gestreckten Armen und schiefem Kopf. Die übrigen Comic-Zombies haben jetzt ebenfalls blasse Menschenhaut.
+- **Zombies:** alle sind infizierte Menschen mit demselben Körper wie die Spielfigur. Sie unterscheiden sich nur in Farbe und Kleidung: 14 Outfits (Bauarbeiter, Polizist, Ärztin, Jogger, Soldat, Häftling, Koch …), dazu blasse Haut in mehreren Tönen, verschiedene Haarfarben, manche mit Glatze. Alle haben milchige Augen und schlurfen mit nach vorn gestreckten Armen und schiefem Kopf. Welches Farbfeld welches Kleidungsstück färbt, steht oben in `src/zombies.js` – so lassen sich leicht neue Outfits ergänzen.
 
 Zum Testen: `?schnell` = zehnmal so schnell bauen, `?neu` = Spielstand löschen, `?debug` = Zeichenaufrufe/FPS anzeigen.
 
@@ -75,11 +94,17 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/buildings.js` | Hochhäuser, Wohnblocks, Einfamilienhäuser, Waldhütten, verlassene Camps |
 | `src/assets.js` | Lädt die Quaternius-Modelle (Bäume, Requisiten, Autos, Figur) und ordnet die Texturen zu |
 | `src/controls.js` | Steuerung: Daumen-Stick, Zoomen/Drehen, Tastatur; Kamera folgt der Figur und weicht Gebäuden aus |
-| `src/player.js` | Spielfigur mit Laufanimation |
+| `src/player.js` | Spielfigur mit Lauf-, Schlag-, Treffer- und Sturzanimation |
+| `src/weapon.js` | Nagelschläger (Baseballschläger mit Nägeln statt Säge) |
+| `src/combat.js` | Kampfregeln: Schaden, Reichweite, Zombie-Angriff, Heilen – testbar |
+| `src/fight.js` | Kampf im Spiel: 🏏-Knopf, Lebensbalken, Schadenszahlen, Niederlage |
 | `src/base.js` | Regeln: Gebäude, Kosten, Bauzeiten, Stufen, Platz, Produktion, Lager, Speichern – ohne 3D, testbar |
 | `src/base3d.js` | Aussehen der baubaren Gebäude, Gerüste, grüne/rote Vorschau |
 | `src/building.js` | Bau-Menü, Platzieren, Verbessern, Bau-Timer, Rohstoffleiste, „Willkommen zurück“ |
-| `src/zombies.js` | Zombies (infizierte Menschen + Comic-Zombies): Aussehen, Haltung, schlurfen umher, folgen dir |
+| `src/zombies.js` | Zombies (infizierte Menschen, 14 Outfits): Aussehen, Haltung, schlurfen umher, folgen dir |
+| `src/story.js` | Story: Kapitel, Ziele, Belohnungen – testbar |
+| `src/storyui.js` | Story-Fenster, Ziel-Liste, Lenas Tipps, leuchtende Knöpfe |
+| `src/smooth.js` | Weiche Bewegung ohne Ruck (Kamera) – testbar |
 | `src/quality.js` | FPS-Anzeige und automatische Grafikqualität (Ziel 60 FPS) – testbar |
 | `src/collision.js` | Hindernisse (Häuser, Bäume, Wracks, Palisade) – testbar |
 | `src/map.js` | Kartenaufbau (Stadt, Wald, Straßen, Gebäude, Orte im Wald) – ohne 3D, testbar |

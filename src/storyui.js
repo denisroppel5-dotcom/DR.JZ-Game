@@ -1,0 +1,93 @@
+// Anzeige für Story und Tutorial: Erzählung am Kapitelanfang und -ende, Ziel-Liste oben links,
+// Tipps der Figuren (Lena, Kurt, Emil) und leuchtende Knöpfe, damit man sieht, was als Nächstes zu tun ist.
+// Die Regeln (Kapitel, Ziele, Belohnungen) stehen in story.js.
+import { RESOURCES } from './base.js';
+import { createStory, status, event, kill, claim, saveStory, loadStory } from './story.js';
+
+const KEY = 'zuflucht.story.v1';
+const ICON = Object.fromEntries(RESOURCES.map(r => [r.id, r.icon]));
+const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
+
+// base = Rückgabe von createBuilding (Spielstand + refresh)
+export function createStoryUI({ base, fresh = false }) {
+  if (fresh) localStorage.removeItem(KEY);
+  const st = loadStory(localStorage.getItem(KEY) ?? '') ?? createStory();
+  const persist = () => { try { localStorage.setItem(KEY, saveStory(st)); } catch { /* ohne Speichern */ } };
+
+  const panel = document.body.appendChild(el('div', 'goals off'));
+  const modal = document.body.appendChild(el('div', 'story off'));
+  let collapsed = false, panelKey = '', glowing = null, open = false, check = 0, walked = 0;
+  panel.onclick = () => { collapsed = !collapsed; panelKey = ''; };
+
+  // Erzählung (Anfang oder Ende eines Kapitels) als Fenster
+  function show(title, paragraphs, button, extra = '', then) {
+    open = true;
+    modal.innerHTML = `<small>${title[0]}</small><b>${title[1]}</b>${paragraphs.map(p => `<p>${p}</p>`).join('')}${extra}<button>${button}</button>`;
+    modal.classList.remove('off');
+    modal.querySelector('button').onclick = () => { modal.classList.add('off'); open = false; then?.(); };
+  }
+
+  function render(s) {
+    const c = s.chapter;
+    if (!c) {
+      panel.classList.remove('off');
+      panel.innerHTML = '<div class="ghead">📖 Fortsetzung folgt …</div><div class="gtip">Ihr wartet auf das nächste Lebenszeichen vom Leuchtturm. Baue die Zuflucht weiter aus.</div>';
+      return;
+    }
+    const n = s.goals.filter(g => g.done).length, cur = s.goals[s.current];
+    const key = [st.ch, s.current, n, collapsed, st.kills].join('|');
+    if (key === panelKey) return;
+    panelKey = key;
+    // Im Tutorial nur den aktuellen Schritt zeigen (kleines Fenster, damit das Bau-Menü frei bleibt), sonst alle Ziele
+    const list = s.goals.filter(g => !c.tutorial || g === cur)
+      .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}${g.kills && !g.done ? ` (${st.kills}/${g.kills})` : ''}</li>`).join('');
+    const tip = cur?.tip ? `<div class="gtip"><b>${c.who}:</b> ${cur.tip}</div>` : '';
+    panel.innerHTML = `<div class="ghead">📖 Kapitel ${st.ch + 1} · ${c.title}<span>${n}/${s.goals.length} ${collapsed ? '▾' : '▴'}</span></div>` +
+      (collapsed ? (cur ? `<ul><li class="now">▸ ${cur.text}</li></ul>` : '') : `<ul>${list}</ul>${tip}`);
+    panel.classList.remove('off');
+  }
+
+  // Leuchtender Rahmen um den Knopf, den man als Nächstes drücken soll (Menü-Karten werden neu gebaut → jedes Mal suchen)
+  function glow(sel) {
+    const target = sel ? document.querySelector(sel) : null;
+    if (target === glowing) return;
+    glowing?.classList.remove('glow');
+    glowing = target; glowing?.classList.add('glow');
+  }
+
+  function step() {
+    const s = status(st, base.state);
+    if (s.end) { render(s); glow(null); return; }
+    if (!st.introSeen) {
+      glow(null);
+      show([`Kapitel ${st.ch + 1}`, s.chapter.title], s.chapter.intro, st.ch === 0 ? 'Los geht’s' : 'Weiter', '', () => { st.introSeen = true; persist(); });
+      return;
+    }
+    if (s.complete) {
+      glow(null);
+      const r = claim(st, base.state);
+      persist(); base.refresh();
+      const got = Object.entries(r.got).filter(([, n]) => n > 0).map(([k, n]) => `<span>${ICON[k]} +${n}</span>`).join('');
+      show([`Kapitel ${st.ch} geschafft`, r.chapter.title], r.chapter.outro, 'Weiter', got ? `<div class="got">${got}</div>` : '');
+      return;
+    }
+    render(s);
+    glow(collapsed ? null : s.goals[s.current]?.glow);
+    if (s.chapter.tutorial) document.getElementById('hint')?.classList.add('off'); // Lenas Tipps ersetzen den Hinweis
+  }
+
+  return {
+    // Ereignis aus dem Spiel (Menü geöffnet, Gebäude gewählt …)
+    event(name) { if (event(st, name)) { persist(); check = 1; } },
+    // ein Zombie wurde besiegt (zählt für Ziele wie „Besiege 3 Infizierte“)
+    kill() { kill(st); persist(); check = 1; },
+    // jedes Bild; moving = Spielfigur läuft gerade
+    update(dt, moving) {
+      if (moving && (walked += dt) > 1.2) this.event('moved');
+      if (open || (check += dt) < 0.25) return; // 4× pro Sekunde reicht
+      check = 0;
+      step();
+    },
+    get state() { return st; },
+  };
+}

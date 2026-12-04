@@ -1,0 +1,173 @@
+// Story und Tutorial: Die Geschichte ist in Kapitel geteilt. Jedes Kapitel hat eine Erzählung am Anfang,
+// Ziele (bauen, ausbauen …), eine Belohnung und eine Erzählung am Ende. Kapitel 1 ist das Tutorial:
+// Lena führt Schritt für Schritt durch die ersten Handgriffe.
+// Reine Logik ohne Three.js/Browser → mit `node --test` prüfbar. Die Anzeige steckt in storyui.js.
+import { TYPES, capacity, hqLevel } from './base.js';
+
+// Ziel-Arten:
+//   { event: 'moved' }                 etwas ist passiert (gelaufen, Menü geöffnet, Gebäude gewählt …)
+//   { start: 'holz' }                  Bau begonnen (auch wenn noch nicht fertig)
+//   { build: 'holz', level: 1, n: 1 }  so viele fertige Gebäude dieser Art mit mindestens dieser Stufe
+//   { hq: 2 }                          Hauptquartier mindestens auf dieser Stufe
+//   { has: 'holz', n: 500 }            so viel von einem Rohstoff im Lager
+//   { kills: 3 }                       so viele Infizierte besiegt (seit Beginn des Kapitels)
+export const CHAPTERS = [
+  {
+    id: 'nacht', title: 'Die erste Nacht', tutorial: true, who: 'Lena',
+    intro: [
+      'Einundvierzig Tage ist es her, dass das Fieber kam. Erst husteten die Leute, dann hörten sie auf zu sprechen – und dann standen sie wieder auf.',
+      'Velden, deine Stadt, ist verloren. Du bist allein in den Wald geflohen und irgendwann zusammengebrochen.',
+      'Als du aufwachst, knistert ein Lagerfeuer. Eine junge Frau mit Sanitäterjacke beugt sich über dich: „Ich bin Lena. Kurt und ich haben dich gefunden. Hier am Waldrand ist es sicher – noch. Hilf uns, eine Zuflucht daraus zu machen.“',
+      'Neben dir liegt dein Baseballschläger. Irgendwann auf der Flucht hast du Nägel hineingeschlagen. Er hat dir schon einmal das Leben gerettet.',
+    ],
+    goals: [
+      { event: 'moved', text: 'Sieh dich im Lager um', tip: 'Zieh mit einem Finger über den Bildschirm, um zu laufen. Am PC: WASD oder Pfeiltasten.' },
+      { event: 'attack', text: 'Probiere deinen Schläger aus', tip: 'Kurt: „Draußen vor der Palisade schlurfen Infizierte herum. Zeig mal, wie du mit dem Ding umgehst.“ Tippe auf 🏏 Schlagen – am PC Leertaste.', glow: '.abtn' },
+      { event: 'menu', text: 'Öffne das Bau-Menü', tip: 'Wir brauchen Holz für die Nacht. Tippe unten rechts auf 🔨 Bauen.', glow: '.bbtn' },
+      { event: 'pick:holz', text: 'Wähle die Holzfällerhütte', tip: 'Die Holzfällerhütte 🪓 bringt jede Minute Holz aus dem Wald. Wähle sie aus.', glow: '.card[data-type="holz"]' },
+      { start: 'holz', text: 'Stelle die Hütte auf', tip: 'Die Vorschau steht vor dir. Ist sie grün, tippe auf ✓ Hier bauen. Ist sie rot, lauf ein Stück zur Seite.', glow: '.place .ok' },
+      { build: 'holz', text: 'Warte, bis die Hütte steht', tip: 'Der Bautrupp arbeitet. Über der Baustelle siehst du, wie lange es noch dauert. Sieh dich ruhig solange um.' },
+      { start: 'brunnen', text: 'Baue einen Brunnen', tip: 'Gut gemacht! Ohne Wasser halten wir keine Woche durch. Baue einen Brunnen 🪣 – genauso wie die Hütte.', glow: '.bbtn' },
+      { build: 'brunnen', text: 'Warte, bis der Brunnen fertig ist', tip: 'Wir haben zwei Bautrupps: Du könntest schon etwas anderes bauen, während der Brunnen entsteht.' },
+      { event: 'near', text: 'Stell dich vor ein fertiges Gebäude', tip: 'Stell dich direkt vor die Hütte oder den Brunnen. Dann siehst du, was es liefert, und kannst es später ausbauen.' },
+    ],
+    reward: { holz: 100, schrott: 60 },
+    outro: [
+      'Die Nacht bricht herein. Rauch steigt von der neuen Hütte auf, das Wasser im Brunnen ist klar.',
+      'Kurt, der alte Förster, nickt dir zu: „Für einen Stadtmenschen gar nicht schlecht. Aber eine Hütte macht noch keine Zuflucht.“',
+    ],
+  },
+  {
+    id: 'wurzeln', title: 'Wurzeln schlagen', who: 'Kurt',
+    intro: [
+      'Kurt zeigt auf die leeren Dosen am Feuer. „Die Vorräte aus der Stadt reichen noch ein paar Tage. Dann müssen wir selbst etwas anbauen.“',
+      'Lena ergänzt: „Und aus den Autowracks an der Straße holen wir Schrott. Damit können wir das Hauptquartier verstärken – je stärker es ist, desto mehr können wir bauen und lagern.“',
+    ],
+    goals: [
+      { build: 'garten', text: 'Baue einen Gemüsegarten 🥕' },
+      { build: 'schrott', text: 'Baue einen Schrottplatz 🔧' },
+      { hq: 2, text: 'Baue das Hauptquartier auf Stufe 2 aus', tip: 'Stell dich vor das Hauptquartier 🏚️ und tippe auf ⬆ Stufe 2.' },
+      { kills: 3, text: 'Besiege 3 Infizierte vor der Zuflucht', tip: 'Geh durchs Tor nach draußen. Schlag zu, solange ein Zombie noch ausholt – und halte Abstand, wenn es mehrere sind. In der Zuflucht heilst du schnell.' },
+    ],
+    reward: { nahrung: 80, wasser: 80, schrott: 100 },
+    outro: [
+      'Die Infizierten vor dem Tor sind still. Kurt wischt seinen Spaten ab: „Du kannst kämpfen. Gut. Das wirst du brauchen.“',
+      'Die ersten Tomaten werden rot. Zum ersten Mal seit Wochen gibt es warmes Essen, das nicht aus einer Dose kommt.',
+      'In der Nacht hört Kurt Stimmen zwischen den Bäumen – keine Zombies. Menschen.',
+    ],
+  },
+  {
+    id: 'stimmen', title: 'Stimmen im Wald', who: 'Lena',
+    intro: [
+      'Am Morgen stehen drei Fremde am Tor: eine Mutter mit Sohn und ein Mann mit verbundenem Arm. Sie haben euer Feuer gesehen.',
+      'Lena: „Wir können sie nicht wegschicken. Aber wir brauchen Betten – und der Arm muss versorgt werden, sonst entzündet er sich.“',
+    ],
+    goals: [
+      { build: 'unterkunft', text: 'Baue eine Unterkunft 🛏️' },
+      { build: 'sanitaet', text: 'Baue eine Krankenstation ⛑️' },
+      { build: 'holz', level: 2, text: 'Baue eine Holzfällerhütte auf Stufe 2 aus' },
+    ],
+    reward: { medizin: 20, holz: 150 },
+    outro: [
+      'Der Arm heilt. Der Mann heißt Emil und war Elektriker – „bevor die Welt kaputtging“, sagt er.',
+      'Er hat etwas gesehen, als er durch die Stadt kam: Die Zombies werden mehr. Sie ziehen in Gruppen umher, und nachts kommen sie dem Waldrand immer näher.',
+    ],
+  },
+  {
+    id: 'augen', title: 'Augen in der Dunkelheit', who: 'Kurt',
+    intro: [
+      'Kurt hat Spuren am Zaun gefunden. „Sie testen uns. Wenn eine ganze Horde kommt, hält die Palisade nicht.“',
+      'Wir brauchen Wachen, die früh genug sehen, was aus der Stadt kommt – und eine Werkstatt, in der wir Werkzeug und Waffen bauen können.',
+    ],
+    goals: [
+      { build: 'wachturm', text: 'Baue einen Wachturm 🗼' },
+      { build: 'werkstatt', text: 'Baue eine Werkstatt 🛠️' },
+      { hq: 3, text: 'Baue das Hauptquartier auf Stufe 3 aus' },
+    ],
+    reward: { schrott: 200, holz: 100 },
+    outro: [
+      'Vom Wachturm aus sieht man weit über die Dächer von Velden. Auf dem alten Wasserturm im Norden blinkt nachts ein Licht. Immer dreimal kurz, dreimal lang, dreimal kurz.',
+      'Emil wird blass: „Das ist SOS. Da draußen lebt noch jemand – und sie haben Strom.“',
+    ],
+  },
+  {
+    id: 'signal', title: 'Das Signal', who: 'Emil',
+    intro: [
+      'Emil hat einen Plan: „Gebt mir genug Schrott, und ich baue einen Funkturm. Wenn die da draußen Strom haben, haben sie vielleicht auch ein Funkgerät.“',
+    ],
+    goals: [
+      { build: 'funkturm', text: 'Baue den Funkturm 📡' },
+      { build: 'brunnen', level: 2, text: 'Baue den Brunnen auf Stufe 2 aus' },
+      { has: 'schrott', n: 300, text: 'Lagere 300 Schrott für Ersatzteile' },
+    ],
+    reward: { schrott: 150, medizin: 20 },
+    outro: [
+      'Drei Nächte lang nur Rauschen. Dann, kurz nach Mitternacht, eine Stimme: „…hier spricht Mara, Leuchtturm Nordkap. Wir sind vierzig Leute. Wir haben einen Weg gefunden, das Fieber aufzuhalten. Wer das hört: Kommt zur Küste. Die Brücke an der B7 ist noch –“ Dann bricht die Verbindung ab.',
+      'Alle sehen dich an. Die Küste ist zweihundert Kilometer entfernt, quer durch die Stadt.',
+      'Fortsetzung folgt: Im nächsten Kapitel erkundest du Velden, rettest Überlebende und bereitest den Konvoi zum Leuchtturm vor.',
+    ],
+  },
+];
+
+export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false, kills: 0 });
+
+// Ist ein Ziel erfüllt? base = Spielstand aus base.js
+export function goalDone(g, base, seen = [], kills = 0) {
+  if (g.event) return seen.includes(g.event);
+  if (g.kills) return kills >= g.kills;
+  if (g.start) return base.buildings.some(b => b.type === g.start);
+  if (g.build) return base.buildings.filter(b => b.type === g.build && b.level >= (g.level ?? 1)).length >= (g.n ?? 1);
+  if (g.hq) return hqLevel(base) >= g.hq;
+  if (g.has) return (base.res[g.has] ?? 0) >= g.n;
+  return false;
+}
+
+// Stand des aktuellen Kapitels. Im Tutorial laufen die Ziele nacheinander: Ist ein späteres Ziel schon erfüllt
+// (z. B. weil der Spielstand älter ist als das Tutorial), gelten alle davor auch als erledigt.
+export function status(st, base) {
+  const chapter = CHAPTERS[st.ch];
+  if (!chapter) return { chapter: null, goals: [], current: -1, complete: false, end: true };
+  let done = chapter.goals.map(g => goalDone(g, base, st.seen, st.kills));
+  if (chapter.tutorial) {
+    const last = done.lastIndexOf(true);
+    done = done.map((d, i) => d || i < last);
+  }
+  const current = done.indexOf(false);
+  return { chapter, goals: chapter.goals.map((g, i) => ({ ...g, done: done[i] })), current, complete: current === -1, end: false };
+}
+
+// Etwas ist passiert (gelaufen, Menü geöffnet …). Gibt true zurück, wenn es neu war.
+export function event(st, name) {
+  if (st.seen.includes(name)) return false;
+  st.seen.push(name);
+  return true;
+}
+
+// Ein Infizierter wurde besiegt
+export function kill(st) { st.kills = (st.kills ?? 0) + 1; }
+
+// Kapitel abschließen: Belohnung ins Lager (höchstens bis es voll ist), nächstes Kapitel beginnt
+export function claim(st, base) {
+  const s = status(st, base);
+  if (!s.complete) return null;
+  const got = {};
+  for (const [r, n] of Object.entries(s.chapter.reward ?? {})) {
+    const add = Math.max(0, Math.min(n, capacity(base, r) - base.res[r]));
+    base.res[r] += add; got[r] = Math.floor(add);
+  }
+  st.ch++; st.introSeen = false; st.kills = 0;
+  return { chapter: s.chapter, got };
+}
+
+export const saveStory = st => JSON.stringify(st);
+export function loadStory(text) {
+  try {
+    const d = JSON.parse(text);
+    if (d?.v !== 1) return null;
+    return { v: 1, ch: Math.max(0, Math.min(CHAPTERS.length, Math.floor(d.ch) || 0)), seen: Array.isArray(d.seen) ? d.seen.filter(x => typeof x === 'string') : [], introSeen: !!d.introSeen, kills: Math.max(0, Math.floor(d.kills) || 0) };
+  } catch { return null; }
+}
+
+// Für die Anzeige: Name des Gebäudes zu einem Ziel (für Hervorhebungen im Menü)
+export const goalType = g => g.start ?? g.build ?? null;
+export const typeName = id => TYPES[id]?.name ?? id;

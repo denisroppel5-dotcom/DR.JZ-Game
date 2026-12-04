@@ -10,6 +10,8 @@ import { loadModel, parts, windTime } from './assets.js';
 import { createZombies } from './zombies.js';
 import { buildStructures, MATERIALS } from './buildings.js';
 import { createBuilding } from './building.js';
+import { createStoryUI } from './storyui.js';
+import { createFight } from './fight.js';
 import { createQuality } from './quality.js';
 
 const $ = id => document.getElementById(id);
@@ -37,12 +39,18 @@ scene.add(new THREE.HemisphereLight(0xb8d4ec, 0x4a3f2c, 1.25));
 // Tiefe Abendsonne aus Westen: lange Schatten, warmes Licht auf den Ruinen
 const sun = new THREE.DirectionalLight(0xffc896, 3.2);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.02;
-Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 50 });
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0003;
+sun.shadow.normalBias = 0.015;
+const SHADOW_R = 10; // Schattenbereich: ±10 Einheiten um die Bildmitte
+Object.assign(sun.shadow.camera, { left: -SHADOW_R, right: SHADOW_R, top: SHADOW_R, bottom: -SHADOW_R, near: 1, far: 60 });
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3(-18, 22, 8);
+// Drehung der Schattenkamera (schaut wie die Sonne): damit wird ihr Mittelpunkt im Licht-Raum auf ganze
+// Schatten-Pixel gerastert. Sonst wandern die Kanten beim Laufen um Bruchteile eines Pixels → Flackern.
+const SUN_ROT = new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+const SUN_ROT_INV = SUN_ROT.clone().transpose();
+const SV = new THREE.Vector3();
 // Auflösung und Schatten passt quality.js an, damit das Spiel möglichst mit 60 FPS läuft (iPhone: höchstens 1,5× Auflösung)
 const quality = createQuality({ renderer, scene, sun, display: $('fps') });
 
@@ -61,6 +69,7 @@ function instanced(geo, material, mats, colors, { cast = true, receive = true } 
   mats.forEach((mm, i) => m.setMatrixAt(i, mm));
   if (colors) colors.forEach((c, i) => m.setColorAt(i, new THREE.Color(c)));
   m.castShadow = cast; m.receiveShadow = receive;
+  if (material.userData.depth) m.customDepthMaterial = material.userData.depth; // Blätter wiegen sich auch im Schatten
   m.matrixAutoUpdate = false; // steht still: Lage nicht jedes Bild neu berechnen (spart bei ~8000 Objekten spürbar)
   scene.add(m);
   return m;
@@ -95,7 +104,6 @@ const loadingRoads = Promise.all(MODELS.map(name => loader.loadAsync(`assets/mod
   g.scene.traverse(o => { if (o.isMesh) meshes[name] = o; });
 })));
 const loadingSurvivor = loadModel(loader, 'survivor');
-const loadingZombies = Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n).then(gltf => ({ name: n, gltf }))));
 const loadingInfected = loadModel(loader, 'survivor'); // eigene Kopie: infizierte Menschen (die der Spielfigur bekommt Geister-Teile)
 
 // Quaternius-Modelle (Meter) → Spielwelt: Figur 1,8 m = 0,26 Einheiten
@@ -118,7 +126,7 @@ const COLORS = ['Light', 'Light2', 'Grey', 'Red', 'Yellow', 'Blue', 'Dark', 'Gre
 const TALL = [['3Story_Balcony', 4.21], ['4Story', 5.09], ['4Story_Center', 5.09], ['6Story_Stack', 7.8]];
 QMODELS.push(...[...SMALL, ...SHOP, ...WIDE, ...TALL.map(t => t[0])].map(n => 'bld/' + n));
 const qparts = {};
-const [, survivor, zombieModels, infected] = await Promise.all([loadingRoads, loadingSurvivor, loadingZombies, loadingInfected,
+const [, survivor, infected] = await Promise.all([loadingRoads, loadingSurvivor, loadingInfected,
   Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })))]);
 // Sammeln, am Ende pro Modellteil ein InstancedMesh
 // In 4×4-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
@@ -499,13 +507,17 @@ for (const c of cells) {
   const street = c.alley || c.model?.startsWith('road');
   if ((street && R() < 0.06) || (c.zone === 'forest' && !c.trees && R() < 0.05)) zSpots.push([c.x + rand(-0.3, 0.3), c.z + rand(-0.3, 0.3)]);
 }
-const zombies = await createZombies(scene, world, groundY, infected, zombieModels, zSpots, rand);
+const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand);
 controls.snap(player.position);
 
 // Bauen (Etappe 2). Zum Testen: ?schnell = zehnmal so schnell bauen, ?neu = Spielstand löschen
 const params = new URLSearchParams(location.search);
-const base = createBuilding({ scene, camera, world, sight, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu') });
-if (params.has('debug')) window.zuflucht = { base, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+let story = null; // Story + Tutorial (Kapitel, Ziele, Lenas Tipps)
+const base = createBuilding({ scene, camera, world, sight, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu'), onEvent: e => story?.event(e) });
+story = createStoryUI({ base, fresh: params.has('neu') });
+// Kampf: Schläger gegen Zombies; besiegte Zombies zählen für die Story
+const fight = createFight({ player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: () => story.kill(), onAttack: () => story.event('attack') });
+if (params.has('debug')) window.zuflucht = { base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {
@@ -518,26 +530,33 @@ function resize() {
 addEventListener('resize', resize); resize();
 
 // ?debug zeigt Zeichenaufrufe, Dreiecke und Bilder pro Sekunde
-const stats = new URLSearchParams(location.search).has('debug') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;top:8px;color:#fff;font:12px monospace;background:#0008;padding:4px;z-index:9' })) : null;
+const stats = new URLSearchParams(location.search).has('debug') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;top:8px;color:#fff;font:12px monospace;background:#0008;padding:4px;z-index:9;pointer-events:none' })) : null;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const js0 = performance.now();
   quality.frame();
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const [mx, mz] = controls.move();
-  player.update(dt, mx, mz);
-  zombies.update(dt, player.position);
+  const { hit } = player.update(dt, mx, mz);
+  fight.update(dt, hit);
+  zombies.update(dt, player.position, !player.dead, fight.bite);
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
   const ml = Math.hypot(mx, mz);
   controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);
   controls.update(dt, player.position);
   base.update();
+  story.update(dt, ml > 0.1);
   windTime.value = t;
 
-  // Schattenbereich folgt der Kamera (auf Texel gerastert, damit Schatten nicht flimmern)
-  const tx = controls.target, snap = 16 / 1024;
-  sun.target.position.set(Math.round(tx.x / snap) * snap, 0, Math.round(tx.z / snap) * snap);
-  sun.position.copy(sun.target.position).add(SUN_OFFSET);
+  // Schattenbereich folgt der Kamera, etwas nach vorn versetzt (dorthin, wo man mehr Boden sieht),
+  // im Licht-Raum auf ganze Schatten-Pixel gerastert, damit die Schatten nicht flackern
+  const tx = controls.target, texel = 2 * SHADOW_R / sun.shadow.mapSize.x;
+  const fx = tx.x - camera.position.x, fz = tx.z - camera.position.z, fl0 = Math.hypot(fx, fz) || 1;
+  SV.set(tx.x + fx / fl0 * 2, 0, tx.z + fz / fl0 * 2).applyMatrix4(SUN_ROT_INV);
+  SV.x = Math.round(SV.x / texel) * texel; SV.y = Math.round(SV.y / texel) * texel;
+  SV.applyMatrix4(SUN_ROT);
+  sun.target.position.copy(SV);
+  sun.position.copy(SV).add(SUN_OFFSET);
 
   // Feuer flackert
   const fl = 0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07 + Math.sin(t * 23.1) * 0.04;

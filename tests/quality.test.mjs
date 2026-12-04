@@ -39,3 +39,17 @@ test('lange flüssig → wieder schöner, aber nicht gleich zurück auf die zu l
   assert.equal(st.level, 0);               // nach 30 flüssigen Sekunden neuer Versuch
   assert.ok(LEVELS.length >= 4);
 });
+
+test('immer wieder zu langsam → seltener neu versuchen (weniger sichtbare Wechsel)', () => {
+  const st = fresh();
+  run(st, [35, 35, 60, 60, 60]);           // runter auf 1
+  run(st, Array(30).fill(60));             // nach 30 s wieder Stufe 0
+  assert.equal(st.level, 0);
+  run(st, [60, 60, 35, 35, 60, 60, 60]);   // (2 s messen) wieder zu langsam → runter, Wartezeit verdoppelt
+  assert.equal(st.level, 1);
+  assert.equal(st.retry, 60);
+  run(st, Array(40).fill(60));
+  assert.equal(st.level, 1);               // 40 s reichen jetzt nicht mehr
+  run(st, Array(25).fill(60));
+  assert.equal(st.level, 0);               // nach 60 s
+});

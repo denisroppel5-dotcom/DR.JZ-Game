@@ -51,6 +51,16 @@ Prüft, dass die Bau-Regeln stimmen (Kosten, Bauzeit, Platz, Stufen, Speichern),
 
 Tipp: Mit `index.html?cam=14,14,8` startet die Spielfigur an einer bestimmten Stelle (x, z, Kamera-Abstand).
 
+## Neue 3D-Modelle hinzufügen
+
+Modelle in `assets/q/` und `assets/q/bld/` sind mit **Meshopt** gepackt (halb so groß, lädt schneller am Handy). Neue Modelle dort am besten auch packen:
+
+```bash
+npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
+```
+
+**Nicht** packen: `assets/q/nature/` (Bäume, Gras, Blumen) – der Wind-Effekt braucht die ungepackten Koordinaten.
+
 ## Ordner
 
 | Ordner | Inhalt |

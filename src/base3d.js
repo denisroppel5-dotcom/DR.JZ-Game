@@ -183,7 +183,7 @@ export function ghostModel(type) {
   const pad = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), ghostOk);
   pad.position.y = 0.01; g.add(pad);
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-  g.setOk = ok => g.traverse(o => { if (o.isMesh) o.material = ok ? ghostOk : ghostBad; });
+  g.setOk = ok => { if (g.ok === ok) return; g.ok = ok; g.traverse(o => { if (o.isMesh) o.material = ok ? ghostOk : ghostBad; }); }; // nur bei Wechsel
   g.setOk(true);
   return g;
 }

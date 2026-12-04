@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBase, build, upgrade, tick, cost, buildSeconds, fits, footprint, hqLevel, maxCount, save, load, progress, formatTime, BUILDERS, START_RESOURCES, advance, production, rates, capacity } from '../src/base.js';
+import { createBase, build, upgrade, tick, cost, buildSeconds, fits, footprint, hqLevel, maxCount, save, load, progress, formatTime, BUILDERS, START_RESOURCES, advance, production, rates, capacity, TYPES, MAX_LEVEL, RESOURCES } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [{ x: 0, z: 0, r: 0.5 }] }; // Lagerfeuer in der Mitte
 const T0 = 1_000_000;
@@ -108,6 +108,23 @@ test('Lager ist begrenzt und wächst mit dem Hauptquartier', () => {
   advance(s, T0 + 30 * 24 * 3600e3);                              // ein Monat weg
   assert.equal(s.res.holz, capacity(s, 'holz'));
   assert.ok(capacity(s, 'holz', 2) > capacity(s, 'holz', 1));
+});
+
+test('jede Stufe ist bezahlbar: Kosten passen ins Lager, wenn die Stufe erlaubt ist', () => {
+  for (const type of Object.keys(TYPES)) for (let lv = 1; lv <= MAX_LEVEL; lv++) {
+    const hq = type === 'hq' ? Math.max(1, lv - 1) : lv;   // Hauptquartier-Stufe, ab der diese Stufe gebaut werden darf
+    const s = { buildings: [{ type: 'hq', level: hq }] };
+    for (const [r, n] of Object.entries(cost(type, lv))) assert.ok(n <= capacity(s, r), `${type} Stufe ${lv}: ${n} ${r} > Lager ${capacity(s, r)}`);
+  }
+});
+
+test('beschädigter Spielstand wird repariert statt NaN', () => {
+  const text = JSON.stringify({ v: 1, res: { holz: 'viel', wasser: null }, buildings: [{ id: 5, type: 'hq', x: 3, z: -1, level: 1 }, { id: 'x', type: 'gibtsnicht', x: 0, z: 0 }] });
+  const { state } = load(text, T0);
+  for (const r of RESOURCES) assert.ok(Number.isFinite(state.res[r.id]), r.id);
+  assert.equal(state.buildings.length, 1);
+  assert.equal(state.nextId, 6);
+  assert.equal(state.buildings[0].rot, 0);
 });
 
 test('Zeitanzeige', () => {

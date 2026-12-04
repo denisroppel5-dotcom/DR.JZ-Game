@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { generateMap, rng, zoneAt, CAMP_R, SIZE } from './map.js';
 import { createControls } from './controls.js';
 import { createWorld } from './collision.js';
@@ -23,9 +24,11 @@ renderer.toneMappingExposure = 1.05;
 const FOG = 0x8fa3a8;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(FOG);
-scene.fog = new THREE.Fog(FOG, 12, 28); // Dunst verdeckt die Sichtgrenze
+const FOG_END = 28;
+scene.fog = new THREE.Fog(FOG, 12, FOG_END); // Dunst verdeckt die Sichtgrenze
 
-const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 30);
+// Sichtweite endet genau dort, wo der Nebel alles verdeckt – dahinter würde man nur Unsichtbares zeichnen
+const camera = new THREE.PerspectiveCamera(35, 1, 0.5, FOG_END + 0.2);
 const controls = createControls(camera, renderer.domElement, { joy: $('joy'), knob: $('knob'), maxDist: 9 }); // Grenze fürs Rauszoomen
 const world = createWorld(); // Hindernisse für die Spielfigur
 
@@ -80,14 +83,15 @@ const MODELS = ['pavement', 'road-corner', 'road-intersection', 'road-split', 'r
 const manager = new THREE.LoadingManager();
 manager.onProgress = (_, done, total) => { $('bar').style.width = (100 * done / total) + '%'; };
 const loader = new GLTFLoader(manager);
+loader.setMeshoptDecoder(MeshoptDecoder); // Modelle sind gepackt (halb so groß), siehe README
 const meshes = {};
-await Promise.all(MODELS.map(name => loader.loadAsync(`assets/models/${name}.glb`).then(g => {
+// Alle Modelle gleichzeitig anfordern (nicht nacheinander) – spart am Handy-Netz viele Sekunden
+const loadingRoads = Promise.all(MODELS.map(name => loader.loadAsync(`assets/models/${name}.glb`).then(g => {
   g.scene.updateMatrixWorld();
   g.scene.traverse(o => { if (o.isMesh) meshes[name] = o; });
 })));
-
-const survivor = await loadModel(loader, 'survivor');
-const zombieModels = await Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n)));
+const loadingSurvivor = loadModel(loader, 'survivor');
+const loadingZombies = Promise.all(['Zombie_Basic', 'Zombie_Chubby', 'Zombie_Ribcage', 'Zombie_Arm'].map(n => loadModel(loader, n)));
 
 // Quaternius-Modelle (Meter) → Spielwelt: Figur 1,8 m = 0,26 Einheiten
 const M = 0.145;
@@ -109,7 +113,8 @@ const COLORS = ['Light', 'Light2', 'Grey', 'Red', 'Yellow', 'Blue', 'Dark', 'Gre
 const TALL = [['3Story_Balcony', 4.21], ['4Story', 5.09], ['4Story_Center', 5.09], ['6Story_Stack', 7.8]];
 QMODELS.push(...[...SMALL, ...SHOP, ...WIDE, ...TALL.map(t => t[0])].map(n => 'bld/' + n));
 const qparts = {};
-await Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })));
+const [, survivor, zombieModels] = await Promise.all([loadingRoads, loadingSurvivor, loadingZombies,
+  Promise.all(QMODELS.map(n => loadModel(loader, n).then(g => { qparts[n] = parts(g); })))]);
 // Sammeln, am Ende pro Modellteil ein InstancedMesh
 // In 4×4-Felder aufgeteilt: Felder außerhalb des Bildes zeichnet die Grafikkarte gar nicht erst
 const placed = {};
@@ -195,11 +200,10 @@ function pathDist(x, z) {
 }
 const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z * 1.3 - x * 0.4) * 0.3 + Math.sin((x + z) * 3.1) * 0.2;
 {
-  const geo = new THREE.PlaneGeometry(200, 200, 250, 250); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
-  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), ashy = new THREE.Color(0x6e6e5c), gravel = new THREE.Color(0x77736a);
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), n = noise(x, z), d = Math.hypot(x, z), zone = zoneAt(Math.round(x), Math.round(z));
+  const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), gravel = new THREE.Color(0x77736a);
+  const c = new THREE.Color();
+  function groundColor(x, z) {
+    const n = noise(x, z), d = Math.hypot(x, z), zone = zoneAt(Math.round(x), Math.round(z));
     c.copy(grass).lerp(dry, THREE.MathUtils.clamp(n * 0.6 + 0.2, 0, 1) * 0.5);
     if (zone === 'forest' || Math.max(Math.abs(x), Math.abs(z)) > SIZE / 2) c.lerp(moss, 0.55 + n * 0.15);
     // Weicher Übergang am Stadtrand: Kies/Schotter läuft in die Wiese aus statt harter Kante
@@ -209,11 +213,20 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
     for (const p of pois) c.lerp(mud, 0.75 * THREE.MathUtils.smoothstep(1.6 + n * 0.3, 0.9, Math.hypot(x - p.x, z - p.z))); // Lichtung um Hütten/Camps
     c.lerp(mud, THREE.MathUtils.smoothstep(CAMP_R + 0.4 + n * 0.3, CAMP_R - 0.4, d)); // festgetretene Erde in der Zuflucht
     c.lerp(mud, 0.8 * THREE.MathUtils.smoothstep(0.45, 0.15, pathDist(x, z) + n * 0.06)); // Trampelpfad
-    c.toArray(col, i * 3);
+    return c;
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const g = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  g.position.y = -0.02; g.receiveShadow = true; scene.add(g); // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
+  // In 10×10 Stücke geteilt: nur Stücke im Bild werden gezeichnet (vorher immer die ganze 200×200-Fläche)
+  const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const TOTAL = 200, CHUNKS = 10, CS = TOTAL / CHUNKS, SEG = 25; // 0,8 Einheiten Raster wie vorher
+  for (let i = 0; i < CHUNKS; i++) for (let j = 0; j < CHUNKS; j++) {
+    const cx = -TOTAL / 2 + (i + 0.5) * CS, cz = -TOTAL / 2 + (j + 0.5) * CS;
+    const geo = new THREE.PlaneGeometry(CS, CS, SEG, SEG); geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
+    for (let v = 0; v < pos.count; v++) groundColor(cx + pos.getX(v), cz + pos.getZ(v)).toArray(col, v * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const g = new THREE.Mesh(geo, groundMat);
+    g.position.set(cx, -0.02, cz); g.receiveShadow = true; scene.add(g); // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
+  }
 }
 
 // ---------- Bäume, Büsche, Steine, Gras (Quaternius-Modelle, CC0) ----------
@@ -385,7 +398,8 @@ for (const [x, z, w, d] of [[0, -0.33, 0.7, 0.04], [0, 0.33, 0.7, 0.04], [-0.33,
 const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.35, 4), std(0x4a4436));
 roof.rotation.y = Math.PI / 4; roof.position.y = 1.95; roof.castShadow = true; tower.add(roof);
 for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) post(0.42, x, 1.66, z, 0.02);
-const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffc070 }));
+const LAMP = new THREE.Color(0xffc070);
+const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: LAMP }));
 lamp.position.set(0, 1.62, 0); tower.add(lamp);
 tower.position.set(Math.cos(GATE + 0.55) * (WALL_R - 0.5), 0.05, Math.sin(GATE + 0.55) * (WALL_R - 0.5));
 world.circle(tower.position.x, tower.position.z, 0.38);
@@ -473,7 +487,7 @@ controls.snap(player.position);
 // Bauen (Etappe 2). Zum Testen: ?schnell = zehnmal so schnell bauen, ?neu = Spielstand löschen
 const params = new URLSearchParams(location.search);
 const base = createBuilding({ scene, camera, world, player, area: buildArea, speed: params.has('schnell') ? 10 : 1, fresh: params.has('neu') });
-if (params.has('debug')) window.zuflucht = { base, player, buildArea }; // zum Untersuchen in der Browser-Konsole
+if (params.has('debug')) window.zuflucht = { base, player, buildArea, scene, renderer, camera }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 function resize() {
@@ -506,7 +520,7 @@ renderer.setAnimationLoop(() => {
   const fl = 0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07 + Math.sin(t * 23.1) * 0.04;
   fireLight.intensity = 3 * fl;
   flames.forEach((f, i) => { f.userData.h ??= f.scale.y; f.scale.y = f.userData.h * (fl + Math.sin(t * (9 + i * 3)) * 0.12); f.rotation.y = t * (1 + i); });
-  lamp.material.color.setScalar(0.8 + fl * 0.2).multiply(new THREE.Color(0xffc070));
+  lamp.material.color.copy(LAMP).multiplyScalar(0.8 + fl * 0.2);
   const ep = emberGeo.attributes.position;
   for (let i = 0; i < EMBERS; i++) {
     emberLife[i] += dt * 0.6;

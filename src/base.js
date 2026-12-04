@@ -191,7 +191,15 @@ export function load(text, now = Date.now()) {
   try {
     const d = JSON.parse(text);
     if (d?.v !== 1 || !Array.isArray(d.buildings) || !d.buildings.some(b => b.type === 'hq')) return null;
-    const s = { res: { ...START_RESOURCES, ...d.res }, last: Math.min(d.last ?? now, now), nextId: d.nextId, buildings: d.buildings.filter(b => TYPES[b.type]) };
+    // Beschädigte Werte (fehlend, kein Zahlenwert) durch sichere ersetzen, damit nie "NaN" angezeigt wird
+    const num = (v, fallback) => (Number.isFinite(v) ? v : fallback);
+    const res = {};
+    for (const r of RESOURCES) res[r.id] = Math.max(0, num(d.res?.[r.id], START_RESOURCES[r.id]));
+    const buildings = d.buildings.filter(b => TYPES[b.type] && Number.isFinite(b.x) && Number.isFinite(b.z))
+      .map(b => ({ ...b, rot: num(b.rot, 0) % 4, level: Math.min(MAX_LEVEL, Math.max(0, num(b.level, 1))), job: b.job && Number.isFinite(b.job.end) ? b.job : null }));
+    if (!buildings.some(b => b.type === 'hq')) return null;
+    const nextId = Math.max(num(d.nextId, 0), ...buildings.map(b => num(b.id, 0) + 1));
+    const s = { res, last: Math.min(num(d.last, now), now), nextId, buildings };
     const ms = now - s.last;
     const { done, gained } = advance(s, now);
     return { state: s, away: { ms, done, gained } };

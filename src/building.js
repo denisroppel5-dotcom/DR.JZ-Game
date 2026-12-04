@@ -13,6 +13,8 @@ const KEY = 'zuflucht.basis.v1';
 const ICON = Object.fromEntries(RESOURCES.map(r => [r.id, r.icon]));
 const costHtml = (c, res) => Object.entries(c).map(([r, n]) => `<span class="${res && (res[r] ?? 0) < n ? 'lack' : ''}">${ICON[r]} ${n}</span>`).join(' ');
 const el = (tag, cls, html = '') => Object.assign(document.createElement(tag), { className: cls, innerHTML: html });
+// 3D-Daten eines entfernten Modells freigeben (Materialien werden geteilt und bleiben)
+const dispose = obj => obj.traverse(o => o.geometry?.dispose());
 
 export function createBuilding({ scene, camera, world, player, area, speed = 1, fresh = false }) {
   // ---------- Spielstand ----------
@@ -94,7 +96,7 @@ export function createBuilding({ scene, camera, world, player, area, speed = 1, 
   const rotate = () => { if (placing) placing.rot = (placing.rot + 1) % 4; };
   function cancelPlacing() {
     if (!placing) return;
-    scene.remove(placing.ghost); placing = null;
+    scene.remove(placing.ghost); dispose(placing.ghost); placing = null;
     placeBar.classList.add('off'); buildBtn.classList.remove('off');
   }
   function confirmPlacing() {
@@ -135,11 +137,11 @@ export function createBuilding({ scene, camera, world, player, area, speed = 1, 
       shown.set(b.id, s); addSolid(b);
     }
     const lv = Math.max(b.level, 1);
-    if (s.level !== lv) { if (s.model) s.group.remove(s.model); s.model = buildingModel(b.type, lv); s.group.add(s.model); s.level = lv; }
+    if (s.level !== lv) { if (s.model) { s.group.remove(s.model); dispose(s.model); } s.model = buildingModel(b.type, lv); s.group.add(s.model); s.level = lv; }
     // Neubau wächst aus dem Boden, Ausbau zeigt das alte Gebäude mit Gerüst
     s.model.scale.y = b.level === 0 ? 0.08 + 0.92 * progress(b, now) : 1;
     if (b.job && !s.scaffold) { s.scaffold = scaffold(b.type); s.group.add(s.scaffold); }
-    if (!b.job && s.scaffold) { s.group.remove(s.scaffold); s.scaffold = null; }
+    if (!b.job && s.scaffold) { s.group.remove(s.scaffold); dispose(s.scaffold); s.scaffold = null; }
     if (b.job && !s.label) s.label = labels.appendChild(el('div', 'tag', '<span></span><i><b></b></i>'));
     if (!b.job && s.label) { s.label.remove(); s.label = null; }
   }

@@ -11,7 +11,15 @@ export function createZombies(scene, world, groundY, models, spots, rand) {
     const model = clone(g.scene);
     const box = new THREE.Box3().setFromObject(model);
     model.scale.setScalar(HEIGHT / (box.max.y - box.min.y) * rand(0.9, 1.1));
-    model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+    // Nur zeichnen, was im Bild ist: Hülle einmal aus der Pose berechnen und großzügig erweitern,
+    // damit Arme/Beine beim Laufen nicht über den Rand ragen (vorher wurden alle Zombies immer gezeichnet)
+    model.updateMatrixWorld(true);
+    model.traverse(o => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      if (o.isSkinnedMesh) { o.computeBoundingSphere(); o.boundingSphere.radius *= 1.5; }
+      else o.frustumCulled = false;
+    });
     const root = new THREE.Group(); root.add(model);
     root.position.set(x, groundY(x, z), z); root.rotation.y = rand(0, 6.3);
     scene.add(root);

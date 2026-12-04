@@ -86,7 +86,16 @@ function shamble(model, rand) {
 // human: Spielfigur-Modell (eigene Ladung, nicht die der Spielfigur)
 // horde = so viele zusätzliche Infizierte für Horden-Angriffe (Kapitel 8). Sie warten unsichtbar,
 // bis summon() sie an den Stadtrand stellt; von dort marschieren sie auf die Zuflucht zu.
-export async function createZombies(scene, world, groundY, human, spots, rand, { horde = 0, camp = { x: 0, z: 0, r: 5 }, wallEvery = 1.5 } = {}) {
+export async function createZombies(scene, world, groundY, human, spots, rand, { horde = 0, camp = { x: 0, z: 0, r: 5 }, wallEvery = 1.5, camera = null } = {}) {
+  // Animationen nur für Zombies im Bild rechnen (mit Rand, damit auch ihr Schatten stimmt); die anderen holen
+  // die verpasste Zeit nach, sobald sie wieder ins Bild kommen
+  const view = new THREE.Frustum(), VM = new THREE.Matrix4(), SPH = new THREE.Sphere(new THREE.Vector3(), 1.2);
+  const seen = z => !camera || view.intersectsSphere(SPH.set(SPH.center.set(z.x, 0.15, z.z), 1.2));
+  function animate(z, dt) {
+    if (!seen(z)) { z.lag = Math.min(3, (z.lag ?? 0) + dt); return false; }
+    z.mixer.update(dt + (z.lag ?? 0)); z.lag = 0;
+    return true;
+  }
   spots = [...spots, ...Array.from({ length: horde }, () => [0, -200])];
   const pick = a => a[Math.floor(rand(0, a.length))];
   let mat; human.scene.traverse(o => { if (o.isSkinnedMesh) mat = o.material; });
@@ -134,7 +143,7 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
     };
   });
   // Die letzten `horde` Zombies gehören zur Horde und schlafen erst einmal
-  for (const z of list.slice(list.length - horde)) { z.horde = true; z.off = true; z.root.visible = false; }
+  for (const z of list.slice(list.length - horde)) { z.horde = true; z.off = true; z.dead = true; z.root.visible = false; } // off = auch tot (Kampf, Kisten, Sammeln ignorieren sie)
 
   // Schaden an einem Zombie (Schläger oder Wachturm). from = woher der Schlag kommt (für den Rückstoß)
   function hurt(z, dmg, crit, fromX, fromZ, knock = PLAYER.knock) {
@@ -183,10 +192,11 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
       return z;
     },
     // Alle Horden-Zombies verschwinden (Morgengrauen oder Durchbruch)
-    dismiss() { for (const z of list) if (z.horde) { z.off = true; z.march = false; z.siege = false; z.root.visible = false; } },
+    dismiss() { for (const z of list) if (z.horde) { z.off = true; z.dead = true; z.march = false; z.siege = false; z.root.visible = false; } },
     // alive = Spielfigur kann angegriffen werden; bite(schaden, zombie) wird bei einem Treffer aufgerufen
     // wallHit(zombie) wird aufgerufen, wenn ein Horden-Zombie auf die Palisade einschlägt
     update(dt, player, alive = true, bite = () => {}, wallHit = () => {}) {
+      if (camera) view.setFromProjectionMatrix(VM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const z of list) {
         if (z.off) continue;
         const p = z.root.position, dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz);
@@ -200,7 +210,7 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
           z.root.visible = z.deadT < 10 && d < NEAR + 4;
           if (z.horde) { if (z.deadT > 10) { z.off = true; z.root.visible = false; } }
           else if (z.deadT > ZOMBIE.respawn && Math.hypot(player.x - z.home[0], player.z - z.home[1]) > 8) reset(z);
-          if (z.root.visible) { z.death.setEffectiveWeight(1); z.walk.setEffectiveWeight(0); z.idle.setEffectiveWeight(0); z.mixer.update(dt); }
+          if (z.root.visible) { z.death.setEffectiveWeight(1); z.walk.setEffectiveWeight(0); z.idle.setEffectiveWeight(0); animate(z, dt); }
           continue;
         }
         z.root.visible = d < NEAR + 4;
@@ -261,8 +271,7 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
         z.w += ((speed ? 1 : 0) - z.w) * Math.min(1, dt * 6);
         z.walk.setEffectiveWeight(z.w * rest); z.idle.setEffectiveWeight((1 - z.w) * rest);
         z.walk.timeScale = speed === CHASE ? 1.5 : z.pace;
-        z.mixer.update(dt);
-        z.pose(1 - pw);
+        if (animate(z, dt)) z.pose(1 - pw);
       }
     },
   };

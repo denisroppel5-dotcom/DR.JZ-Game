@@ -34,8 +34,14 @@ export function createStoryUI({ base, fresh = false }) {
   function render(s) {
     const c = s.chapter;
     if (!c) {
+      // Auch hier ein- und ausklappbar (sonst bedeckte der Kasten am Handy dauerhaft das obere Bild und Tippen tat nichts)
+      const key = 'ende|' + collapsed;
+      if (key === panelKey) return;
+      panelKey = key;
+      panel.classList.toggle('mini', collapsed);
+      panel.innerHTML = collapsed ? '<div class="ghead">📖 Fortsetzung folgt<span>▾</span></div>'
+        : '<div class="ghead">📖 Fortsetzung folgt …<span>▴</span></div><div class="gtip">Die nächsten Kapitel sind in Arbeit. Bis dahin: Baue die Zuflucht aus und durchsuche Kisten in der Stadt.</div>';
       panel.classList.remove('off');
-      panel.innerHTML = '<div class="ghead">📖 Fortsetzung folgt …</div><div class="gtip">Die nächsten Kapitel sind in Arbeit. Bis dahin: Baue die Zuflucht aus und durchsuche Kisten in der Stadt.</div>';
       return;
     }
     const n = s.goals.filter(g => g.done).length, cur = s.goals[s.current];

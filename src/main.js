@@ -578,6 +578,9 @@ for (let i = 0; i < 10; i++) {
   const [dx, dz] = pharmacy.dir, along = rand(-2.6, 2.6), out = rand(0.4, 1.4);
   zSpots.push([pharmacy.door[0] + dx * out + dz * along, pharmacy.door[1] + dz * out - dx * along]);
 }
+// Niemand fängt in einem Haus an: Die Menge vor der Apotheke reichte bis in die Hochhäuser gegenüber – dort standen
+// 4 Zombies unsichtbar in der Wand und tauchten nach dem Wiederbeleben immer wieder darin auf
+for (const s of zSpots) [s[0], s[1]] = world.resolve(s[0], s[1], 0.06);
 const zombies = await createZombies(scene, world, groundY, infected, zSpots, rand, { horde: 12, camp: { x: 0, z: 0, r: WALL_R }, wallEvery: WALL.every, camera }); // + schlafende Horde für Kapitel 8
 controls.snap(player.position);
 

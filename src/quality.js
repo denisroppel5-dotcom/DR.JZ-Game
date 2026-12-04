@@ -49,6 +49,20 @@ export function decide(st, fps) {
 }
 function change(st, level) { st.level = level; st.slow = st.fast = 0; st.wait = 2; return level; }
 
+// Bild-Takt: Wird zum Zeitpunkt now (ms) gezeichnet? step = ms pro Bild (60 bzw. 30 FPS), st = { next, last, vsync }.
+// Der Abstand der Bildwechsel (vsync) wird gemessen; ein Bild darf bis zu einem halben Bildwechsel vor dem Takt kommen.
+// next bleibt höchstens ¼ Bildwechsel neben „jetzt + step“: Ein starres Raster lief bei Bildschirmen, die minimal
+// schneller oder langsamer als 60 Hz sind, langsam weg → im Qualitätsmodus fiel alle paar Sekunden ein Bild aus,
+// im Leistungsmodus kamen die 30 Bilder ungleichmäßig (mal 1, mal 3 Bildwechsel Abstand). Nach Pausen setzt es neu an.
+export function pace(st, now, step) {
+  const d = now - st.last;
+  st.last = now;
+  if (d > 2 && d < 50) st.vsync += (d - st.vsync) * 0.05;
+  if (now < st.next - st.vsync / 2) return false;
+  st.next = Math.min(Math.max(st.next + step, now + step - st.vsync / 4), now + step + st.vsync / 4);
+  return true;
+}
+
 // Zwei Modi (Einstellungen ⚙️): 'qualitaet' = hohe Auflösung, 60 FPS (senkt nur bei Bedarf automatisch)
 // 'leistung' = feste niedrige Auflösung, 30 FPS (schont Akku und Wärme, läuft auch auf schwachen Geräten ruhig)
 export const MODES = {
@@ -78,7 +92,8 @@ export function createQuality({ renderer, scene, sun, display }) {
   }
   apply();
 
-  let frames = 0, t0 = performance.now(), fps = TARGET, next = 0;
+  let frames = 0, t0 = performance.now(), fps = TARGET;
+  const tick = { next: 0, last: 0, vsync: 1000 / 60 };
   let STEP = 1000 / MODES[mode].fps;
   return {
     get fps() { return fps; },
@@ -96,8 +111,7 @@ export function createQuality({ renderer, scene, sun, display }) {
     // Gibt false zurück, wenn dieses Bild ausgelassen wird (Bildschirm schneller als 60 Hz bzw. 30 FPS im Leistungsmodus)
     frame() {
       const now = performance.now();
-      if (now < next - 3) return false;
-      next = now - next > 50 ? now + STEP : next + STEP;          // fester Takt (60 bzw. 30); nach Pausen neu ansetzen
+      if (!pace(tick, now, STEP)) return false;
       frames++;
       const dt = now - t0;
       if (dt < 1000) return true;

@@ -137,6 +137,8 @@ const texUrban = weather(meshes['pavement'].material.map, 0.55, 0.88, [1, 0.97, 
 // ---------- Karte aus Kacheln ----------
 const { cells, structures, pois } = generateMap(7);
 const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
+// Keine Graslücken zwischen Häusern und Straße: leere Stadtfelder (außer Gärten) werden Gehweg
+for (const c of cells) if (c.zone === 'city' && !c.model && !c.garden) { c.model = 'pavement'; c.k = 0; }
 const byModel = {};
 for (const c of cells) if (c.model && !c.model.startsWith('building')) (byModel[c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
 for (const [name, list] of Object.entries(byModel)) {
@@ -207,7 +209,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const g = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
-  g.receiveShadow = true; scene.add(g);
+  g.position.y = -0.02; g.receiveShadow = true; scene.add(g); // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
 }
 
 // ---------- Bäume, Büsche, Steine, Gras (Quaternius-Modelle, CC0) ----------

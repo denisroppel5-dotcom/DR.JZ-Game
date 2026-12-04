@@ -63,7 +63,7 @@ const SUN_OFFSET = new THREE.Vector3(-18, 22, 8);
 const SUN_ROT = new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
 const SUN_ROT_INV = SUN_ROT.clone().transpose();
 const SV = new THREE.Vector3();
-// Auflösung und Schatten passt quality.js an, damit das Spiel möglichst mit 60 FPS läuft (iPhone: höchstens 1,5× Auflösung)
+// Auflösung und Schatten passt quality.js an, damit das Spiel möglichst mit 60 FPS läuft (bis 2× Auflösung)
 const quality = createQuality({ renderer, scene, sun, display: $('fps') });
 
 // ---------- Hilfen ----------
@@ -613,8 +613,8 @@ addEventListener('resize', resize); resize();
 const stats = new URLSearchParams(location.search).has('debug') ? document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;top:8px;color:#fff;font:12px monospace;background:#0008;padding:4px;z-index:9;pointer-events:none' })) : null;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
+  if (!quality.frame()) return;          // 120/144-Hz-Bildschirm: gleichmäßig 60 Bilder
   const js0 = performance.now();
-  quality.frame();
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const [mx, mz] = controls.move();
   const { hit } = player.update(dt, mx, mz);

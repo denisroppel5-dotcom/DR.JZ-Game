@@ -2,6 +2,7 @@
 
 3D-Aufbau-Survival fürs Handy: eine Zuflucht zwischen verlassener Stadt und Wald, Zombie-Horden, kein Rundenende.
 Der Plan steht in [`docs/KONZEPT.md`](docs/KONZEPT.md), die Zusammenarbeit in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+Mein Nachschlagewerk mit allen wichtigen Zahlen, Befehlen und Platz für Notizen: [`WISSENSBANK.md`](WISSENSBANK.md).
 
 ## Lokal starten
 

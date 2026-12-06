@@ -75,10 +75,11 @@ export function createBuilding({ scene, camera, world, sight, player, area, spee
   function renderMenu() {
     menu.innerHTML = '<div class="mhead"><b>Bauen</b><button class="x" aria-label="Schließen">✕</button></div>';
     const grid = menu.appendChild(el('div', 'cards'));
-    for (const [id, t] of Object.entries(TYPES)) {
-      const why = whyNotBuild(state, id);
+    // Was man bauen kann zuerst, gesperrte Gebäude ans Ende
+    const list = Object.entries(TYPES).map(([id, t]) => [id, t, whyNotBuild(state, id)]).sort((a, b) => !!a[2] - !!b[2]);
+    for (const [id, t, why] of list) {
       const card = grid.appendChild(el('button', 'card' + (why ? ' no' : ''),
-        `<i>${t.icon}</i><b>${t.name}</b><small>${t.info}${t.makes ? ` <strong>${makesText(id, 1)}</strong>` : ''}</small>` +
+        `<i>${t.icon}</i><b>${t.name}</b><small>${t.info}</small>${t.makes ? `<strong>${makesText(id, 1)}</strong>` : ''}` +
         `<em>${costHtml(cost(id, 1), state.res)} <span>⏱ ${formatTime(buildSeconds(id, 1) / speed)}</span></em>` +
         `<u>${why ?? `${countOf(state, id)}/${maxCount(state, id)} gebaut`}</u>`));
       card.dataset.type = id;

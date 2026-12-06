@@ -19,15 +19,15 @@ Du suchst keine Programmfehler (das macht der Agent `fehleranalyse`) – meldest
    nur? Reichen die Belohnungen für das nächste Kapitel? Kann man sich festspielen (z. B. alle Rohstoffe verbraucht,
    Hunger stoppt die Arbeit, zu wenig Medizin für Wunden)? Kleine Node-Skripte mit den echten Funktionen helfen
    (`import { … } from './src/base.js'`).
-3. **Im Browser spielen** (Playwright vorinstalliert, Chromium mit
-   `args: ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']`, Server:
-   `(setsid python3 -m http.server 8765 >/dev/null 2>&1 &)` im Repo). `index.html?debug` stellt `window.zuflucht`
+3. **Im Browser spielen** mit den Helfern aus `tools/game.mjs` (eigener Server, kein Port nötig; `launch()` nimmt
+   echtes Chrome, sonst Chromium mit swiftshader; `openGame(ctx, srv.url, { storage })`, `goTo(page, 'city')`).
+   `index.html?debug` stellt `window.zuflucht`
    bereit (`player`, `zombies`, `fight`, `story`, `base`, `siege`, `explore`, `controls`, `site` = Wasserturm,
    `pharmacy` = Apotheke). Kapitel lassen sich über `localStorage['zuflucht.story.v1']`
    (`{"v":1,"ch":N,"seen":[],"introSeen":false,"kills":0,"loots":0}`) direkt anspringen, `?neu` setzt alles zurück.
    Story-Fenster: auf `.story:not(.off) button` warten und klicken. Kämpfe nachstellen (Spieler zu Zombies stellen,
    Treffer zählen), eine Horden-Nacht mit 2 Wachtürmen durchlaufen lassen, Apotheke angehen.
-   Achtung: swiftshader läuft langsam (wenige FPS, `dt` ist auf 0,05 s je Bild begrenzt) – Zeiten im Spiel,
+   Achtung: mit swiftshader (ohne Chrome) läuft es langsam (wenige FPS, `dt` ist auf 0,05 s je Bild begrenzt) – Zeiten im Spiel,
    nicht in echten Sekunden messen.
 4. Aus Spielersicht bewerten: Ist klar, was zu tun ist? Sind Tipps hilfreich? Gibt es Frust-Momente
    (oft sterben, lange Wege ohne Grund, Ziel nicht gefunden)?

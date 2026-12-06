@@ -270,6 +270,7 @@ for (const [name, list] of Object.entries(byModel)) {
   const src = meshes[name];
   const material = src.material.clone();
   material.map = texUrban;
+  detailGround(material, { grass: 0, strength: 0.75 }); // Asphalt und Pflaster: Risse, Flecken, Splitt
   instanced(src.geometry, material, list.map(m => m.multiply(src.matrixWorld)), null, { cast: false, receive: true });
 }
 // Straßen mit Laternen: zwei Lampen pro Feld, links und rechts über der Fahrbahn
@@ -308,6 +309,75 @@ for (const [k, geo] of Object.entries(built.geos)) {
   scene.add(m);
 }
 
+// ---------- Bodenstruktur: feine Details statt einfarbiger Fläche ----------
+// Eine kleine, nahtlos kachelbare Textur, im Programm erzeugt (keine Datei): R = Grashalme, G = Kiesel und Risse,
+// B = große, weiche Flecken. Im Shader zweimal in verschiedenen Größen gemischt (keine sichtbaren Wiederholungen)
+// und je nach Boden (Gras ↔ Erde/Kies, Attribut grassW) gewählt. Kostet eine Handvoll Texturzugriffe pro Bildpunkt.
+function detailTexture(N = 256) {
+  const R = rng(7); // eigener Zufall: der Welt-Zufall darf sich nicht verschieben (sonst stehen Bäume woanders)
+  const r = new Float32Array(N * N).fill(0.5), g = new Float32Array(N * N).fill(0.5), b = new Float32Array(N * N);
+  const at = (x, y) => ((y % N + N) % N) * N + ((x % N + N) % N); // ringsum: nahtlos
+  for (let i = 0; i < N * N; i++) { r[i] += (R() - 0.5) * 0.12; g[i] += (R() - 0.5) * 0.16; } // feines Rauschen
+  for (let k = 0; k < 4200; k++) { // Grashalme: kurze Striche, hell oder dunkel
+    const x0 = R() * N, y0 = R() * N, a = R() * Math.PI * 2, len = 4 + R() * 8, v = R() < 0.6 ? -0.4 : 0.32;
+    for (let t = 0; t < len; t++) { const j = at(Math.round(x0 + Math.cos(a) * t), Math.round(y0 + Math.sin(a) * t)); r[j] = THREE.MathUtils.clamp(r[j] + v * (1 - t / len * 0.5), 0, 1); }
+  }
+  for (let k = 0; k < 600; k++) { // Kiesel: heller Stein, Schatten nur auf einer Seite (Licht von oben links)
+    const x0 = Math.round(R() * N), y0 = Math.round(R() * N), rad = 0.8 + R() * 2.4, lit = 0.12 + R() * 0.25;
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const j = at(x0 + dx, y0 + dy);
+      if (Math.hypot(dx, dy) < rad) g[j] = Math.min(1, g[j] + lit);
+      else if (Math.hypot(dx - 1, dy - 1) < rad) g[j] = Math.max(0, g[j] - 0.18);
+    }
+  }
+  for (let k = 0; k < 300; k++) { // dunkle Erdklumpen und Flecken
+    const x0 = Math.round(R() * N), y0 = Math.round(R() * N), rad = 2 + R() * 5;
+    for (let dy = -7; dy <= 7; dy++) for (let dx = -7; dx <= 7; dx++) {
+      const d = Math.hypot(dx, dy) / rad; if (d < 1) { const j = at(x0 + dx, y0 + dy); g[j] = Math.max(0, g[j] - 0.1 * (1 - d)); }
+    }
+  }
+  for (let k = 0; k < 40; k++) { // Risse in der Erde
+    let x = R() * N, y = R() * N, a = R() * Math.PI * 2;
+    for (let t = 0; t < 30; t++) { a += (R() - 0.5) * 0.8; x += Math.cos(a); y += Math.sin(a); const j = at(Math.round(x), Math.round(y)); g[j] = Math.max(0, g[j] - 0.3); }
+  }
+  // Große Flecken: Summe ganzzahliger Wellen → von selbst nahtlos
+  const W = Array.from({ length: 6 }, (_, i) => [1 + Math.floor(R() * (2 + i)), Math.floor(R() * (3 + i)) - 1, R() * 6.3]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let v = 0; for (const [fx, fy, ph] of W) v += Math.sin(2 * Math.PI * (fx * x + fy * y) / N + ph);
+    b[y * N + x] = 0.5 + v / 6;
+  }
+  const data = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) { data[i * 4] = r[i] * 255; data[i * 4 + 1] = g[i] * 255; data[i * 4 + 2] = THREE.MathUtils.clamp(b[i], 0, 1) * 255; data[i * 4 + 3] = 255; }
+  const tex = new THREE.DataTexture(data, N, N);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true; tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); tex.needsUpdate = true;
+  return tex;
+}
+// grass: null = Anteil Gras je Ecke aus dem Attribut grassW (Wiesenboden), sonst fester Wert (Straßen: 0);
+// strength: wie stark die Struktur ist
+function detailGround(mat, { grass = null, strength = 1 } = {}) {
+  const detailMap = (detailGround.map ??= { value: detailTexture() }); // eine Textur für alle Böden (Funktion wird schon vor dieser Zeile benutzt)
+  const k = strength.toFixed(2);
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.detailMap = detailMap;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\n' + (grass == null ? 'attribute float grassW;\n' : '') + 'varying float vGrassW;\nvarying vec2 vGroundXZ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrassW = ' + (grass == null ? 'grassW' : grass.toFixed(2)) + ';\nvec4 gp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ngp = instanceMatrix * gp; // Straßenfelder: sonst hätte jedes Feld dasselbe Muster\n#endif\nvGroundXZ = (modelMatrix * gp).xz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D detailMap;\nvarying float vGrassW;\nvarying vec2 vGroundXZ;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec4 dA = texture2D(detailMap, vGroundXZ * 0.4);           // 2,5 Einheiten je Kachel
+        vec4 dB = texture2D(detailMap, vGroundXZ * 0.16 + 0.37);   // gröber, versetzt: bricht das Muster auf
+        float blot = texture2D(detailMap, vGroundXZ * 0.035).b;    // große Flecken (~30 Einheiten)
+        float grass = dA.r * 0.65 + dB.r * 0.35, earth = dA.g * 0.65 + dB.g * 0.35;
+        float det = mix(earth, grass, vGrassW);
+        diffuseColor.rgb *= mix(1.0, (0.5 + det * 1.0) * (0.82 + blot * 0.36), ${k});
+        // Wiese: Flecken mal saftiger, mal trockener (gelblich)
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.08, 0.7), clamp((blot - 0.55) * 2.0, 0.0, 1.0) * vGrassW * 0.6);`);
+  };
+  mat.customProgramCacheKey = () => `boden|${grass}|${k}`;
+}
+
 // ---------- Boden: eine durchgehende Fläche mit Farbverläufen statt Kachelraster ----------
 // Trampelpfad vom Tor der Zuflucht zur Stadt
 // (Verlauf des Pfads und pathDist stehen in gather.js)
@@ -315,6 +385,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
 {
   const grass = new THREE.Color(0x5c8c3a), moss = new THREE.Color(0x3d6630), dry = new THREE.Color(0x9a9a4e), mud = new THREE.Color(0x6b5440), gravel = new THREE.Color(0x77736a);
   const c = new THREE.Color();
+  let soil = 0; // 0 = Gras, 1 = Erde/Kies (für die Bodenstruktur)
   function groundColor(x, z) {
     const n = noise(x, z), d = Math.hypot(x, z), zone = zoneAt(Math.round(x), Math.round(z));
     c.copy(grass).lerp(dry, THREE.MathUtils.clamp(n * 0.6 + 0.2, 0, 1) * 0.5);
@@ -322,21 +393,26 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
     // Weicher Übergang am Stadtrand: Kies/Schotter läuft in die Wiese aus statt harter Kante
     let city = 0;
     for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) city += zoneAt(Math.round(x) + dx, Math.round(z) + dz) === 'city' ? 1 : 0;
-    c.lerp(gravel, THREE.MathUtils.smoothstep(city / 25 + n * 0.08, 0.05, 0.6) * 0.85);
-    for (const p of pois) c.lerp(mud, 0.75 * THREE.MathUtils.smoothstep(1.6 + n * 0.3, 0.9, Math.hypot(x - p.x, z - p.z))); // Lichtung um Hütten/Camps
-    c.lerp(mud, THREE.MathUtils.smoothstep(CAMP_R + 0.4 + n * 0.3, CAMP_R - 0.4, d)); // festgetretene Erde in der Zuflucht
-    c.lerp(mud, 0.8 * THREE.MathUtils.smoothstep(0.45, 0.15, pathDist(x, z) + n * 0.06)); // Trampelpfad
+    const mix = (to, k) => { c.lerp(to, k); soil += (1 - soil) * k; };
+    soil = 0;
+    mix(gravel, THREE.MathUtils.smoothstep(city / 25 + n * 0.08, 0.05, 0.6) * 0.85);
+    for (const p of pois) mix(mud, 0.75 * THREE.MathUtils.smoothstep(1.6 + n * 0.3, 0.9, Math.hypot(x - p.x, z - p.z))); // Lichtung um Hütten/Camps
+    mix(mud, THREE.MathUtils.smoothstep(CAMP_R + 0.4 + n * 0.3, CAMP_R - 0.4, d)); // festgetretene Erde in der Zuflucht
+    mix(mud, 0.8 * THREE.MathUtils.smoothstep(0.45, 0.15, pathDist(x, z) + n * 0.06)); // Trampelpfad
     return c;
   }
   // In 10×10 Stücke geteilt: nur Stücke im Bild werden gezeichnet (vorher immer die ganze 200×200-Fläche)
   const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  detailGround(groundMat);
   const TOTAL = 200, CHUNKS = 10, CS = TOTAL / CHUNKS, SEG = 25; // 0,8 Einheiten Raster wie vorher
   for (let i = 0; i < CHUNKS; i++) for (let j = 0; j < CHUNKS; j++) {
     const cx = -TOTAL / 2 + (i + 0.5) * CS, cz = -TOTAL / 2 + (j + 0.5) * CS;
     const geo = new THREE.PlaneGeometry(CS, CS, SEG, SEG); geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
-    for (let v = 0; v < pos.count; v++) groundColor(cx + pos.getX(v), cz + pos.getZ(v)).toArray(col, v * 3);
+    const grassW = new Float32Array(pos.count);
+    for (let v = 0; v < pos.count; v++) { groundColor(cx + pos.getX(v), cz + pos.getZ(v)).toArray(col, v * 3); grassW[v] = 1 - soil; }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('grassW', new THREE.BufferAttribute(grassW, 1));
     const g = new THREE.Mesh(geo, groundMat);
     g.position.set(cx, -0.02, cz); g.receiveShadow = true; // knapp unter den Straßen, sonst flimmern sie (Z-Fighting)
     g.matrixAutoUpdate = false; g.updateMatrix(); scene.add(g);

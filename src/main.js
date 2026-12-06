@@ -264,6 +264,7 @@ const nearNode = (x, z, d) => nodes.some(n => Math.abs(n.x - x) < d && Math.abs(
 // Keine Graslücken in der Stadt: jedes leere Stadtfeld wird Gehweg
 for (const c of cells) if (c.zone === 'city' && !c.model) { c.model = 'pavement'; c.k = 0; }
 const byModel = {};
+const lampHeads = []; // Lampenköpfe aller Laternen (für das Licht in der Nacht)
 for (const c of cells) if (c.model) (byModel[c.model.startsWith('building') ? 'pavement' : c.model] ??= []).push(mat4(c.x, 0, c.z, 0, c.k * Math.PI / 2, 0));
 for (const [name, list] of Object.entries(byModel)) {
   const src = meshes[name];
@@ -271,6 +272,8 @@ for (const [name, list] of Object.entries(byModel)) {
   material.map = texUrban;
   instanced(src.geometry, material, list.map(m => m.multiply(src.matrixWorld)), null, { cast: false, receive: true });
 }
+// Straßen mit Laternen: zwei Lampen pro Feld, links und rechts über der Fahrbahn
+for (const m of byModel['road-straight-lightposts'] ?? []) for (const x of [-0.3, 0.3]) lampHeads.push(new THREE.Vector3(x, 0.5, 0).applyMatrix4(m));
 
 // ---------- Eigene Gebäude: Hochhäuser, Wohnblocks, Einfamilienhäuser, Hütten, Camps ----------
 const built = buildStructures([], pois);
@@ -402,7 +405,7 @@ for (const c of cells) {
   if (c.model !== 'pavement') continue;
   const v = R();
   if (v < 0.04) { place('FireHydrant', mat4(c.x + rand(-0.4, 0.4), 0.055, c.z + rand(-0.4, 0.4), 0, rand(0, 6), 0, M)); }
-  else if (v < 0.08) { const x = c.x + rand(-0.4, 0.4), z = c.z + rand(-0.4, 0.4); place('StreetLights', mat4(x, 0.055, z, 0, Math.floor(R() * 4) * Math.PI / 2, R() < 0.15 ? 0.25 : 0, M * 0.9)); world.circle(x, z, 0.03); }
+  else if (v < 0.08) { const x = c.x + rand(-0.4, 0.4), z = c.z + rand(-0.4, 0.4); const m = mat4(x, 0.055, z, 0, Math.floor(R() * 4) * Math.PI / 2, R() < 0.15 ? 0.25 : 0, M * 0.9); place('StreetLights', m); lampHeads.push(new THREE.Vector3(0, 6.3, 2.39).applyMatrix4(m)); world.circle(x, z, 0.03); }
 }
 
 // Schutt: Steinbrocken und Ziegel um Ruinen und auf den Straßen
@@ -585,6 +588,25 @@ scene.add(ash);
 
 flushPlaced();
 
+// Laternen leuchten nachts: Lampe glüht, Lichtschein drumherum, Lichtkegel am Boden.
+// Keine echten Lichtquellen (jede würde jeden Bildpunkt teurer machen) – nur 2 Zeichenaufrufe, tagsüber gar keiner.
+const LAMP_C = new THREE.Color(0xffc477);
+const lampBulb = qparts['StreetLights'].find(p => p.material.name === 'Light')?.material;
+const poolTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+})();
+const lampGlow = new THREE.Points(new THREE.BufferGeometry().setFromPoints(lampHeads.map(h => h.clone().setY(h.y - 0.04))), // knapp unter dem Lampenschirm, sonst verdeckt er den Schein,
+  new THREE.PointsMaterial({ map: dotTex, color: LAMP_C, size: 0.4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+const lampPool = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+  new THREE.MeshBasicMaterial({ map: poolTex, color: LAMP_C, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), lampHeads.length);
+lampHeads.forEach((h, i) => lampPool.setMatrixAt(i, mat4(h.x, 0.06, h.z, 0, 0, 0, (h.y - 0.055) * 1.9)));
+lampPool.computeBoundingSphere();
+const lampLights = new THREE.Group(); lampLights.add(lampPool, lampGlow); lampLights.visible = false; scene.add(lampLights);
+
 // ---------- Spielfigur ----------
 // Bodenhöhe: Straßen und Pflaster liegen etwas höher als die Wiese
 const groundY = (x, z) => (cellAt.get(Math.round(x) + ',' + Math.round(z))?.model ? 0.055 : 0);
@@ -645,6 +667,8 @@ function setNight(k) {
   hemi.intensity = DAY.hemi + (0.3 - DAY.hemi) * k;
   sun.intensity = DAY.sun + (0.45 - DAY.sun) * k;
   hemi.color.copy(DAY.sky).lerp(MOON, k); sun.color.copy(DAY.sunC).lerp(MOON, k); // Mondlicht
+  lampLights.visible = k > 0.02; lampGlow.material.opacity = k; lampPool.material.opacity = k * 0.75; // Laternen gehen an
+  lampBulb?.emissive.copy(LAMP_C).multiplyScalar(k * 1.5);
 }
 const siege = createSiege({ scene, world, zombies, base, story, camera, camp: { x: 0, z: 0, r: WALL_R }, gate: GATE, setNight, onKill: () => story.kill() });
 if (params.has('debug')) window.zuflucht = { notes, notebook, pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole

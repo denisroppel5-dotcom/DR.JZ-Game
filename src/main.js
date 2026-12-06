@@ -80,7 +80,7 @@ const mat4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
   new THREE.Matrix4().compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), SC.set(sx, sy, sz));
 
 // Viele gleiche Objekte → ein InstancedMesh (ein Zeichenaufruf statt hunderte, wichtig fürs Handy)
-function instanced(geo, material, mats, colors, { cast = true, receive = true } = {}) {
+function instanced(geo, material, mats, colors, { cast = true, receive = true, parent = scene } = {}) {
   if (!mats.length) return null;
   const m = new THREE.InstancedMesh(geo, material, mats.length);
   mats.forEach((mm, i) => m.setMatrixAt(i, mm));
@@ -88,8 +88,25 @@ function instanced(geo, material, mats, colors, { cast = true, receive = true } 
   m.castShadow = cast; m.receiveShadow = receive;
   if (material.userData.depth) m.customDepthMaterial = material.userData.depth; // Blätter wiegen sich auch im Schatten
   m.matrixAutoUpdate = false; // steht still: Lage nicht jedes Bild neu berechnen (spart bei ~8000 Objekten spürbar)
-  scene.add(m);
+  parent.add(m);
   return m;
+}
+
+// Die ~8500 Feld-Meshes (4×4) liegen in Bereichen von 16×16. Bereiche außerhalb des Bildes werden ganz
+// ausgeblendet: three.js muss sie dann nicht jedes Bild durchlaufen (Lage, Sichtprüfung). Das war der größte
+// Teil der Rechenzeit fürs Zeichnen. Innerhalb eines sichtbaren Bereichs prüft three.js weiter jedes Feld.
+const AREA = 16, areas = new Map();
+function areaAt(x, z) {
+  const k = Math.floor(x / AREA) + ',' + Math.floor(z / AREA);
+  let a = areas.get(k);
+  if (!a) { a = new THREE.Group(); a.matrixAutoUpdate = false; a.box = new THREE.Box3(); scene.add(a); areas.set(k, a); }
+  return a;
+}
+const VIEW = new THREE.Frustum(), VIEW_M = new THREE.Matrix4();
+function cullAreas() {
+  camera.updateMatrixWorld();
+  VIEW.setFromProjectionMatrix(VIEW_M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const a of areas.values()) a.visible = VIEW.intersectsBox(a.box);
 }
 
 // Farben der Kenney-Textur "verlassen" machen: entsättigen, abdunkeln, leicht schmutzig
@@ -162,35 +179,46 @@ const wallMat = {};
 const facade = c => (wallMat[c] ??= new THREE.MeshStandardMaterial({ map: Object.assign(new THREE.TextureLoader().load(`assets/q/tex/Texture_${c === 'Burnt' ? 'Dark' : c}.png`), { flipY: false, colorSpace: THREE.SRGBColorSpace, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter, generateMipmaps: false }), color: c === 'Burnt' ? 0x5e5750 : 0xd6cfc4, roughness: 0.9 }));
 const shadowGroups = [];
 let shadowAt = null;
-// Schatten-Gruppen neu packen, wenn sich der Schattenbereich (Mitte c im Sonnen-Raum) um mehr als 1 bewegt hat.
-// Rand 2,5: Kronen ragen über den Fußpunkt hinaus, bis zum nächsten Packen läuft man ein Stück. Unten (Sonnen-Raum)
-// 3 mehr: Hohes, das knapp außerhalb steht, wirft seinen Schatten von dort hinein.
+// Schatten-Gruppen neu packen, wenn sich der Schattenbereich (Mitte c im Sonnen-Raum) um mehr als 0,5 bewegt hat.
+// Jedes Objekt wird mit seiner Hüllkugel (Mitte und Radius im Sonnen-Raum, ls) gegen den Schattenbereich geprüft:
+// nur was die Schattenkamera wirklich sieht. Vorher pauschal ±12,5 um den Fußpunkt – für Bäume viel zu groß
+// (doppelt so viele Dreiecke im Schatten-Durchgang), für große Häuser am Rand sogar zu klein.
+const PACK = 0.5;
 function packShadows(c) {
-  if (shadowAt && Math.abs(c.x - shadowAt.x) < 0.75 && Math.abs(c.y - shadowAt.y) < 0.75) return;
+  if (shadowAt && Math.abs(c.x - shadowAt.x) < PACK && Math.abs(c.y - shadowAt.y) < PACK) return;
   shadowAt = { x: c.x, y: c.y };
-  const R = SHADOW_R + 2.5;
   for (const g of shadowGroups) {
     const dst = g.mesh.instanceMatrix.array;
     let n = 0;
-    for (let i = 0; i < g.ls.length / 2; i++)
-      if (Math.abs(g.ls[i * 2] - c.x) < R && g.ls[i * 2 + 1] - c.y < R && g.ls[i * 2 + 1] - c.y > -R - 3) dst.set(g.src.subarray(i * 16, i * 16 + 16), n++ * 16);
+    for (let i = 0; i < g.ls.length / 3; i++) {
+      const r = SHADOW_R + PACK + g.ls[i * 3 + 2];
+      if (Math.abs(g.ls[i * 3] - c.x) < r && Math.abs(g.ls[i * 3 + 1] - c.y) < r) dst.set(g.src.subarray(i * 16, i * 16 + 16), n++ * 16);
+    }
     g.mesh.count = n;
     g.mesh.instanceMatrix.clearUpdateRanges(); g.mesh.instanceMatrix.addUpdateRange(0, n * 16);
     g.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 function flushPlaced() {
-  for (const { name, mats, opts } of Object.values(placed))
+  const S = new THREE.Sphere(), B = new THREE.Box3();
+  for (const { name, mats, opts } of Object.values(placed)) {
+    const area = areaAt(mats[0].elements[12], mats[0].elements[14]); // alle Objekte eines Feldes liegen im selben Bereich
     for (const p of qparts[name]) {
-      const m = instanced(p.geometry, opts.color ? facade(opts.color) : p.material, mats.map(m => m.clone().multiply(p.matrix)), null, { cast: false });
-      if (m) { m.computeBoundingSphere(); m.name = name; }
+      const m = instanced(p.geometry, opts.color ? facade(opts.color) : p.material, mats.map(m => m.clone().multiply(p.matrix)), null, { cast: false, parent: area });
+      if (m) { m.computeBoundingSphere(); m.name = name; area.box.union(S.copy(m.boundingSphere).getBoundingBox(B)); }
     }
+  }
+  for (const a of areas.values()) { a.updateMatrixWorld(true); a.updateMatrixWorld = () => {}; } // steht still: nie wieder durchlaufen. Darum darf flushPlaced nur einmal laufen (später eingehängte Meshes bekämen keine Weltmatrix)
   // Schatten-Gruppen (Kleinkram wirft gar keinen Schatten, spart viel)
   const P = new THREE.Vector3();
   for (const [name, mats] of Object.entries(casters)) {
-    // Lage im Sonnen-Raum (x, y quer zum Sonnenstrahl) steht fest → einmal ausrechnen
-    const ls = new Float32Array(mats.length * 2);
-    mats.forEach((m, i) => { P.setFromMatrixPosition(m).applyMatrix4(SUN_ROT_INV); ls[i * 2] = P.x; ls[i * 2 + 1] = P.y; });
+    // Hüllkugel des ganzen Modells (alle Teile)
+    const box = new THREE.Box3(), b = new THREE.Box3(), ball = new THREE.Sphere();
+    for (const p of qparts[name]) { p.geometry.boundingBox ?? p.geometry.computeBoundingBox(); box.union(b.copy(p.geometry.boundingBox).applyMatrix4(p.matrix)); }
+    box.getBoundingSphere(ball);
+    // Lage im Sonnen-Raum (x, y quer zum Sonnenstrahl) und Radius stehen fest → einmal ausrechnen
+    const ls = new Float32Array(mats.length * 3);
+    mats.forEach((m, i) => { P.copy(ball.center).applyMatrix4(m).applyMatrix4(SUN_ROT_INV); ls[i * 3] = P.x; ls[i * 3 + 1] = P.y; ls[i * 3 + 2] = ball.radius * m.getMaxScaleOnAxis(); });
     for (const p of qparts[name]) {
       const src = new Float32Array(mats.length * 16), M4 = new THREE.Matrix4();
       mats.forEach((m, i) => M4.multiplyMatrices(m, p.matrix).toArray(src, i * 16));
@@ -696,6 +724,7 @@ renderer.setAnimationLoop(() => {
   }
   ap.needsUpdate = true;
 
+  cullAreas();
   const js1 = performance.now();
   renderer.info.reset(); // von Hand: so zählt der Schatten-Durchgang mit (sonst setzt three.js erst danach zurück)
   renderer.render(scene, camera);

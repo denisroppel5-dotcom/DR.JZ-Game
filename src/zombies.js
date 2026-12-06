@@ -132,6 +132,9 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
       o.computeBoundingSphere(); o.boundingSphere.radius *= 1.5;
     });
     const root = new THREE.Group(); root.add(model);
+    // Unsichtbare Zombies (weit weg, schlafende Horde) nicht jedes Bild durchrechnen: je ~60 Knochen, zusammen
+    // über 4000 Objekte pro Bild. Wird einer wieder sichtbar, rechnet three.js ihn beim nächsten Bild neu.
+    root.updateMatrixWorld = function (force) { if (this.visible) THREE.Group.prototype.updateMatrixWorld.call(this, force); };
     root.position.set(x, groundY(x, z), z); root.rotation.y = rand(0, 6.3);
     scene.add(root);
     const mixer = new THREE.AnimationMixer(model);

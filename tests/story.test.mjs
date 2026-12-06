@@ -206,6 +206,6 @@ test('Kapitel 10: Notizbuch lesen, drei Seiten finden, zu Viktor, Funkturm', () 
     targets.push(s.goals.find(g => !g.done && g.to)?.to ?? null);
     event(st, e);
   }
-  assert.deepEqual(targets, ['amt', 'amt', 'auto', 'albrecht', 'camp', null]);
+  assert.deepEqual(targets, ['amt', 'amt', 'auto', 'albrecht', 'camp', 'funk']);
   assert.ok(status(st, base).complete);
 });

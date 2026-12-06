@@ -582,9 +582,9 @@ for (let i = 0; i < 10; i++) {
   zSpots.push([pharmacy.door[0] + dx * out + dz * along, pharmacy.door[1] + dz * out - dx * along]);
 }
 // Kapitel 10: 4 Infizierte um Albrechts Auto, Dr. Albrecht selbst (weißer Kittel) mit 3 Begleitern im Norden
-for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.6, d = 0.8 + (i % 2) * 0.5; zSpots.push([notes.auto.x + Math.cos(a) * d, notes.auto.z + Math.sin(a) * d]); }
-zSpots.push([notes.albrecht.x, notes.albrecht.z, { tag: 'albrecht' }]);
-for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 1.1; zSpots.push([notes.albrecht.x + Math.cos(a) * 1.1, notes.albrecht.z + Math.sin(a) * 1.1]); }
+for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.6, d = 0.8 + (i % 2) * 0.5; zSpots.push([notes.auto.x + Math.cos(a) * d, notes.auto.z + Math.sin(a) * d, { group: 'notizen' }]); }
+zSpots.push([notes.albrecht.x, notes.albrecht.z, { tag: 'albrecht', group: 'notizen' }]);
+for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 1.1; zSpots.push([notes.albrecht.x + Math.cos(a) * 1.1, notes.albrecht.z + Math.sin(a) * 1.1, { group: 'notizen' }]); }
 // Niemand fängt in einem Haus an: Die Menge vor der Apotheke reichte bis in die Hochhäuser gegenüber – dort standen
 // 4 Zombies unsichtbar in der Wand und tauchten nach dem Wiederbeleben immer wieder darin auf
 for (const s of zSpots) [s[0], s[1]] = world.resolve(s[0], s[1], 0.06);
@@ -657,7 +657,7 @@ renderer.setAnimationLoop(() => {
   controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);
   controls.update(dt, player.position);
   base.update();
-  story.update(dt, ml > 0.1);
+  story.update(dt, ml > 0.1, Math.hypot(player.position.x, player.position.z) > CAMP_R + 3);
   windTime.value = t;
 
   // Schattenbereich folgt der Kamera, etwas nach vorn versetzt (dorthin, wo man mehr Boden sieht),

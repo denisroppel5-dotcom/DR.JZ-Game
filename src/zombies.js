@@ -145,13 +145,15 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
     const pace = rand(0.55, 0.75);                                  // schlurfen langsam und unterschiedlich schnell
     const maxHp = Math.round(rand(...ZOMBIE.hp));
     return {
-      root, model, mat: own, mixer, walk, idle, punch, flinch, death, pose, pace, home: [x, z], goal: [x, z], wait: rand(0, 4), w: 0, tag: extra?.tag ?? null,
+      root, model, mat: own, mixer, walk, idle, punch, flinch, death, pose, pace, home: [x, z], goal: [x, z], wait: rand(0, 4), w: 0, tag: extra?.tag ?? null, group: extra?.group ?? null,
       hp: maxHp, maxHp, dead: false, deadT: 0, stun: 0, flash: 0, kx: 0, kz: 0, angry: 0, attack: 'idle', t: 0, punchT: -1, flinchT: -1,
       get x() { return root.position.x; }, get z() { return root.position.z; },
     };
   });
   // Die letzten `horde` Zombies gehören zur Horde und schlafen erst einmal
   for (const z of list.slice(list.length - horde)) { z.horde = true; z.off = true; z.dead = true; z.root.visible = false; } // off = auch tot (Kampf, Kisten, Sammeln ignorieren sie)
+  // Spots mit { group } erscheinen erst später (wake), z. B. die Infizierten aus Kapitel 10
+  for (const z of list) if (z.group) { z.off = true; z.dead = true; z.root.visible = false; }
 
   // Schaden an einem Zombie (Schläger oder Wachturm). from = woher der Schlag kommt (für den Rückstoß)
   function hurt(z, dmg, crit, fromX, fromZ, knock = PLAYER.knock) {
@@ -198,6 +200,10 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
       z.march = true; z.siege = false; z.wallT = rand(0, 1); z.stuck = 0; z.detour = 0;
       z.root.rotation.y = Math.atan2(camp.x - x, camp.z - z0); z.root.visible = true;
       return z;
+    },
+    // Eine Gruppe erscheint an ihren Startplätzen (nur einmal)
+    wake(group) {
+      for (const z of list) if (z.group === group && z.off) { reset(z); z.off = false; z.root.visible = true; }
     },
     // Alle Horden-Zombies verschwinden (Morgengrauen oder Durchbruch)
     dismiss() { for (const z of list) if (z.horde) { z.off = true; z.dead = true; z.march = false; z.siege = false; z.root.visible = false; } },

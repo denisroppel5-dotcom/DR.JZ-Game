@@ -31,8 +31,16 @@ export function createStoryUI({ base, fresh = false }) {
     modal.querySelector('button').onclick = () => { modal.classList.add('off'); open = false; then?.(); };
   }
 
+  // Kopfzeile oben links: aktuelles Kapitel (früher fest „Etappe …“ in index.html)
+  const head = document.querySelector('.top span');
+  function label(c) {
+    const text = c ? `Kapitel ${st.ch + 1} · ${c.title}` : 'Fortsetzung folgt …';
+    if (head && head.textContent !== text) head.textContent = text;
+  }
+
   function render(s) {
     const c = s.chapter;
+    label(c);
     if (!c) {
       // Auch hier ein- und ausklappbar (sonst bedeckte der Kasten am Handy dauerhaft das obere Bild und Tippen tat nichts)
       const key = 'ende|' + collapsed;
@@ -48,16 +56,18 @@ export function createStoryUI({ base, fresh = false }) {
     const key = [st.ch, s.current, n, collapsed, st.kills, st.loots, beds(base.state), assigned(base.state), ...s.goals.filter(g => g.has).map(g => Math.floor(base.state.res[g.has] ?? 0))].join('|');
     if (key === panelKey) return;
     panelKey = key;
-    // Im Tutorial nur den aktuellen Schritt zeigen (kleines Fenster, damit das Bau-Menü frei bleibt), sonst alle Ziele
-    const list = s.goals.filter(g => !c.tutorial || g === cur)
+    const list = s.goals.filter(g => g === cur)
       .map(g => `<li class="${g.done ? 'done' : g === cur ? 'now' : ''}">${g.done ? '✓' : g === cur ? '▸' : '○'} ${g.text}${g.kills && !g.done ? ` (${st.kills}/${g.kills})` : ''}${g.loots && !g.done ? ` (${st.loots ?? 0}/${g.loots})` : ''}${g.beds && !g.done ? ` (${beds(base.state)}/${g.beds} 🛏️)` : ''}${g.workers && !g.done ? ` (${assigned(base.state)}/${g.workers} 👥)` : ''}${g.has && !g.done ? ` (${Math.floor(base.state.res[g.has] ?? 0)}/${g.n} ${ICON[g.has]})` : ''}</li>`).join('');
     const tip = cur?.tip ? `<div class="gtip"><b>${c.who}:</b> ${cur.tip}</div>` : '';
+    // Aufgeklappt nur das aktuelle Ziel groß, das nächste klein darunter (die ganze Liste verdeckte am Handy ein Drittel des Bildes)
+    const next = s.goals.find((g, i) => i > s.current && !g.done);
+    const after = !c.tutorial && next ? `<div class="gnext">Danach: ${next.text}</div>` : '';
     // Neue Aufgabe, während eingeklappt: Knopf leuchtet kurz auf
     const goalId = `${st.ch}:${s.current}`;
     if (goalId !== lastGoal) { if (lastGoal && collapsed) { panel.classList.remove('ping'); void panel.offsetWidth; panel.classList.add('ping'); } lastGoal = goalId; }
     panel.classList.toggle('mini', collapsed);
     panel.innerHTML = collapsed ? `<div class="ghead">📖 Aufgaben<span>${n}/${s.goals.length} ▾</span></div>`
-      : `<div class="ghead">📖 Kapitel ${st.ch + 1} · ${c.title}<span>${n}/${s.goals.length} ▴</span></div><ul>${list}</ul>${tip}`;
+      : `<div class="ghead">📖 Kapitel ${st.ch + 1} · ${c.title}<span>${n}/${s.goals.length} ▴</span></div><ul>${list}</ul>${tip}${after}`;
     panel.classList.remove('off');
   }
 

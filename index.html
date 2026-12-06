@@ -150,12 +150,68 @@ body:has(.near:not(.off)) :is(.setbtn,.nbbtn){display:none}
 .siege i{display:block;width:110px;height:8px;border-radius:4px;background:rgba(0,0,0,.5);overflow:hidden}
 .siege em{display:block;height:100%;background:linear-gradient(#c9a26a,#8d6a3a);transition:width .2s}
 .siege.low em{background:linear-gradient(#e2524a,#b8302b)}
+
+/* ---------- Oberfläche (Dez. 2026): einheitlicher Endzeit-Look, aufgeräumte Leisten ---------- */
+:root{--panel:rgba(28,22,17,.80);--solid:rgba(30,24,18,.97);--line:rgba(255,210,150,.16);--r:14px;--shadow:0 6px 22px rgba(0,0,0,.5);
+  --ember:#ff8a3d;--ember2:#e8692a;--green:#5aa552;--green2:#3f7f3a;--warm:#ffd9a8}
+/* Alle Fenster und Leisten: warmes Dunkelbraun, feine helle Kante, gleicher Schatten */
+.res span,.crew,.goals,.near,.settings,.toast,.tag,.siege,.welcome,.story,.place,.menu{border:1px solid var(--line);box-shadow:var(--shadow)}
+.res span,.crew,.goals,.near{background:var(--panel);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.settings,.welcome,.story,.place,.menu,.toast{background:var(--solid)}
+.story,.welcome{border-top:3px solid var(--ember)}
+.menu{border-bottom:0;border-radius:20px 20px 0 0}
+/* Hauptknöpfe: Glut-Orange mit Verlauf, Bestätigen: Grün mit Verlauf */
+.story button,.welcome button,.settings .close,.notebook .close{background:linear-gradient(#ffa253,var(--ember2))!important;color:#2a1608!important;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.bbtn{background:linear-gradient(#ffa253,var(--ember2))!important;border:2px solid rgba(255,230,200,.35)}
+.near .up,.place .ok,.work button:not(:disabled){background:linear-gradient(var(--green),var(--green2));box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.setbtn{background:var(--solid);box-shadow:var(--shadow),0 0 0 1px var(--line)}
+.settings [data-m].on{border-color:var(--ember);background:rgba(255,138,61,.14)}
+
+/* Obere Leiste: alle Rohstoffe in EINER Zeile ganz oben (brachen vorher um und lagen über dem Kapitel-Titel) */
+.res{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 8px);max-width:none;flex-wrap:nowrap;gap:5px}
+.res span{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;border-radius:12px;font-size:13px;line-height:1.15;height:44px}
+.res small{font-size:10px;margin-top:1px}
+/* Darunter links: Kapitel, Leben, FPS */
+.top{top:0;padding-top:calc(env(safe-area-inset-top) + 60px);display:flex;align-items:baseline;gap:8px}
+.top b{display:none}
+.top span{display:block;font-size:13px;font-weight:700;opacity:.95;max-width:calc(100vw - 100px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#fps{margin:0;flex:none}
+.hp{top:calc(env(safe-area-inset-top) + 84px)}
+.goals{top:calc(env(safe-area-inset-top) + 106px)}
+/* Am PC / Tablet: Rohstoffe rechts oben wie bisher, nicht über die ganze Breite */
+@media (min-width:700px){
+  .res{left:auto;max-width:640px}.res span{flex:0 0 auto;min-width:74px;padding:4px 10px}
+  .top{padding-top:calc(env(safe-area-inset-top) + 12px);display:block}.top b{display:block;margin-bottom:4px}
+  .hp{top:calc(env(safe-area-inset-top) + 76px)}.goals{top:calc(env(safe-area-inset-top) + 100px)}
+}
+/* Horden-Nacht: Anzeige unter der Rohstoffleiste, Ziel-Liste dann aus (die Welle steht in der Anzeige) */
+.siege{top:calc(env(safe-area-inset-top) + 106px)}
+body:has(.siege:not(.off)) .goals{display:none}
+
+/* Ziel-Liste: nur das aktuelle Ziel groß, Tipp darunter, „Danach“ klein */
+.goals{padding:10px 14px;font-size:14px;border-left:3px solid var(--ember);border-radius:var(--r)}
+.goals li.now{font-size:15px;color:var(--warm)}
+.gtip{font-size:13px;opacity:.95}
+.gnext{margin-top:6px;font-size:12px;opacity:.6}
+.goals.mini{padding:8px 14px}
+
+/* Bau-Menü: kleinere Karten (3 pro Reihe am Handy), Beschreibung nur auf breiten Bildschirmen */
+.mhead{font-size:20px}
+.cards{grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:8px}
+.card{background:rgba(255,220,170,.06)!important;border:1px solid var(--line);border-radius:12px;padding:9px 8px;gap:2px;align-items:flex-start}
+.card i{font-size:28px;line-height:1.1}.card b{font-size:14px;line-height:1.2}
+.card small{display:none}
+.card strong{font-size:12px}
+.card em{font-size:12px;gap:2px 6px;margin-top:3px}
+.card u{font-size:11px;margin-top:auto;padding-top:3px}
+.card.no{opacity:.45}
+@media (min-width:700px){.cards{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.card small{display:block}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div class="vig"></div>
-<div class="top"><b>Zuflucht</b><span>Etappe 10 · Notizen eines Arztes</span><i id="fps"></i></div>
+<div class="top"><b>Zuflucht</b><span></span><i id="fps"></i></div>
 <div id="joy"><i id="knob"></i></div>
 <div id="load"><span>Lade Welt …</span><i><b id="bar"></b></i></div>
 <div id="err"></div>

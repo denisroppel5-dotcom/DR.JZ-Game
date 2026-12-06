@@ -99,7 +99,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 .nbrow{display:flex;gap:8px;margin-top:6px}.nbrow button{flex:1;text-align:center;font-family:system-ui,sans-serif}
 /* Gebäude-Fenster offen: Arbeiter-Anzeige darüber, Zahnrad und Notizbuch ausblenden (lagen halb darunter) */
 body:has(.near:not(.off)) .crew{bottom:calc(env(safe-area-inset-bottom) + 24px + max(60px,var(--nearh,70px)))}
-body:has(.near:not(.off)) :is(.setbtn,.nbbtn){display:none}
+body:has(.near:not(.off)) :is(.setbtn,.nbbtn),body:has(.place:not(.off)) :is(.setbtn,.nbbtn){display:none}
 .work button:disabled{background:rgba(255,255,255,.12);opacity:.6}
 .card strong{color:#9fdc8a;font-weight:600}
 .pop{position:absolute;transform:translate(-50%,-100%);font-weight:800;font-size:15px;color:#fff3c4;text-shadow:0 1px 4px #000;animation:rise 1.6s ease-out forwards}

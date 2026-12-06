@@ -20,8 +20,8 @@ export function createStoryUI({ base, fresh = false }) {
   // Im Tutorial (Kapitel 1) anfangs offen, damit Lenas Tipps zu sehen sind. Die eigene Wahl wird gespeichert.
   const CKEY = 'zuflucht.aufgaben';
   let collapsed = localStorage.getItem(CKEY) ? localStorage.getItem(CKEY) === 'zu' : st.ch > 0;
-  let panelKey = '', glowing = null, open = false, check = 0, walked = 0, lastGoal = '';
-  panel.onclick = () => { collapsed = !collapsed; panelKey = ''; try { localStorage.setItem(CKEY, collapsed ? 'zu' : 'auf'); } catch { /* egal */ } };
+  let panelKey = '', glowing = null, open = false, check = 0, walked = 0, lastGoal = '', folded = false, out = false;
+  panel.onclick = () => { collapsed = !collapsed; folded = false; panelKey = ''; try { localStorage.setItem(CKEY, collapsed ? 'zu' : 'auf'); } catch { /* egal */ } };
 
   // Erzählung (Anfang oder Ende eines Kapitels) als Fenster
   function show(title, paragraphs, button, extra = '', then) {
@@ -113,9 +113,15 @@ export function createStoryUI({ base, fresh = false }) {
       const s = status(st, base.state);
       return s.goals?.find(g => !g.done && g.to)?.to ?? null;
     },
-    // jedes Bild; moving = Spielfigur läuft gerade
-    update(dt, moving) {
+    // jedes Bild; moving = Spielfigur läuft gerade, away = draußen in der Stadt
+    update(dt, moving, away = false) {
       if (moving && (walked += dt) > 1.2) this.event('moved');
+      // Draußen die offene Ziel-Liste einklappen (sie verdeckt sonst die Straße vor der Figur), zurück in der Zuflucht wieder auf
+      if (away !== out && st.ch > 0) {
+        out = away;
+        if (away && !collapsed) { collapsed = folded = true; panelKey = ''; }
+        else if (!away && folded) { collapsed = folded = false; panelKey = ''; }
+      }
       if (open || (check += dt) < 0.25) return; // 4× pro Sekunde reicht
       check = 0;
       step();

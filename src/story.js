@@ -15,7 +15,7 @@ import { TYPES, capacity, hqLevel, beds, assigned, rates, hungry } from './base.
 //   { beds: 9 }                        so viele Betten (Lagerfeuer + Unterkünfte)
 //   { workers: 4 }                     so viele Überlebende arbeiten in Gebäuden
 //   { fed: true }                      es wächst mindestens so viel Nahrung und Wasser nach, wie gegessen wird
-//   to: 'turm' | 'camp' | 'apotheke' | 'amt' | 'auto' | 'albrecht'   (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
+//   to: 'turm' | 'camp' | 'apotheke' | 'amt' | 'auto' | 'albrecht' | 'funk'   (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
 export const CHAPTERS = [
   {
     id: 'nacht', title: 'Die erste Nacht', tutorial: true, who: 'Lena',
@@ -205,10 +205,10 @@ export const CHAPTERS = [
     goals: [
       { event: 'buch', text: 'Lies Dr. Albrechts Notizbuch', tip: 'Tippe unten rechts auf das Notizbuch 📓. Lies, was er geschrieben hat. Dann verstehst du, wonach wir suchen.', glow: '.nbbtn' },
       { event: 'seite2', to: 'amt', text: 'Finde die Seite im Gesundheitsamt', tip: 'Das Gesundheitsamt. Folge dem Pfeil. Dort hat er eine Seite hinterlassen – such neben der Tür, wo es funkelt.' },
-      { event: 'seite3', to: 'auto', text: 'Durchsuche Albrechts Auto', tip: 'Sein Wagen steht im Westen, mitten auf der Straße. Dort lauern mehrere Infizierte. Lock sie weg, bevor du suchst.' },
+      { event: 'seite3', to: 'auto', text: 'Durchsuche Albrechts Auto', tip: 'Sein Wagen steht im Westen, mitten auf der Straße. Dort lauern mehrere Infizierte. Erledige sie zuerst – solange einer neben dem Wagen steht, kannst du nicht suchen.' },
       { event: 'seite4', to: 'albrecht', text: 'Finde Dr. Albrecht', tip: 'Er wollte nach Norden, zum Werk. Weit ist er nicht gekommen. Du erkennst ihn am weißen Kittel. Mach es kurz.' },
       { event: 'viktor', to: 'camp', text: 'Bring die Seiten zu Viktor', tip: 'Komm zurück ans Feuer. Ich warte.' },
-      { event: 'funk', text: 'Funke den Leuchtturm an', tip: 'Emil hat die Antenne neu ausgerichtet. Stell dich vor den Funkturm 📡. Vielleicht hören sie uns diesmal.' },
+      { event: 'funk', to: 'funk', text: 'Funke den Leuchtturm an', tip: 'Emil hat die Antenne neu ausgerichtet. Stell dich vor den Funkturm 📡. Vielleicht hören sie uns diesmal.' },
     ],
     reward: { schrott: 200, stein: 120, medizin: 15 },
     outro: [

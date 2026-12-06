@@ -7,7 +7,7 @@ import { RESOURCES, capacity } from './base.js';
 import { PLAYER, WOUND, treatable } from './combat.js';
 import { recolor } from './zombies.js';
 import { el, createPops } from './hud.js';
-import { WOUNDS as WOUNDS_CH } from './story.js';
+import { WOUNDS as WOUNDS_CH, NOTES_CH } from './story.js';
 import { SEARCH, REACH, TOWER_AREA, createLoot, loadLoot, saveLoot, ready, take, roll, danger } from './loot.js';
 
 const KEY = 'zuflucht.loot.v1';
@@ -147,7 +147,8 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0x3fe07a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   halo.position.copy(cross.position); halo.scale.setScalar(0.8); scene.add(halo);
   const PLACES = { turm: tower, camp, apotheke: { x: pharmacy.door[0], z: pharmacy.door[1] }, amt: pages[0], auto: pages[1],
-    albrecht: albrecht ?? { x: notes.albrecht.x, z: notes.albrecht.z } };   // der Pfeil zeigt auf ihn selbst, nicht auf seinen Startplatz
+    albrecht: albrecht ?? { x: notes.albrecht.x, z: notes.albrecht.z },   // der Pfeil zeigt auf ihn selbst, nicht auf seinen Startplatz
+    get funk() { return base.state.buildings.find(b => b.type === 'funkturm' && b.level >= 1) ?? null; } };
   let treatT = 0;
   let target = null, check = 0;
 
@@ -202,6 +203,8 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
 
   function storyStep() {
     const ch = story.chapter, p = player.position, dTower = Math.hypot(p.x - tower.x, p.z - tower.z);
+    // Die Infizierten aus Kapitel 10 (Auto, Dr. Albrecht) gibt es erst ab Kapitel 10
+    if (story.state.ch >= NOTES_CH) zombies.wake('notizen');
     if (ch === 'wasserturm' && !player.dead) {
       if (dTower < TOWER_AREA) story.event('turm');
       if (story.seen('turm') && !story.seen('befreit') && dTower < TOWER_AREA + 1 && !danger(tower.x, tower.z, zombies.list, TOWER_AREA + 0.5)) {
@@ -289,7 +292,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       // Pfeil: liegt am Rand des Angriffskreises und zeigt zum Ziel
       const goal = target && PLACES[target];
       const dx = goal ? goal.x - p.x : 0, dz = goal ? goal.z - p.z : 0, d = Math.hypot(dx, dz);
-      arrow.visible = !!goal && !player.dead && d > (target === 'camp' ? camp.r - 1 : 1.6);
+      arrow.visible = !!goal && !player.dead && d > (target === 'camp' ? camp.r - 1 : target === 'funk' ? 0.9 : 1.6);
       if (arrow.visible) {
         const a = Math.atan2(dx, dz), r = PLAYER.reach + 0.13 + Math.sin(t * 4) * 0.02;
         arrow.position.set(p.x + Math.sin(a) * r, p.y + 0.008, p.z + Math.cos(a) * r);

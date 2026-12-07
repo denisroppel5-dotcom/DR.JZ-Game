@@ -13,6 +13,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Speichern im Browser, „Willkommen zurück“ mit allem, was offline passiert ist
 - [x] Aufgaben als Knopf oben links (antippen klappt auf/zu)
 - [x] Einstellungen ⚙️: Grafik „Qualität“ (hohe Auflösung, 60 FPS) oder „Leistung“ (niedrige Auflösung, 30 FPS)
+- [x] Handy-Leistung (Dez. 2026): Schatten nur im Bildausschnitt und mit groben Formen (~¼ der Dreiecke), Grafik-Automatik bleibt nicht mehr auf Ultra hängen und schaltet Schatten nicht ständig an/aus, Shader und Texturen werden hinter dem Ladebildschirm vorbereitet
 - [x] Automatische Tests (`npm test`, 85 Tests)
 
 ### Aufbau

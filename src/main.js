@@ -235,11 +235,12 @@ function packShadows(c, resized) {
 // Bäume als sparsamste Variante ihrer Art (Kiefer wirft Kiefernschatten). Das Bild selbst bleibt unverändert.
 const tris = n => qparts[n].reduce((s, p) => s + (p.geometry.index?.count ?? p.geometry.attributes.position.count) / 3, 0);
 function shadowParts(name, box) {
-  if (name.startsWith('bld/') && !/Gable|Round/.test(name)) {
+  // Ausnahmen behalten die echte Form: schräge/runde Dächer, Dachaufbau (Wide_Roof), zurückgesetzte Stockwerke (6Story_Stack)
+  if (name.startsWith('bld/') && !/Gable|Round|Wide_2Doors_Roof|6Story_Stack/.test(name)) {
     // Quader knapp innerhalb von Wänden und Dach (an den Modellen gemessen): sonst läge er vor der eigenen
     // Fassade, und das Haus stünde in seinem eigenen Schatten. Wide-Häuser und 3Story_Small sind vorn (+z) flacher.
-    const n = name.slice(4), h = box.max.y * 0.92;
-    const hw = n === '3Story_Small' ? 0.82 : BW(n) / 2 * 0.9, front = n.includes('Wide') ? 0.7 : n === '3Story_Small' ? 0.66 : 0.95;
+    const n = name.slice(4), h = box.max.y * (n === '1Story_Sign' ? 0.9 : 0.92);
+    const hw = n === '3Story_Small' ? 0.82 : n.startsWith('4Story') ? 0.86 : BW(n) / 2 * 0.9, front = n.includes('Wide') ? 0.7 : n === '3Story_Small' ? 0.66 : 0.95;
     const geometry = new THREE.BoxGeometry(hw * 2, h, front + 0.95).translate(0, h / 2, (front - 0.95) / 2);
     return [{ geometry, material: qparts[name][0].material, matrix: new THREE.Matrix4() }];
   }

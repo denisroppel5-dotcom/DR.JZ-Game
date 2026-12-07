@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateMap, zoneAt } from '../src/map.js';
-import { NOTES, foundNotes, noteSites } from '../src/notes.js';
+import { NOTES, SHIFT, foundNotes, shiftFound, noteSites } from '../src/notes.js';
 import { pharmacySite, towerSite, TOWER_AREA } from '../src/loot.js';
 import { CHAPTERS } from '../src/story.js';
 
@@ -39,6 +39,15 @@ test('Seiten: 4 Stück, eindeutig, jede gefundene ist ein Ziel in Kapitel 10', (
   assert.equal(new Set(NOTES.map(n => n.id)).size, 4);
   const goals = CHAPTERS.find(c => c.id === 'notizen').goals.map(g => g.event);
   for (const n of NOTES.filter(n => n.where !== 'buch')) assert.ok(goals.includes(n.id), n.id);
+});
+
+test('Schichtbuch: zwei Seiten, erst nach dem Buch im Wasserwerk; Albrechts Seiten bleiben', () => {
+  assert.equal(SHIFT.length, 2);
+  assert.ok(SHIFT.every(n => !NOTES.some(m => m.id === n.id)));
+  assert.equal(shiftFound([]), false); assert.equal(shiftFound(['werkbuch']), true);
+  assert.deepEqual(NOTES.map(n => n.id), ['seite1', 'seite2', 'seite3', 'seite4']);
+  assert.deepEqual(foundNotes(['werkbuch']).map(n => n.id), ['seite1']);
+  assert.ok(CHAPTERS.find(c => c.id === 'werk').goals.some(g => g.event === 'werkbuch'));
 });
 
 test('foundNotes: Seite 1 immer, andere nach dem Fund', () => {

@@ -73,3 +73,23 @@ test('Apotheke: tief in der Innenstadt an einer Straße, ein Schrank voller Medi
   assert.ok(Math.hypot(cab[0].x - ph.door[0], cab[0].z - ph.door[1]) < 0.5);
   assert.ok(L.apotheke.items.find(([r]) => r === 'medizin')[1] >= 20);
 });
+
+test('Wasserwerk: zwei Spinde hinten angehängt, alte Kisten behalten Nummern und Orte, nicht in Häusern', async () => {
+  const { pharmacySite } = await import('../src/loot.js');
+  const { schoolSite } = await import('../src/bus.js');
+  const { worksSite } = await import('../src/werk.js');
+  const ph = pharmacySite(map.cells), school = schoolSite(map.structures, undefined, site.structure);
+  const works = worksSite(map.structures, undefined, [site.structure, school.structure]);
+  const before = lootSpots(map, site, 11, ph, school), all = lootSpots(map, site, 11, ph, school, works);
+  assert.deepEqual(all.slice(0, before.length), before);
+  const lockers = all.slice(before.length);
+  assert.equal(lockers.length, 2); assert.ok(lockers.every(s => s.kind === 'werk'));
+  assert.ok(LOOT.werk.items.length > 0);
+  const world = createWorld();
+  for (const h of [works.leitstand, works.halle]) world.box(h.x, h.z, h.w, h.d);
+  for (const s of lockers) {
+    const [x, z] = world.resolve(s.x, s.z, 0.05);
+    assert.ok(Math.hypot(x - s.x, z - s.z) < 0.01, `Spind ${s.id}`);
+    assert.ok(Math.hypot(s.x - works.x, s.z - works.z) < works.half + 0.1, 'im Hof');
+  }
+});

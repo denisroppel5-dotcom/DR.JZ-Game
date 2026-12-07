@@ -241,10 +241,41 @@ export const CHAPTERS = [
       'Lena zählt Sitze, Decken und Wasserkanister. „Für die Fahrt brauchen wir Vorräte für mindestens drei Tage. Und Medizin. Ich will niemanden unterwegs verlieren.“',
       'In der Nacht meldet sich Mara. „Ein Bus? Gut. Die Brücke an der B7 trägt noch – aber auf eurer Seite sammeln sie sich.“ Eine Pause. „Habt ihr etwas über Halle 3?“',
       'Alle sehen Viktor an. Er legt den kleinen Schlüssel auf den Tisch. Am Ring hängt ein verblasster Anhänger: „H3“. „Ich habe ihn nie weggeworfen“, sagt er leise. „Morgen gehen wir ins Wasserwerk. Und diesmal gehe ich mit.“',
-      'Fortsetzung folgt: Kapitel 12 – Das Wasserwerk …',
+    ],
+  },
+  {
+    id: 'werk', title: 'Das Wasserwerk', who: 'Viktor', act: 'Akt III',
+    intro: [
+      'Im Morgengrauen steht Viktor schon am Tor, den Schlüssel „H3“ in der Faust. Er hat nicht geschlafen.',
+      'Lena stellt sich ihm in den Weg. „Halle 3 ist seit Wochen zu. Wenn da drin etwas ausgetreten ist, hängt es noch in der Luft.“ Sie zeigt auf die Krankenstation. „Ihr geht da nicht ohne Atemfilter rein. Gebt mir richtiges Material, dann baue ich euch welche.“',
+      'Kurt brummt: „Das Werk liegt ganz im Norden, hinter dem Wasserturm. Am Tor standen damals Männer mit Waffen. Die stehen da vielleicht immer noch. Nur nicht mehr lebendig.“',
+      'Emil kritzelt etwas auf einen Zettel. „In jedem Werk gibt es einen Leitstand und ein Schichtbuch. Da steht drin, wer wann welches Ventil geschaltet hat. Wenn ihr wissen wollt, was passiert ist – holt das Buch.“',
+      '„Ich gehe vor“, sagt Viktor. Mehr sagt er nicht.',
+    ],
+    goals: [
+      { build: 'sanitaet', level: 3, text: 'Baue die Krankenstation auf Stufe 3 aus', tip: 'Lena braucht Werkzeug und Stoff für die Filter. Stell dich vor die Krankenstation ⛑️ und tippe auf ⬆. Ich warte. Ich habe lange genug gewartet.' },
+      { event: 'werkfilter', to: 'sanitaet', text: 'Hol die Atemfilter bei Lena (😷 3)', tip: 'Stell dich vor die Krankenstation. Lena gibt dir drei Filter. Jeder hält etwa dreißig Sekunden. Am Werk siehst du oben, wie viel Luft bleibt.' },
+      { event: 'werktor', to: 'werk', text: 'Bring Viktor zum Wasserwerk', tip: 'Ganz im Norden, hinter dem Wasserturm. Am Tor stand der Werkschutz. Was davon übrig ist, steht da noch. Räum sie weg. Ich bleibe hinter dir.' },
+      { event: 'werkbuch', to: 'leitstand', text: 'Hol das Schichtbuch aus dem Leitstand', tip: 'Siehst du den grünen Dunst? Da drin atmest du nur durch den Filter. Das Buch liegt vor dem Leitstand, links. Der Pfeil zeigt es. Bleib kurz stehen. Ich warte am Tor.' },
+      { event: 'werkventil', to: 'ventil', text: 'Dreh den Hauptschieber zu', tip: 'Das rote Rad an der Rohrleitung, hinten in der Gasse. Stell dich davor und bleib stehen. Kommt einer, lass los. Was du geschafft hast, bleibt. Wenn es zu ist, zieht der Nebel ab.' },
+      { event: 'werkhalle', to: 'halle', text: 'Öffne Halle 3 mit Viktor', tip: 'Jetzt komme ich mit. Es ist mein Schlüssel. Bleib neben mir an der Tür.' },
+      { event: 'werkheim', to: 'camp', text: 'Bring Viktor zurück ans Feuer', tip: 'Die anderen müssen es wissen. Alle.' },
+    ],
+    reward: { wasser: 150, schrott: 200, medizin: 20 },
+    outro: [
+      'Am Feuer liest Viktor das Schichtbuch vor. Seine Stimme ist ruhig, seine Hände nicht. „Vier Tage vor den ersten Kranken. Fremde in Schutzanzügen, ein Lkw in Halle 3. Und jemand hat Linie 3 umgestellt. Linie 3 versorgt die Siedlung am Werk.“',
+      'Lena wird blass. „Albrechts erste zwölf Kranke …“ Viktor nickt. „Das war kein Unfall. Ein Feldversuch. An uns.“',
+      'Kurt spuckt ins Feuer. „Und du hattest den Schlüssel.“ – „Ja“, sagt Viktor. „Darum bin ich heute gegangen.“ Kurt sieht ihn lange an. Dann schiebt er ihm wortlos seinen Becher hin.',
+      'Emil dreht die Ampulle im Licht. „Die Kühlakkus waren noch kalt. Die Box lief auf Notstrom, bis vor ein paar Tagen. Was da drin ist – jemand wollte, dass es lange hält.“',
+      { if: 'pistole', text: 'Du legst die Dienstpistole aus dem Spind daneben. Emil klopft auf das leere Magazin. „Ohne Munition ist das ein Briefbeschwerer. Gib mir Schrott und Zeit.“' },
+      'In der Nacht ruft Mara. Als Emil „Feldversuch“ sagt, ist es lange still in der Leitung. „Bringt das Buch“, sagt sie dann. „Und die Ampulle. Über die B7, so schnell ihr könnt. Auf eurer Seite der Brücke werden es jeden Tag mehr.“',
+      'Fortsetzung folgt: Kapitel 13 – Die Brücke an der B7 …',
     ],
   },
 ];
+
+// Erzählung am Kapitelende: Absätze mit { if } nur, wenn das Ereignis passiert ist (z. B. Pistole gefunden)
+export const outroText = (chapter, seen = []) => (chapter.outro ?? []).filter(p => typeof p === 'string' || seen.includes(p.if)).map(p => (typeof p === 'string' ? p : p.text));
 
 // So viele Überlebende leben in der Zuflucht, wenn Kapitel ch beginnt (du, Lena, Kurt + wer dazukam)
 export const peopleAt = ch => 3 + CHAPTERS.slice(0, ch).reduce((n, c) => n + (c.joins ?? 0), 0);
@@ -256,6 +287,8 @@ export const WOUNDS = CHAPTERS.findIndex(c => c.id === 'apotheke');
 export const NOTES_CH = CHAPTERS.findIndex(c => c.id === 'notizen');
 // Ab diesem Kapitel gibt es den Schulbus (Kapitel 11)
 export const BUS_CH = CHAPTERS.findIndex(c => c.id === 'bus');
+// Ab diesem Kapitel gibt es das Wasserwerk mit Nebel und Werkschutz (Kapitel 12)
+export const WERK_CH = CHAPTERS.findIndex(c => c.id === 'werk');
 // Kopfzeile: „Kapitel 11 · Der Bus“, nach dem letzten Kapitel „Fortsetzung folgt …“
 export const chapterLabel = st => CHAPTERS[st.ch] ? `Kapitel ${st.ch + 1} · ${CHAPTERS[st.ch].title}` : 'Fortsetzung folgt …';
 

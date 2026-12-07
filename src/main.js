@@ -15,6 +15,8 @@ import { createFight } from './fight.js';
 import { createSiege } from './siege.js';
 import { createBusfix } from './busfix.js';
 import { schoolSite, busRoute, routeDist } from './bus.js';
+import { worksSite } from './werk.js';
+import { createWerkplay } from './werkplay.js';
 import { WALL } from './horde.js';
 import { createQuality } from './quality.js';
 import { createSettings } from './settings.js';
@@ -308,8 +310,13 @@ const pharmacy = pharmacySite(cells);              // Apotheke in der Innenstadt
 // Kapitel 11: Grundschule im Westen – auf dem Hof steht der Schulbus, die Heimfahrt führt vor das Tor der Zuflucht
 const school = schoolSite(structures, undefined, site.structure);
 const busWay = busRoute(school);
-const onBusWay = (x, z, r) => routeDist(busWay, x, z) < r;   // dort keine Bäume, Büsche, Container …
-const lootAt = lootSpots({ cells, pois }, site, 11, pharmacy, school);
+// Kapitel 12: Wasserwerk ganz im Norden (zwei Wohnblöcke werden Leitstand, Hof und Halle 3)
+const works = worksSite(structures, undefined, [site.structure, school.structure]);
+const inWorks = (x, z, m) => Math.abs((x - works.x) * works.side[0] + (z - works.z) * works.side[1]) < works.half + m &&
+  Math.abs((x - works.x) * works.F[0] + (z - works.z) * works.F[1]) < works.depth / 2 + m;
+// dort keine Bäume, Büsche, Container … (auf der Busstrecke und im Werk)
+const onBusWay = (x, z, r) => routeDist(busWay, x, z) < r || inWorks(x, z, Math.min(r, 0.3) - 0.2);
+const lootAt = lootSpots({ cells, pois }, site, 11, pharmacy, school, works);
 const notes = noteSites(cells);                    // Fundorte von Dr. Albrechts Notizseiten (Kapitel 10)
 // Sammelstellen: Bäume zum Fällen, Felsen, Beerensträucher (harvest.js) – dort keine Deko-Bäume/-Büsche
 const nodes = harvestSpots({ pois });
@@ -346,6 +353,7 @@ for (const s of structures) {
     house(name, h.x, h.z, h.w, h.d, school.ry, undefined, 'Light');
     continue;
   }
+  if (works.blocks.includes(s)) { pickOf(WIDE); R(); pickOf(WIDE); R(); continue; }   // Wasserwerk: gleich viele Zufallszahlen wie ein Block
   const ry = (s.k - 2) * Math.PI / 2;
   if (s.ruin) { // ausgebrannt: niedriges Haus, Schutt drumherum
     house(pickOf(s.type === 'house' ? SMALL : SHOP), s.x, s.z, Math.min(s.w, s.d), Math.min(s.w, s.d), ry, undefined, 'Burnt');
@@ -360,12 +368,24 @@ for (const s of structures) {
     house(pickOf(WIDE), s.x + ox, s.z + oz, s.w, s.d / 2, ry + (side < 0 ? Math.PI : 0));
   }
 }
+// Wasserwerk: Leitstand (links) und Halle 3 auf den hinteren Hälften, davor der Hof mit Fässern und Rohren – ohne Zufall
+house('2Story_Wide', works.leitstand.x, works.leitstand.z, works.leitstand.w, works.leitstand.d, works.ry, undefined, 'Grey');
+house('2Story_Wide_2Doors', works.halle.x, works.halle.z, works.halle.w, works.halle.d, works.ry, undefined, 'Dark');
+{
+  const [sx, sz] = works.side, [fx, fz] = works.F, at = (u, v) => [works.x + sx * u + fx * v, works.z + sz * u + fz * v];
+  for (const [u, v, k] of [[0.85, 0.15, 0], [1.0, 0.32, 1], [2.15, 0.15, 2], [2.3, 0.32, 3], [0.55, -0.05, 4]]) {   // Fässer vor Halle 3
+    const [x, z] = at(u, v); place('Barrel', mat4(x, 0, z, k === 3 ? 1.5 : 0, k * 1.3, 0, M)); world.circle(x, z, 0.06);
+  }
+  { const [x, z] = at(0, -0.62); place('Pipes', mat4(x, 0, z, 0, works.ry, 0, M * 1.4)); }   // Rohrleitung hinter dem Schieber
+  { const [x, z] = at(-2.2, 0.25); place('Pallet', mat4(x, 0.055, z, 0, works.ry + 0.3, 0, M)); }
+}
 // Kleine Läden und Häuser auf einzelnen Feldern
 for (const c of cells) if (c.model?.startsWith('building')) house(pickOf(SHOP), c.x, c.z, 0.82, 0.82, c.k * Math.PI / 2);
 // Hindernisse: Gebäude (Rechtecke), Kartenrand
 const swap = k => Math.abs(k) % 2 === 1;
-for (const s of structures) { if (s === site.structure || s === school.structure) continue; const sw = swap(s.k - 2); world.box(s.x, s.z, sw ? s.d : s.w, sw ? s.w : s.d); }
+for (const s of structures) { if (s === site.structure || s === school.structure || works.blocks.includes(s)) continue; const sw = swap(s.k - 2); world.box(s.x, s.z, sw ? s.d : s.w, sw ? s.w : s.d); }
 { const h = school.house, sw = swap(school.structure.k - 2); world.box(h.x, h.z, sw ? h.d : h.w, sw ? h.w : h.d); }
+for (const h of [works.leitstand, works.halle]) { const sw = swap(works.blocks[0].k - 2); world.box(h.x, h.z, sw ? h.d : h.w, sw ? h.w : h.d); }
 for (const c of cells) if (c.model?.startsWith('building')) world.box(c.x, c.z, 0.82, 0.82);
 for (const p of pois) if (p.type === 'cabin') world.box(p.x, p.z, swap(p.k) ? 0.56 : 0.72, swap(p.k) ? 0.72 : 0.56);
 { const E = SIZE / 2 + 0.5; world.box(-E - 1, 0, 2, 2 * E + 4); world.box(E + 1, 0, 2, 2 * E + 4); world.box(0, -E - 1, 2 * E + 4, 2); world.box(0, E + 1, 2 * E + 4, 2); }
@@ -788,6 +808,12 @@ zSpots.push([notes.albrecht.x, notes.albrecht.z, { tag: 'albrecht', group: 'noti
 for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 1.1; zSpots.push([notes.albrecht.x + Math.cos(a) * 1.1, notes.albrecht.z + Math.sin(a) * 1.1, { group: 'notizen' }]); }
 // Kapitel 11: 5 Infizierte auf dem Schulhof und in der Gasse davor
 for (const [dx, dz] of [[1.6, 0.1], [1.5, 0.9], [0, 0.95], [-1.3, 0.5], [-1.35, -0.7]]) zSpots.push([school.bus.x + dx, school.bus.z + dz, { group: 'bus' }]);
+// Kapitel 12: Arbeiter aus Halle 3 im Nebel, Werkschutz auf der Straße vor dem Tor (erscheinen ab Kapitel 12)
+{
+  const at = (u, v) => [works.x + works.side[0] * u + works.F[0] * v, works.z + works.side[1] * u + works.F[1] * v];
+  [[-1.5, 0.35], [-0.7, 0.2], [0.4, 0.3], [1.1, 0.4], [1.7, 0.25]].forEach(([u, v], i) => zSpots.push([...at(u, v), { group: 'werk', tag: 'arbeiter' + (i % 3) }]));
+  [[-1.3, 1.35], [-0.55, 1.6], [0.5, 1.45], [1.2, 1.65], [-2.0, 1.55], [1.9, 1.4]].forEach(([u, v], i) => zSpots.push([...at(u, v), { group: 'werk', tag: 'werkschutz' + (i % 3) }]));
+}
 // Niemand fängt in einem Haus an: Die Menge vor der Apotheke reichte bis in die Hochhäuser gegenüber – dort standen
 // 4 Zombies unsichtbar in der Wand und tauchten nach dem Wiederbeleben immer wieder darin auf
 for (const s of zSpots) [s[0], s[1]] = world.resolve(s[0], s[1], 0.06);
@@ -805,18 +831,26 @@ const notebook = createNotebook({ story });
 const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: z => { story.kill(); explore.killed(z); },
   woundsOn: () => story.state.ch >= WOUNDS, say: t => base.say(t), fresh: params.has('neu') });
 // Erkundung: Kisten, Wasserturm, Pfeil zum Ziel, Familie Petrov
-const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human: infected, spots: lootAt, tower: site, pharmacy, notes, notebook, school, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
+const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human: infected, spots: lootAt, tower: site, pharmacy, notes, notebook, school, works, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
 // Sammeln: Bäume fällen, Felsen abschlagen, Beeren pflücken
 const harvest = createHarvest({ scene, world, player, zombies, camera, base, qparts, nodes, fresh: params.has('neu'),
   models: { baum: ['PineTree_1', 'PineTree_3', 'PineTree_5', 'NormalTree_5', 'BirchTree_4', 'MapleTree_4'].map(n => 'nature/' + n), fels: [1, 2, 3, 4, 5].map(i => 'nature/Rock_' + i), busch: ['nature/Bush_Flowers', 'nature/Bush'] },
   scale: { baum: v => M * (1.2 + (v * 7 % 1) * 0.4), fels: v => M * (2.6 + (v * 7 % 1) * 1.2), busch: v => M * (1.1 + (v * 7 % 1) * 0.3) } });
 // Die lange Nacht (Kapitel 8): Horde greift die Palisade an, Wachtürme schießen
 const DAY = { fog: new THREE.Color(FOG), hemi: 1.25, sun: 3.2, sky: hemi.color.clone(), sunC: sun.color.clone() }, NIGHT_SKY = new THREE.Color(0x1b2433), MOON = new THREE.Color(0x7f95d0);
-let darkness = 0;
+let darkness = 0, gas = 0;
+// Dunst: Tag/Nacht und Giftnebel (Kapitel 12) zusammen, damit sich beide nicht überschreiben.
+// Im Nebel wird er dicht und grün: ab knapp hinter der Figur, nach 4 Einheiten undurchsichtig.
+const GAS = new THREE.Color(0x6f8a4a);
+function applyFog() {
+  scene.fog.color.copy(DAY.fog).lerp(NIGHT_SKY, darkness).lerp(GAS, gas * 0.8); scene.background.copy(scene.fog.color);
+  const cd = camera.position.distanceTo(player.position);
+  scene.fog.near = 17 + (cd + 0.6 - 17) * gas; scene.fog.far = FOG_END + (cd + 4 - FOG_END) * gas;
+}
 function setNight(k) {
   if (k === darkness) return;
   darkness = k;
-  scene.fog.color.copy(DAY.fog).lerp(NIGHT_SKY, k); scene.background.copy(scene.fog.color);
+  applyFog();
   hemi.intensity = DAY.hemi + (0.3 - DAY.hemi) * k;
   sun.intensity = DAY.sun + (0.45 - DAY.sun) * k;
   hemi.color.copy(DAY.sky).lerp(MOON, k); sun.color.copy(DAY.sunC).lerp(MOON, k); // Mondlicht
@@ -827,7 +861,9 @@ const siege = createSiege({ scene, world, zombies, base, story, camera, camp: { 
 // Der Bus (Kapitel 11): Emil repariert ihn, Wellen greifen an, danach fährt er vor das Tor
 const busfix = createBusfix({ scene, world, groundY, player, zombies, camera, base, story, human: infected, school, route: busWay, dotTex, onKill: () => story.kill() });
 const wallHit = z => (z.to ? busfix.hit(z) : siege.wallHit(z));
-if (params.has('debug')) window.zuflucht = { busfix, school, busWay, notes, notebook, pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+// Das Wasserwerk (Kapitel 12): Nebel, Atemfilter, Schichtbuch, Hauptschieber, Halle 3; Viktor begleitet einen
+const werk = createWerkplay({ scene, world, groundY, player, zombies, camera, base, story, fight, explore, notebook, works, dotTex, fresh: params.has('neu') });
+if (params.has('debug')) window.zuflucht = { werk, works, busfix, school, busWay, notes, notebook, pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 // Größe des Bildes = echte Größe der Zeichenfläche auf dem Bildschirm. (innerWidth/innerHeight weichen auf dem
@@ -863,6 +899,8 @@ renderer.setAnimationLoop(() => {
   zombies.update(dt, player.position, !player.dead && !riding, fight.bite, wallHit);
   siege.update(dt);
   busfix.update(dt);
+  werk.update(dt);
+  if (werk.gas !== gas || gas > 0) { gas = werk.gas; applyFog(); }
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
   controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);
   controls.update(dt, player.position);

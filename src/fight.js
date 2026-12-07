@@ -112,6 +112,12 @@ export function createFight({ scene, player, zombies, camera, controls, camp, sp
       const p = player.position; pop(p.x, p.z, `-${dmg}`, 'me');
       if (hp <= 0) defeat();
     },
+    // Giftnebel (Kapitel 12): Schaden ohne Biss, also ohne Wunden und ohne Zahlen über dem Kopf
+    choke(dmg) {
+      if (player.dead || dmg <= 0) return;
+      hp = Math.max(0, hp - dmg); calm = 0;
+      if (hp <= 0) defeat();
+    },
     // swingHit: der Schläger trifft genau jetzt (aus player.update)
     // active = false: Figur sitzt im Bus (kein Kreis, kein Zuschlagen)
     update(dt, swingHit, active = true) {

@@ -1,11 +1,11 @@
 # Zuflucht – Die Geschichte
 
 Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die Figuren sind und wohin die Reise geht.
-**Spielbar** sind bisher Kapitel 1–11 (Akt I, Akt II und der Beginn von Akt III). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
+**Spielbar** sind bisher Kapitel 1–12 (Akt I, Akt II und die ersten zwei Kapitel von Akt III). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
 
 ## Die Welt
 
-- **Das Fieber:** Vor 41 Tagen brach eine Krankheit aus. Erst Husten und Fieber, dann verstummen die Kranken, sterben – und stehen wieder auf. Woher es kam, weiß anfangs niemand. Seit Kapitel 10 ist klar: Die ersten Kranken kamen alle vom Wasserwerk, dort geschah etwas in „Halle 3“. Was genau, klärt Akt III.
+- **Das Fieber:** Vor 41 Tagen brach eine Krankheit aus. Erst Husten und Fieber, dann verstummen die Kranken, sterben – und stehen wieder auf. Woher es kam, weiß anfangs niemand. Seit Kapitel 10 ist klar: Die ersten Kranken kamen alle vom Wasserwerk, dort geschah etwas in „Halle 3“. In Kapitel 12 zeigt sich: Es war kein Unfall, sondern ein „Feldversuch“ – wer dahintersteckt, ist noch offen.
 - **Velden:** eine mittelgroße Stadt mit Hochhäusern, Wohnblocks und einem alten Wasserturm im Norden. Heute voller Infizierter, die durch die Straßen schlurfen.
 - **Der Waldrand:** Am Rand der Stadt, wo der Wald beginnt, liegt ein altes Lagerfeuer mit Wachturm und Palisade. Hier entsteht die **Zuflucht**.
 - **Der Leuchtturm Nordkap:** 200 km entfernt an der Küste. Von dort kommt in Kapitel 5 ein Funkspruch – angeblich gibt es dort ein Mittel gegen das Fieber.
@@ -18,7 +18,7 @@ Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die 
 | **Lena** | Junge Sanitäterin, hat dich gefunden | Erklärt das Spiel (Tutorial), kümmert sich um Verletzte und Medizin |
 | **Kurt** | Alter Förster, mürrisch, kennt jeden Baum | Holz, Nahrung, Verteidigung; sieht Gefahren früh |
 | **Emil** | Elektriker, kommt in Kapitel 3 verletzt zur Zuflucht | Technik: Funkturm, Strom, später Fahrzeuge |
-| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt – in Kapitel 10 gesteht er, dass er Schichtleiter war und den Schlüssel zu Halle 3 hatte; in Kapitel 11 legt er ihn auf den Tisch und will mit ins Wasserwerk |
+| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt – in Kapitel 10 gesteht er, dass er Schichtleiter war und den Schlüssel zu Halle 3 hatte; in Kapitel 11 legt er ihn auf den Tisch und will mit ins Wasserwerk; in Kapitel 12 schließt er Halle 3 auf |
 | **Dr. H. Albrecht** | Arzt am Gesundheitsamt Velden, hat die ersten Fälle aufgeschrieben | Sein Notizbuch (Kapitel 9/10) erzählt die Vorgeschichte; er selbst wandert in Kapitel 10 als Infizierter im weißen Kittel umher |
 | **Mara** | Stimme aus dem Funkgerät, Leuchtturm Nordkap | Ziel der Reise, Auftraggeberin in Akt III |
 | **Die Infizierten** | Ehemalige Bewohner von Velden: Bauarbeiter, Polizisten, Ärztinnen, Köche … | Gegner; werden nachts mehr und ziehen in Horden umher |
@@ -47,15 +47,15 @@ Ziel: die Stadt erkunden, Überlebende retten, die erste große Horde überstehe
 | 9 ✅ | Die Apotheke *(spielbar)* | Lenas Medizin wird knapp. Viktor kennt eine Apotheke am Marktplatz – mitten im dichtesten Zombie-Gebiet. Ziele: Krankenstation auf Stufe 2, die Apotheke finden (grünes Leuchtkreuz), den Apothekenschrank plündern, die Medizin heimbringen, sich in der Krankenstation versorgen lassen. Belohnung: 💊 40, 🔩 120, 🥫 80. Am Ende findet Viktor das Notizbuch von Dr. Albrecht. | Wunden: Bisse draußen reißen manchmal eine Wunde 🩸 (−20 höchstes Leben, max. 3), Krankenstation versorgt sie für 5 💊 |
 | 10 ✅ | Notizen eines Arztes *(spielbar)* | Aus Dr. Albrechts Notizbuch sind Seiten herausgerissen. Ziele: das Notizbuch lesen, die Seiten im Gesundheitsamt und in Albrechts Auto finden, Dr. Albrecht (infiziert, im weißen Kittel) im Norden finden, die Seiten zu Viktor bringen, vor dem Funkturm Mara anfunken. Die Notizen: Alle ersten Kranken kamen vom Wasserwerk, das Werk wurde abgeriegelt, in „Halle 3“ geschah vier Tage vorher etwas. Am Ende gesteht Viktor: Er war der Schichtleiter mit dem Schlüssel zu Halle 3 und ist aus Angst nicht hingegangen. Mara meldet sich wieder: „Bringt die Notizen.“ Belohnung: 🔩 250, 🪨 150, 💊 15. | Notizseiten finden und im Notizbuch 📓 lesen, besonderer Infizierter (Dr. Albrecht); öffnet Akt III |
 
-## Akt III – Das Leuchtfeuer (ab Kapitel 11 spielbar)
+## Akt III – Das Leuchtfeuer (Kapitel 11–12 spielbar)
 
 Ziel: Kontakt zum Leuchtturm aufnehmen, einen Konvoi bauen und entscheiden, wie es weitergeht.
 
 | Nr. | Titel | Handlung | Neue Mechanik |
 |---|---|---|---|
 | 11 ✅ | Der Bus *(spielbar)* | Zu Fuß schafft niemand die 200 Kilometer zur Küste – Emil will den alten Schulbus der Grundschule Velden reparieren. Ziele: Werkstatt auf Stufe 3, Emil zum Schulhof bringen, drei Abschnitte reparieren (Räder und Bremsen 🔩 60 · Motor 🔩 110 + 💧 40 · Batterie und Licht 🔩 90), während Wellen von Infizierten den Bus angreifen, dann mit dem Bus heimfahren. Am Ende fragt Mara nach Halle 3 – und Viktor legt seinen Schlüssel „H3“ auf den Tisch: „Morgen gehen wir ins Wasserwerk.“ Belohnung: 🪵 150, 🥫 100, 💊 20. | Begleiter beschützen: Emil schraubt, solange kein Infizierter am Bus ist; Treffer am Bus kosten Zeit; Fahrt im Bus (überfährt Infizierte) |
+| 12 ✅ | Das Wasserwerk *(spielbar)* | Viktor geht mit zum Wasserwerk im Norden. Lena baut Atemfilter (Krankenstation Stufe 3), am Tor steht der infizierte Werkschutz, über dem Hof vor Halle 3 hängt Giftnebel. Schichtbuch aus dem Leitstand holen (Tag −4: Fremde in Schutzanzügen, Linie 3 zur Siedlung am Werk von Hand umgestellt), Hauptschieber zudrehen, mit Viktor Halle 3 aufschließen: vierzehn fremde Fässer, „Feldversuch Velden – Phase 1“, eine Ampulle. Das Fieber war kein Unfall – wer dahintersteckt, bleibt offen. Mara wird still, als sie „Feldversuch“ hört. Belohnung: 💧 150, 🔩 200, 💊 20. | Giftnebel mit begrenzter Luft (Atemfilter, Wechsel, Ersticken), Begleiter wartet an der Schleuse, Schieber gegen Störung halten |
 
-- **Kapitel 12 – Das Wasserwerk:** Was ist dort passiert? Wer das Wasserwerk erkundet, findet heraus, dass das Fieber kein Unfall war.
 - **Kapitel 13 – Die Brücke an der B7:** Der einzige Weg zur Küste. Die Brücke ist halb eingestürzt und wird von einer riesigen Horde belagert.
 - **Kapitel 14 – Bleiben oder gehen:** Die große Entscheidung:
   - **Gehen:** Mit dem Konvoi zum Leuchtturm. Ende: Ankunft am Meer, Maras Leute – und die Frage, ob ihr Mittel wirklich wirkt.

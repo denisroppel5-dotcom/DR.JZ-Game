@@ -33,6 +33,6 @@ Spiel: https://denisroppel5-dotcom.github.io/DR.JZ-Game/
 ## Sonstiges
 - Rauchtest: `npm run smoke` (startet das Spiel in Chrome, neu und mit Spielstand je Kapitel, meldet jeden Fehler).
 - Leistung: `npm run measure` (Werkzeuge in `tools/`, Ergebnisse in `perf/`). Vorher einmal `npm install`.
-- Tests: `npm test` (reine Logik in `src/base.js`, `story.js`, `combat.js`, `loot.js`, `gather.js`, `map.js`, `horde.js`, `quality.js`, `notes.js`, `bus.js`).
+- Tests: `npm test` (reine Logik in `src/base.js`, `story.js`, `combat.js`, `loot.js`, `gather.js`, `map.js`, `horde.js`, `quality.js`, `notes.js`, `bus.js`, `werk.js`).
 - Zum Testen im Browser: `index.html?debug` (stellt `window.zuflucht` bereit), `?neu` setzt den Spielstand zurück.
 - Kommentare im Code kurz und auf Deutsch.

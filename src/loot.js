@@ -15,6 +15,7 @@ export const LOOT = {
   turm:  { name: 'Petrovs Vorräte', items: [['schrott', 30, 50], ['wasser', 20, 35], ['medizin', 3, 6]] },
   apotheke: { name: 'Apothekenschrank', items: [['medizin', 25, 35], ['wasser', 5, 15]] },
   schule: { name: 'Hausmeisterkiste', items: [['schrott', 30, 45], ['holz', 5, 15]] },
+  werk: { name: 'Spind des Werkschutzes', items: [['schrott', 25, 40], ['wasser', 10, 20], ['medizin', 2, 5]] },
 };
 
 // Ort der Apotheke (Kapitel 9): ein kleines Haus an einer Straße tief in der Innenstadt, nahe dem Punkt `at`.
@@ -41,8 +42,9 @@ export function towerSite(structures, at = [2, -22]) {
 }
 
 // Alle Kisten der Karte: { id, x, z, kind, rich }. Gleicher Startwert = gleiche Kisten (beide sehen dieselbe Welt).
-// school = Schulhof aus bus.schoolSite (Kapitel 11). Neue Kisten nur hinten anhängen: die Nummern stehen im Spielstand.
-export function lootSpots({ cells, pois }, tower, seed = 11, pharmacy = null, school = null) {
+// school = Schulhof aus bus.schoolSite (Kapitel 11), works = Wasserwerk aus werk.worksSite (Kapitel 12).
+// Neue Kisten nur hinten anhängen: die Nummern stehen im Spielstand.
+export function lootSpots({ cells, pois }, tower, seed = 11, pharmacy = null, school = null, works = null) {
   const r = rng(seed), spots = [];
   const add = (x, z, kind, rich = 1) => spots.push({ id: spots.length, x: +x.toFixed(2), z: +z.toFixed(2), kind, rich });
   // Wald: an jeder Hütte und jedem Camp eine Kiste, am Rand der Lichtung
@@ -64,6 +66,11 @@ export function lootSpots({ cells, pois }, tower, seed = 11, pharmacy = null, sc
     const { x, z, yaw } = school.bus, ax = Math.sin(yaw), az = Math.cos(yaw);   // Fahrtrichtung des Busses
     add(x - ax * 0.85, z - az * 0.85 - 0.05, 'schule');
     add(x - ax * 0.75 + az * 0.4, z - az * 0.75 - ax * 0.4 - 0.05, 'schule');
+  }
+  // Wasserwerk: zwei Spinde des Werkschutzes in den Hofecken, außerhalb des Nebels (der erste hat die Pistole)
+  if (works) {
+    const [sx, sz] = works.side, [fx, fz] = works.F, o = works.half - 0.15, f = works.depth / 4 + 0.25;
+    for (const k of [-1, 1]) add(works.x + sx * o * k + fx * f, works.z + sz * o * k + fz * f, 'werk');
   }
   return spots;
 }

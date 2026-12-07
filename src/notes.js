@@ -23,6 +23,18 @@ export const NOTES = [
   ] },
 ];
 
+// Kapitel 12: Schichtbuch aus dem Leitstand des Wasserwerks (eigener Teil im Notizbuch, nach dem Ereignis 'werkbuch')
+export const SHIFT = [
+  { id: 'schicht1', title: 'Tag −4', text: [
+    '<i>02:10.</i> Werkschutz fährt einen Lkw in Halle 3. Fremde in Schutzanzügen. Leitstand soll geräumt werden – Anweisung der Werksleitung.',
+    '<i>05:40.</i> Dosierung <b>Linie 3</b> (Siedlung am Werk) von Hand umgestellt. Nicht von uns. Schichtleiter Petrov verständigt.',
+  ] },
+  { id: 'schicht2', title: 'Tag −1', text: [
+    'Drei Kollegen mit Fieber. Halle 3 versiegelt. Werkschutz sagt: „Übung.“ Keiner glaubt das.',
+  ] },
+];
+export const shiftFound = (seen = []) => seen.includes('werkbuch');
+
 // Welche Seiten man lesen kann: Seite 1 liegt im Buch, die anderen erst nach dem Fund
 export const foundNotes = (seen = []) => NOTES.filter(n => n.where === 'buch' || seen.includes(n.id));
 

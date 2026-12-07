@@ -2,7 +2,7 @@
 // Tipps der Figuren (Lena, Kurt, Emil) und leuchtende Knöpfe, damit man sieht, was als Nächstes zu tun ist.
 // Die Regeln (Kapitel, Ziele, Belohnungen) stehen in story.js.
 import { RESOURCES, beds, assigned } from './base.js';
-import { createStory, status, event, kill, loot, claim, saveStory, loadStory, CHAPTERS, peopleAt, MOUTHS } from './story.js';
+import { createStory, status, event, kill, loot, claim, saveStory, loadStory, CHAPTERS, peopleAt, MOUTHS, chapterLabel } from './story.js';
 
 const KEY = 'zuflucht.story.v1';
 const ICON = Object.fromEntries(RESOURCES.map(r => [r.id, r.icon]));
@@ -33,14 +33,14 @@ export function createStoryUI({ base, fresh = false }) {
 
   // Kopfzeile oben links: aktuelles Kapitel (früher fest „Etappe …“ in index.html)
   const head = document.querySelector('.top span');
-  function label(c) {
-    const text = c ? `Kapitel ${st.ch + 1} · ${c.title}` : 'Fortsetzung folgt …';
+  function label() {
+    const text = chapterLabel(st);
     if (head && head.textContent !== text) head.textContent = text;
   }
 
   function render(s) {
     const c = s.chapter;
-    label(c);
+    label();
     if (!c) {
       // Auch hier ein- und ausklappbar (sonst bedeckte der Kasten am Handy dauerhaft das obere Bild und Tippen tat nichts)
       const key = 'ende|' + collapsed;
@@ -91,7 +91,7 @@ export function createStoryUI({ base, fresh = false }) {
     if (s.end) { render(s); glow(null); return; }
     if (!st.introSeen) {
       glow(null);
-      show([`Kapitel ${st.ch + 1}`, s.chapter.title], s.chapter.intro, st.ch === 0 ? 'Los geht’s' : 'Weiter', '', () => { st.introSeen = true; persist(); });
+      show([(s.chapter.act ? s.chapter.act + ' · ' : '') + `Kapitel ${st.ch + 1}`, s.chapter.title], s.chapter.intro, st.ch === 0 ? 'Los geht’s' : 'Weiter', '', () => { st.introSeen = true; persist(); });
       return;
     }
     if (s.complete) {

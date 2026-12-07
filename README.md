@@ -74,6 +74,15 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - **Hunger:** Sind Nahrung oder Wasser leer, arbeitet niemand mehr (auch während das Spiel zu ist, ab genau diesem Moment). Dann helfen Beeren pflücken, Gärten bauen oder den Brunnen ausbauen.
 - Die Werte stehen oben in `src/base.js` (`EAT`, `WORK`, `MAX_WORKERS`, Betten).
 
+## Der Bus (Etappe 11)
+
+- Kapitel 11 (Beginn von Akt III): Erst die **Werkstatt auf Stufe 3**, dann folgt **Emil** (blaue Jacke) dir zum **Schulhof** im Westen der Stadt. Der gelbe Bus steht dort auf Holzklötzen, auf dem Hof warten einige Infizierte.
+- **Reparieren:** Neben dem Bus kurz stehen bleiben – Emil zieht die Kosten ab und schraubt. Oben stehen Abschnitt, Fortschritt und wie viele Infizierte noch kommen. Drei Abschnitte: Räder und Bremsen (🔩 60, 40 s), Motor (🔩 110 + 💧 40, 50 s), Batterie und Licht (🔩 90, 40 s).
+- Während der Arbeit kommen **Wellen** (3, 4, 5 Infizierte) aus der Innenstadt und schlagen auf den Bus ein: jeder Treffer kostet 2 s. Steht ein Infizierter am Bus, kann Emil nicht arbeiten. Gehst du zu weit weg oder fällst du, bricht er ab und beginnt den Abschnitt neu (bezahlt bleibt bezahlt).
+- Zwei **Hausmeisterkisten** hinter dem Bus geben Schrott.
+- Ist alles fertig, an der Tür stehen bleiben: Der Bus fährt **sichtbar** heim und überfährt Infizierte auf dem Weg; danach parkt er vor dem Tor.
+- Die Werte stehen oben in `src/bus.js` (`PARTS`, `BUS`, Route `busRoute`, Parkplatz `PARK`), die Anzeige in `src/busfix.js`.
+
 ## Notizen eines Arztes (Etappe 10)
 
 - Kapitel 10: Aus Dr. Albrechts Notizbuch fehlen Seiten. Sie liegen im Gesundheitsamt, in seinem Auto (bewacht von 4 Infizierten) und bei Albrecht selbst – er wandert als Infizierter im weißen Kittel im Norden herum (helles Licht über ihm).
@@ -162,6 +171,8 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/storyui.js` | Story-Fenster, Ziel-Liste, Lenas Tipps, leuchtende Knöpfe |
 | `src/smooth.js` | Weiche Bewegung ohne Ruck (Kamera) – testbar |
 | `src/notes.js` | Dr. Albrechts Notizseiten und ihre Fundorte (Kapitel 10) – testbar |
+| `src/bus.js` | Kapitel 11: Bus-Abschnitte, Kosten, Reparatur-Zustand, Fahrtroute – testbar |
+| `src/busfix.js` | Kapitel 11 im Spiel: Bus-Modell, Reparatur mit Wellen, Emil als Begleiter, Fahrt nach Hause, Anzeige |
 | `src/notebook.js` | Notizbuch 📓: Knopf und Fenster zum Lesen der gefundenen Seiten |
 | `src/settings.js` | Einstellungen ⚙️: Grafik Qualität (60 FPS) oder Leistung (30 FPS) |
 | `src/quality.js` | FPS-Anzeige und automatische Grafikqualität (Ziel 60 FPS) – testbar |

@@ -29,7 +29,7 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kisten durchsuchen (Wald und Stadt, füllen sich wieder)
 - [x] Pfeil am Boden zum nächsten Ziel, Begleiter folgen der Figur
 
-### Geschichte (Kapitel 1–10 spielbar)
+### Geschichte (Kapitel 1–11 spielbar)
 - [x] Kapitel 1 – Die erste Nacht (Tutorial mit Lena)
 - [x] Kapitel 2 – Wurzeln schlagen
 - [x] Kapitel 3 – Stimmen im Wald (Emil kommt)
@@ -40,14 +40,14 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kapitel 8 – Die lange Nacht (Horde in 3 Wellen, Palisade verteidigen, Wachtürme schießen)
 - [x] Kapitel 9 – Die Apotheke (Innenstadt voller Zombies, Wunden 🩸, Krankenstation versorgt gegen Medizin)
 - [x] Kapitel 10 – Notizen eines Arztes (Notizseiten finden, Notizbuch 📓, Dr. Albrecht, Viktors Geständnis, Funkkontakt zu Mara)
+- [x] Kapitel 11 – Der Bus (Emil zum Schulhof bringen, 3 Reparatur-Abschnitte gegen Wellen verteidigen, Heimfahrt im Bus) – Beginn von Akt III
 
 ## 🔨 Als Nächstes
 
-### Kapitel 11 – Der Bus *(als Nächstes)*
-- [ ] Emil repariert den alten Schulbus am Schulhof (viel Schrott, Werkstatt) – Beginn von Akt III
+### Kapitel 12 – Das Wasserwerk *(als Nächstes)*
+- [ ] Mit Viktor und seinem Schlüssel ins Wasserwerk, Halle 3 öffnen (das Fieber war kein Unfall)
 
 ## 📋 Später (Akt III und Ideen)
-- [ ] Kapitel 12 – Das Wasserwerk (das Fieber war kein Unfall)
 - [ ] Kapitel 13 – Die Brücke an der B7 (riesige Horde)
 - [ ] Kapitel 14 – Bleiben oder gehen (zwei Enden)
 - [ ] Endlos-Modus: freies Bauen mit immer größeren Horden

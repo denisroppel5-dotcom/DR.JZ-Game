@@ -52,6 +52,8 @@ export function createPlayer(scene, world, groundY, start, gltf) {
     get facing() { return facing; },   // Blickrichtung (Winkel um Y), z. B. für die Bau-Vorschau
     get dead() { return dead; },
     get swinging() { return swingT >= 0; },
+    // Figur ausblenden (Kapitel 11: während der Busfahrt sitzt sie im Bus)
+    set visible(v) { root.visible = blob.visible = v; },
     // Schlag beginnen (true, wenn er beginnt). angle = Richtung zum Ziel (Zielhilfe) oder null
     attack(angle = null) {
       if (dead || (swingT >= 0 && swingT < PLAYER.cooldown)) return false;

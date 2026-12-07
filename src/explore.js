@@ -31,7 +31,8 @@ const HOME = [[-0.75, 0.95], [0.85, 0.3], [0.55, -0.85]]; // Plätze am Lagerfeu
 
 // pharmacy = Apotheke aus loot.pharmacySite (Kapitel 9), fight = Kampf (Wunden versorgen)
 // notes = Fundorte der Notizseiten aus notes.noteSites, notebook = Notizbuch-Anzeige (Kapitel 10)
-export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human, spots, tower, pharmacy, notes, notebook, camp, dotTex, fresh = false }) {
+// school = Schulhof aus bus.schoolSite (Kapitel 11); player.riding = Figur sitzt im Bus
+export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human, spots, tower, pharmacy, notes, notebook, school, camp, dotTex, fresh = false }) {
   if (fresh) localStorage.removeItem(KEY);
   const st = loadLoot(localStorage.getItem(KEY) ?? '') ?? createLoot();
   const persist = () => { try { localStorage.setItem(KEY, saveLoot(st)); } catch { /* ohne Speichern */ } };
@@ -98,7 +99,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   function search(dt) {
     const p = player.position;
     let best = null, bd = REACH;
-    if (!player.dead) for (const s of spots) {
+    if (!player.dead && !player.riding) for (const s of spots) {
       const d = Math.hypot(s.x - p.x, s.z - p.z);
       if (d < bd && usable(s)) { best = s; bd = d; }
     }
@@ -148,7 +149,8 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   halo.position.copy(cross.position); halo.scale.setScalar(0.8); scene.add(halo);
   const PLACES = { turm: tower, camp, apotheke: { x: pharmacy.door[0], z: pharmacy.door[1] }, amt: pages[0], auto: pages[1],
     albrecht: albrecht ?? { x: notes.albrecht.x, z: notes.albrecht.z },   // der Pfeil zeigt auf ihn selbst, nicht auf seinen Startplatz
-    get funk() { return base.state.buildings.find(b => b.type === 'funkturm' && b.level >= 1) ?? null; } };
+    get funk() { return base.state.buildings.find(b => b.type === 'funkturm' && b.level >= 1) ?? null; },
+    schule: { x: school.door[0], z: school.door[1] } };
   let treatT = 0;
   let target = null, check = 0;
 
@@ -156,21 +158,11 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   let family = null, loading = false;
   async function makeFamily(where) {
     loading = true;
-    let mat; human.scene.traverse(o => { if (o.isSkinnedMesh) mat ??= o.material; });
     family = await Promise.all(PETROVS.map(async (f, i) => {
-      const look = await recolor(mat, [[1, 0, f.skin], [2, 0, f.hair], [3, 0, f.hood], [4, 0, f.shirt], [5, 0, f.jacket], [6, 0, f.jacket], [7, 0, f.pants], [8, 0, f.cuffs], [9, 0, f.skin], [10, 0, f.jacket]]);
-      const model = clone(human.scene);
-      model.traverse(o => { if (o.isMesh) { if (!o.isSkinnedMesh) o.visible = false; else { o.material = look; o.castShadow = true; o.frustumCulled = false; } } });
-      const box = new THREE.Box3().setFromObject(model);
-      model.scale.setScalar(f.h / (box.max.y - box.min.y));
-      model.position.y = -box.min.y * model.scale.y;
-      const root = new THREE.Group(); root.add(model);
+      const p = await makePerson(human, f, scene);
       const [x, z] = where(i);
-      root.position.set(x, groundY(x, z), z);
-      scene.add(root);
-      const mixer = new THREE.AnimationMixer(model);
-      const act = n => { const a = mixer.clipAction(human.animations.find(c => c.name === n)); a.play(); a.setEffectiveWeight(0); return a; };
-      return { root, mixer, idle: act('Idle'), walk: act('Walk'), run: act('Run'), w: [1, 0, 0], ...f };
+      p.root.position.set(x, groundY(x, z), z);
+      return p;
     }));
     loading = false;
   }
@@ -181,23 +173,10 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     family.forEach((f, i) => {
       const p = f.root.position;
       const lead = i === 0 ? player.position : family[i - 1].root.position;
-      let tx, tz, gap;
-      if (home) { [tx, tz] = HOME[i]; gap = 0.05; } else { tx = lead.x; tz = lead.z; gap = i === 0 ? 0.42 : 0.3; }
-      const dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
       // zu weit weg (hängt fest): hinter der Spielfigur wieder auftauchen
       if (!home && Math.hypot(player.position.x - p.x, player.position.z - p.z) > 7) { const [bx, bz] = behind(i); p.set(bx, groundY(bx, bz), bz); return; }
-      const speed = d > gap ? Math.min(1.35, (d - gap) * 2.5) : 0;
-      if (speed > 0.02) {
-        const [nx, nz] = world.resolve(p.x + dx / d * speed * dt, p.z + dz / d * speed * dt, 0.06);
-        p.x = nx; p.z = nz;
-        f.root.rotation.y = Math.atan2(dx, dz);
-      } else if (home) f.root.rotation.y += Math.atan2(Math.sin(Math.atan2(-p.x, -p.z) - f.root.rotation.y), Math.cos(Math.atan2(-p.x, -p.z) - f.root.rotation.y)) * Math.min(1, dt * 3); // zum Feuer schauen
-      p.y = groundY(p.x, p.z);
-      const goal = speed < 0.02 ? [1, 0, 0] : speed < 0.8 ? [0, 1, 0] : [0, 0, 1];
-      [f.idle, f.walk, f.run].forEach((a, k) => { f.w[k] += (goal[k] - f.w[k]) * Math.min(1, dt * 8); a.setEffectiveWeight(f.w[k]); });
-      f.walk.timeScale = Math.max(0.6, speed / 0.45); f.run.timeScale = Math.max(0.8, speed / 1.3);
-      f.root.visible = Math.hypot(p.x - player.position.x, p.z - player.position.z) < 22;
-      if (f.root.visible) f.mixer.update(dt);
+      if (home) walkPerson(f, dt, HOME[i][0], HOME[i][1], 0.05, { world, groundY, player, face: [0, 0] });   // zum Feuer schauen
+      else walkPerson(f, dt, lead.x, lead.z, i === 0 ? 0.42 : 0.3, { world, groundY, player });
     });
   }
 
@@ -292,14 +271,14 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       // Pfeil: liegt am Rand des Angriffskreises und zeigt zum Ziel
       const goal = target && PLACES[target];
       const dx = goal ? goal.x - p.x : 0, dz = goal ? goal.z - p.z : 0, d = Math.hypot(dx, dz);
-      arrow.visible = !!goal && !player.dead && d > (target === 'camp' ? camp.r - 1 : target === 'funk' ? 0.9 : 1.6);
+      arrow.visible = !!goal && !player.dead && !player.riding && d > (target === 'camp' ? camp.r - 1 : target === 'funk' ? 0.9 : 1.6);
       if (arrow.visible) {
         const a = Math.atan2(dx, dz), r = PLAYER.reach + 0.13 + Math.sin(t * 4) * 0.02;
         arrow.position.set(p.x + Math.sin(a) * r, p.y + 0.008, p.z + Math.cos(a) * r);
         arrow.rotation.y = a + Math.PI;
       }
       const hx = camp.x - p.x, hz = camp.z - p.z, hd = Math.hypot(hx, hz);
-      home.visible = !player.dead && hd > camp.r + 1.5 && !(arrow.visible && target === 'camp');
+      home.visible = !player.dead && !player.riding && hd > camp.r + 1.5 && !(arrow.visible && target === 'camp');
       if (home.visible) {
         const a = Math.atan2(hx, hz), r = PLAYER.reach + (arrow.visible ? 0.4 : 0.18) + Math.sin(t * 3) * 0.015;
         home.position.set(p.x + Math.sin(a) * r, p.y + 0.008, p.z + Math.cos(a) * r);
@@ -317,4 +296,36 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     },
     get state() { return st; },
   };
+}
+
+// Ein Mensch (Begleiter): Spielfigur-Modell mit eigenen Farben f = { h, skin, hair, jacket, shirt, pants, hood, cuffs }
+export async function makePerson(human, f, scene) {
+  let mat; human.scene.traverse(o => { if (o.isSkinnedMesh) mat ??= o.material; });
+  const look = await recolor(mat, [[1, 0, f.skin], [2, 0, f.hair], [3, 0, f.hood], [4, 0, f.shirt], [5, 0, f.jacket], [6, 0, f.jacket], [7, 0, f.pants], [8, 0, f.cuffs], [9, 0, f.skin], [10, 0, f.jacket]]);
+  const model = clone(human.scene);
+  model.traverse(o => { if (o.isMesh) { if (!o.isSkinnedMesh) o.visible = false; else { o.material = look; o.castShadow = true; o.frustumCulled = false; } } });
+  const box = new THREE.Box3().setFromObject(model);
+  model.scale.setScalar(f.h / (box.max.y - box.min.y));
+  model.position.y = -box.min.y * model.scale.y;
+  const root = new THREE.Group(); root.add(model);
+  scene.add(root);
+  const mixer = new THREE.AnimationMixer(model);
+  const act = n => { const a = mixer.clipAction(human.animations.find(c => c.name === n)); a.play(); a.setEffectiveWeight(0); return a; };
+  return { root, mixer, idle: act('Idle'), walk: act('Walk'), run: act('Run'), w: [1, 0, 0], ...f };
+}
+// Begleiter läuft bis auf `gap` an (tx, tz) heran; steht er, schaut er zu `face` (falls angegeben)
+export function walkPerson(f, dt, tx, tz, gap, { world, groundY, player, face = null }) {
+  const p = f.root.position, dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+  const speed = d > gap ? Math.min(1.35, (d - gap) * 2.5) : 0;
+  if (speed > 0.02) {
+    const [nx, nz] = world.resolve(p.x + dx / d * speed * dt, p.z + dz / d * speed * dt, 0.06);
+    p.x = nx; p.z = nz;
+    f.root.rotation.y = Math.atan2(dx, dz);
+  } else if (face) { const a = Math.atan2(face[0] - p.x, face[1] - p.z); f.root.rotation.y += Math.atan2(Math.sin(a - f.root.rotation.y), Math.cos(a - f.root.rotation.y)) * Math.min(1, dt * 3); }
+  p.y = groundY(p.x, p.z);
+  const goal = speed < 0.02 ? [1, 0, 0] : speed < 0.8 ? [0, 1, 0] : [0, 0, 1];
+  [f.idle, f.walk, f.run].forEach((a, k) => { f.w[k] += (goal[k] - f.w[k]) * Math.min(1, dt * 8); a.setEffectiveWeight(f.w[k]); });
+  f.walk.timeScale = Math.max(0.6, speed / 0.45); f.run.timeScale = Math.max(0.8, speed / 1.3);
+  f.root.visible = Math.hypot(p.x - player.position.x, p.z - player.position.z) < 22;
+  if (f.root.visible) f.mixer.update(dt);
 }

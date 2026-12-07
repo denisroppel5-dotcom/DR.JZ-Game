@@ -15,7 +15,7 @@ const costText = c => Object.entries(c).map(([k, n]) => `${ICON[k]} ${n}`).join(
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const HALLE = [
   'Hinter der Tür: vierzehn Stahlfässer, sauber aufgereiht, ohne Werks-Aufkleber. Ein Schlauch führt von einer fremden Pumpe direkt in die Leitung von Linie 3.',
-  'Auf einem Klemmbrett: „Feldversuch Velden – Phase 1“. In einer Kühlbox, deren Lämpchen längst aus ist, liegt eine einzelne Ampulle.',
+  'Auf einem Klemmbrett: „Feldversuch Velden – Phase 1“. In einer Kühlbox, deren Lämpchen erloschen ist, liegt eine einzelne Ampulle.',
   'Viktor steht lange da. „Das ist keine Anlage von uns“, sagt er schließlich. „Jemand hat das angeschlossen. Mit Absicht.“',
 ];
 const PUFFS = 12;   // Nebelschwaden

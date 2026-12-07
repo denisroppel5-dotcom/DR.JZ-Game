@@ -106,7 +106,9 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
   const via = (p, goal, goalIn) => {
     const pin = inYard(p.x, p.z);
     if (pin === goalIn) return goal;
-    return Math.hypot(p.x - inside[0], p.z - inside[1]) < 0.25 || Math.hypot(p.x - outside[0], p.z - outside[1]) < 0.25 ? (pin ? outside : inside) : (pin ? inside : outside);
+    // in der Torgasse (vor oder hinter dem Tor): direkt auf die andere Seite, sonst erst zur Torgasse
+    const [u, v] = local(p.x, p.z), lane = Math.abs(u) < 0.22 && Math.abs(v - V) < 0.6;
+    return lane ? (pin ? outside : inside) : (pin ? inside : outside);
   };
   explore.escort = i => {
     if (i !== 1 || ch() !== WERK_CH || !story.state.introSeen || !seen('werkfilter') || seen('werkheim')) return null;

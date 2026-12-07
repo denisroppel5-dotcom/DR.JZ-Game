@@ -222,17 +222,17 @@ export const CHAPTERS = [
     id: 'bus', title: 'Der Bus', who: 'Emil', act: 'Akt III',
     intro: [
       'Am Morgen nach dem Funkspruch sitzt Emil schon über einer Zeichnung, als die anderen aufwachen. Ein Bus, mit Pfeilen und Zahlen daneben. „Grundschule Velden, Westseite“, sagt er. „Der Schulbus steht da seit dem ersten Tag auf dem Hof. Ich habe ihn gesehen, als ich zu euch kam.“',
-      '„Ein Bus, der seit sechs Wochen im Regen steht“, brummt Kurt. „Platte Reifen, leere Batterie, und im Tank wohnen Mäuse.“ Emil zuckt mit den Schultern. „Räder, Motor, Batterie. Drei Abschnitte. Für jeden brauche ich Schrott – und Ruhe zum Schrauben. Wenn ich am Motor arbeite, hört man das bis in die Innenstadt.“',
+      '„Ein Bus, der seit Wochen im Regen steht“, brummt Kurt. „Keine Räder, leere Batterie, und im Tank wohnen Mäuse.“ Emil zuckt mit den Schultern. „Räder, Motor, Batterie. Drei Abschnitte. Für jeden brauche ich Schrott – und Ruhe zum Schrauben. Wenn ich am Motor arbeite, hört man das bis in die Innenstadt.“',
       'Lena sieht von einem zum anderen. „Neun Leute, zweihundert Kilometer und eine Brücke, die nicht mehr lange hält. Wenn wir gehen, dann mit diesem Bus.“ Sie sieht dich an. „Pass auf Emil auf, ja? Er schraubt – du hältst ihm den Rücken frei.“',
       'Viktor sagt nichts. Er sitzt etwas abseits und dreht einen kleinen Schlüssel zwischen den Fingern.',
     ],
     goals: [
       { build: 'werkstatt', level: 3, text: 'Baue die Werkstatt auf Stufe 3 aus', tip: 'Für einen Busmotor brauche ich richtiges Werkzeug: Wagenheber, Schweißgerät, Drehmomentschlüssel. Stell dich vor die Werkstatt 🛠️ und tippe auf ⬆. Steht sie noch auf Stufe 1, dann zweimal.' },
       { event: 'schulhof', to: 'schule', text: 'Bring Emil zum Schulhof', tip: 'Ich komme mit. Die Schule liegt im Westen, den gelben Bus kann man kaum übersehen. Geh nicht zu schnell, ich bin kein Läufer. Auf dem Hof stehen ein paar von denen – erst wegräumen, dann schrauben.' },
-      { event: 'bus1', to: 'schule', text: 'Abschnitt 1: Räder und Bremsen (🔩 60)', tip: 'Stell dich neben mich an den Bus und bleib kurz stehen, dann lege ich los. Solange einer von denen am Bus ist, kann ich nicht arbeiten. Oben siehst du, wie weit ich bin.' },
-      { event: 'bus2', to: 'schule', text: 'Abschnitt 2: Motor (🔩 110 · 💧 40)', tip: 'Jetzt der Motor. Der macht Lärm – es kommen mehr. Der Kühler braucht 40 💧. Fehlt Schrott? Neben dem Bus stehen zwei Kisten des Hausmeisters. Und zu Hause arbeitet der Schrottplatz weiter.' },
+      { event: 'bus1', to: 'schule', text: 'Abschnitt 1: Räder und Bremsen (🔩 60)', tip: 'Stell dich dicht an den Bus und bleib kurz stehen, dann lege ich los. Solange einer von denen am Bus ist, kann ich nicht arbeiten. Oben siehst du, wie weit ich bin.' },
+      { event: 'bus2', to: 'schule', text: 'Abschnitt 2: Motor (🔩 110 · 💧 40)', tip: 'Jetzt der Motor. Der macht Lärm – es kommen mehr. Der Kühler braucht 💧 40. Fehlt Schrott? Hinter dem Bus stehen zwei Kisten des Hausmeisters. Und zu Hause arbeitet der Schrottplatz weiter.' },
       { event: 'bus3', to: 'schule', text: 'Abschnitt 3: Batterie und Licht (🔩 90)', tip: 'Zum Schluss mein Fach: Batterie, Kabel, Scheinwerfer. Wenn das Licht angeht, sieht man uns in der halben Stadt. Halt durch, das ist der letzte Abschnitt.' },
-      { event: 'busda', to: 'schule', text: 'Steig ein – Emil fährt heim', tip: 'Er läuft! Stell dich an die Tür und steig ein, ich fahre. Festhalten – ich bremse nicht für die da.' },
+      { event: 'busda', to: 'schule', text: 'Steig ein – Emil fährt heim', tip: 'Er läuft! Stell dich an die Tür und steig ein, ich fahre. Und ich bremse nicht für die da.' },
     ],
     reward: { holz: 150, nahrung: 100, medizin: 20 },
     outro: [

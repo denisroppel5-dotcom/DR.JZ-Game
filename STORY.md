@@ -1,7 +1,7 @@
 # Zuflucht – Die Geschichte
 
 Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die Figuren sind und wohin die Reise geht.
-**Spielbar** sind bisher Kapitel 1–10 (Akt I und Akt II). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
+**Spielbar** sind bisher Kapitel 1–11 (Akt I, Akt II und der Beginn von Akt III). Die Texte im Spiel stehen in `src/story.js`; Änderungen an der Geschichte bitte dort und hier eintragen.
 
 ## Die Welt
 
@@ -18,7 +18,7 @@ Dieses Dokument ist der rote Faden fürs ganze Spiel: was passiert ist, wer die 
 | **Lena** | Junge Sanitäterin, hat dich gefunden | Erklärt das Spiel (Tutorial), kümmert sich um Verletzte und Medizin |
 | **Kurt** | Alter Förster, mürrisch, kennt jeden Baum | Holz, Nahrung, Verteidigung; sieht Gefahren früh |
 | **Emil** | Elektriker, kommt in Kapitel 3 verletzt zur Zuflucht | Technik: Funkturm, Strom, später Fahrzeuge |
-| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt – in Kapitel 10 gesteht er, dass er Schichtleiter war und den Schlüssel zu Halle 3 hatte |
+| **Familie Petrov** | Olga, ihr Vater Viktor (Ingenieur im Wasserwerk) und ihre Tochter Sascha; haben sechs Wochen auf dem Wasserturm ausgeharrt | Werden in Kapitel 6 gerettet; Viktor weiß mehr über das Fieber, als er sagt – in Kapitel 10 gesteht er, dass er Schichtleiter war und den Schlüssel zu Halle 3 hatte; in Kapitel 11 legt er ihn auf den Tisch und will mit ins Wasserwerk |
 | **Dr. H. Albrecht** | Arzt am Gesundheitsamt Velden, hat die ersten Fälle aufgeschrieben | Sein Notizbuch (Kapitel 9/10) erzählt die Vorgeschichte; er selbst wandert in Kapitel 10 als Infizierter im weißen Kittel umher |
 | **Mara** | Stimme aus dem Funkgerät, Leuchtturm Nordkap | Ziel der Reise, Auftraggeberin in Akt III |
 | **Die Infizierten** | Ehemalige Bewohner von Velden: Bauarbeiter, Polizisten, Ärztinnen, Köche … | Gegner; werden nachts mehr und ziehen in Horden umher |

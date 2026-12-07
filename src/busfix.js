@@ -26,7 +26,7 @@ function busModel(dotTex) {
   box(W - 0.06, 0.03, L - 0.2, 0, 0.44, 0, mat(0xc8c2b0)); // Dachaufbau
   box(W + 0.01, 0.04, 0.04, 0, 0.1, L / 2, black); box(W + 0.01, 0.04, 0.04, 0, 0.1, -L / 2, black); // Stoßstangen
   box(W - 0.06, 0.08, 0.01, 0, 0.335, L / 2 + 0.002, dark); // Frontscheibe
-  box(0.012, 0.16, 0.12, W / 2 + 0.002, 0.25, L / 2 - 0.2, dark);   // Tür (rechts vorn)
+  box(0.012, 0.16, 0.12, -W / 2 - 0.002, 0.25, L / 2 - 0.2, dark);   // Tür (vorn, zur Hofseite)
   const wheels = [], blocks = [];
   const wheelGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.06, 14).rotateZ(Math.PI / 2);
   for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
@@ -122,7 +122,7 @@ export function createBusfix({ scene, world, groundY, player, zombies, camera, b
       story.event(PARTS[i].id + 'los'); base.refresh();
       pop(bus.position.x, 0.6, bus.position.z, `−${costText(PARTS[i].cost)}`);
       base.say(`🔧 Emil legt los: ${PARTS[i].name}. Halt sie ihm vom Leib!`);
-    } else base.say(`🔧 Emil macht weiter: ${PARTS[i].name}. Bezahlt ist der Abschnitt schon.`);
+    } else base.say(`🔧 Emil macht weiter: ${PARTS[i].name}. Der Abschnitt ist schon bezahlt.`);
   }
 
   function repair(dt) {

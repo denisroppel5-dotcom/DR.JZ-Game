@@ -14,6 +14,7 @@ export const LOOT = {
   stadt: { name: 'Kiste',        items: [['schrott', 12, 30], ['nahrung', 5, 15], ['wasser', 5, 15], ['medizin', 0, 2]] },
   turm:  { name: 'Petrovs Vorräte', items: [['schrott', 30, 50], ['wasser', 20, 35], ['medizin', 3, 6]] },
   apotheke: { name: 'Apothekenschrank', items: [['medizin', 25, 35], ['wasser', 5, 15]] },
+  schule: { name: 'Hausmeisterkiste', items: [['schrott', 30, 45], ['holz', 5, 15]] },
 };
 
 // Ort der Apotheke (Kapitel 9): ein kleines Haus an einer Straße tief in der Innenstadt, nahe dem Punkt `at`.
@@ -40,7 +41,8 @@ export function towerSite(structures, at = [2, -22]) {
 }
 
 // Alle Kisten der Karte: { id, x, z, kind, rich }. Gleicher Startwert = gleiche Kisten (beide sehen dieselbe Welt).
-export function lootSpots({ cells, pois }, tower, seed = 11, pharmacy = null) {
+// school = Schulhof aus bus.schoolSite (Kapitel 11). Neue Kisten nur hinten anhängen: die Nummern stehen im Spielstand.
+export function lootSpots({ cells, pois }, tower, seed = 11, pharmacy = null, school = null) {
   const r = rng(seed), spots = [];
   const add = (x, z, kind, rich = 1) => spots.push({ id: spots.length, x: +x.toFixed(2), z: +z.toFixed(2), kind, rich });
   // Wald: an jeder Hütte und jedem Camp eine Kiste, am Rand der Lichtung
@@ -57,6 +59,12 @@ export function lootSpots({ cells, pois }, tower, seed = 11, pharmacy = null) {
   for (let i = 0; i < 2; i++) add(tower.x + (i ? 1.15 : -1.15), tower.z + 1.2, 'turm');
   // Vor der Apotheke: der Schrank mit Medizin (neben der Tür, nicht davor)
   if (pharmacy) { const [dx, dz] = pharmacy.dir; add(pharmacy.door[0] + dz * 0.3 - dx * 0.1, pharmacy.door[1] - dx * 0.3 - dz * 0.1, 'apotheke'); }
+  // Schulhof: zwei Kisten des Hausmeisters am hinteren Ende des Busses (nicht auf der Heimfahrt-Strecke)
+  if (school) {
+    const { x, z, yaw } = school.bus, ax = Math.sin(yaw), az = Math.cos(yaw);   // Fahrtrichtung des Busses
+    add(x - ax * 0.85, z - az * 0.85 - 0.05, 'schule');
+    add(x - ax * 0.75 + az * 0.4, z - az * 0.75 - ax * 0.4 - 0.05, 'schule');
+  }
   return spots;
 }
 

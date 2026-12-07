@@ -113,9 +113,11 @@ export function createFight({ scene, player, zombies, camera, controls, camp, sp
       if (hp <= 0) defeat();
     },
     // swingHit: der Schläger trifft genau jetzt (aus player.update)
-    update(dt, swingHit) {
+    // active = false: Figur sitzt im Bus (kein Kreis, kein Zuschlagen)
+    update(dt, swingHit, active = true) {
       const p0 = player.position;
-      ring.position.set(p0.x, p0.y + 0.006, p0.z); ring.visible = !player.dead;
+      ring.position.set(p0.x, p0.y + 0.006, p0.z); ring.visible = !player.dead && active;
+      if (!active) { renderHp(); return; }
       autoAttack();
       if (swingHit) {
         const p = player.position;

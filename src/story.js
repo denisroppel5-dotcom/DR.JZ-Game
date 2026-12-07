@@ -15,7 +15,7 @@ import { TYPES, capacity, hqLevel, beds, assigned, rates, hungry } from './base.
 //   { beds: 9 }                        so viele Betten (Lagerfeuer + Unterkünfte)
 //   { workers: 4 }                     so viele Überlebende arbeiten in Gebäuden
 //   { fed: true }                      es wächst mindestens so viel Nahrung und Wasser nach, wie gegessen wird
-//   to: 'turm' | 'camp' | 'apotheke' | 'amt' | 'auto' | 'albrecht' | 'funk'   (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
+//   to: 'turm' | 'camp' | 'apotheke' | 'amt' | 'auto' | 'albrecht' | 'funk' | 'schule'   (zusätzlich) Pfeil am Boden zeigt dorthin, solange das Ziel offen ist
 export const CHAPTERS = [
   {
     id: 'nacht', title: 'Die erste Nacht', tutorial: true, who: 'Lena',
@@ -210,13 +210,38 @@ export const CHAPTERS = [
       { event: 'viktor', to: 'camp', text: 'Bring die Seiten zu Viktor', tip: 'Komm zurück ans Feuer. Ich warte.' },
       { event: 'funk', to: 'funk', text: 'Funke den Leuchtturm an', tip: 'Emil hat die Antenne neu ausgerichtet. Stell dich vor den Funkturm 📡. Vielleicht hören sie uns diesmal.' },
     ],
-    reward: { schrott: 200, stein: 120, medizin: 15 },
+    reward: { schrott: 250, stein: 150, medizin: 15 },
     outro: [
       'Viktor liest die letzte Seite zweimal. Dann legt er das Buch ins Feuer – und zieht es im letzten Moment wieder heraus. „Ich war der Schichtleiter“, sagt er leise. „Ich hatte den Schlüssel zu Halle 3. Ich bin nicht hingegangen. Ich hatte Angst. Und dann war es zu spät.“',
       'Lange sagt niemand etwas. Dann legt Lena ihm eine Hand auf die Schulter. „Du hast deine Familie gerettet. Das zählt auch.“',
       'In der Nacht rauscht der Funkturm. Emil dreht an den Knöpfen, bis eine Stimme durchkommt: „…hier Nordkap. Wir hören euch.“ Mara. Als Emil vom Wasserwerk erzählt, ist es still in der Leitung. „Bringt die Notizen“, sagt sie dann. „Und alles, was ihr über Halle 3 findet. Die Brücke an der B7 hält noch. Aber nicht mehr lange.“',
       'Kurt sieht in die Runde. „Zweihundert Kilometer. Zu Fuß schaffen wir das nie.“ Emil grinst zum ersten Mal seit Tagen. „Am Schulhof steht ein alter Bus …“',
-      'Fortsetzung folgt: Akt III – Das Leuchtfeuer …',
+    ],
+  },
+  {
+    id: 'bus', title: 'Der Bus', who: 'Emil', act: 'Akt III',
+    intro: [
+      'Am Morgen nach dem Funkspruch sitzt Emil schon über einer Zeichnung, als die anderen aufwachen. Ein Bus, mit Pfeilen und Zahlen daneben. „Grundschule Velden, Westseite“, sagt er. „Der Schulbus steht da seit dem ersten Tag auf dem Hof. Ich habe ihn gesehen, als ich zu euch kam.“',
+      '„Ein Bus, der seit Wochen im Regen steht“, brummt Kurt. „Keine Räder, leere Batterie, und im Tank wohnen Mäuse.“ Emil zuckt mit den Schultern. „Räder, Motor, Batterie. Drei Abschnitte. Für jeden brauche ich Schrott – und Ruhe zum Schrauben. Wenn ich am Motor arbeite, hört man das bis in die Innenstadt.“',
+      'Lena sieht von einem zum anderen. „Neun Leute, zweihundert Kilometer und eine Brücke, die nicht mehr lange hält. Wenn wir gehen, dann mit diesem Bus.“ Sie sieht dich an. „Pass auf Emil auf, ja? Er schraubt – du hältst ihm den Rücken frei.“',
+      'Viktor sagt nichts. Er sitzt etwas abseits und dreht einen kleinen Schlüssel zwischen den Fingern.',
+    ],
+    goals: [
+      { build: 'werkstatt', level: 3, text: 'Baue die Werkstatt auf Stufe 3 aus', tip: 'Für einen Busmotor brauche ich richtiges Werkzeug: Wagenheber, Schweißgerät, Drehmomentschlüssel. Stell dich vor die Werkstatt 🛠️ und tippe auf ⬆. Steht sie noch auf Stufe 1, dann zweimal.' },
+      { event: 'schulhof', to: 'schule', text: 'Bring Emil zum Schulhof', tip: 'Ich komme mit. Die Schule liegt im Westen, den gelben Bus kann man kaum übersehen. Geh nicht zu schnell, ich bin kein Läufer. Auf dem Hof stehen ein paar von denen – erst wegräumen, dann schrauben.' },
+      { event: 'bus1', to: 'schule', text: 'Abschnitt 1: Räder und Bremsen (🔩 60)', tip: 'Stell dich dicht an den Bus und bleib kurz stehen, dann lege ich los. Solange einer von denen am Bus ist, kann ich nicht arbeiten. Oben siehst du, wie weit ich bin.' },
+      { event: 'bus2', to: 'schule', text: 'Abschnitt 2: Motor (🔩 110 · 💧 40)', tip: 'Jetzt der Motor. Der macht Lärm – es kommen mehr. Der Kühler braucht 💧 40. Fehlt Schrott? Hinter dem Bus stehen zwei Kisten des Hausmeisters. Und zu Hause arbeitet der Schrottplatz weiter.' },
+      { event: 'bus3', to: 'schule', text: 'Abschnitt 3: Batterie und Licht (🔩 90)', tip: 'Zum Schluss mein Fach: Batterie, Kabel, Scheinwerfer. Wenn das Licht angeht, sieht man uns in der halben Stadt. Halt durch, das ist der letzte Abschnitt.' },
+      { event: 'busda', to: 'schule', text: 'Steig ein – Emil fährt heim', tip: 'Er läuft! Stell dich an die Tür und steig ein, ich fahre. Und ich bremse nicht für die da.' },
+    ],
+    reward: { holz: 150, nahrung: 100, medizin: 20 },
+    outro: [
+      'Der Bus steht vor dem Tor: gelb, verbeult, ein Scheinwerfer flackert. Sascha klettert als Erste hinein und lässt sich auf die hinterste Bank fallen. „Platz für alle!“, ruft sie.',
+      'Kurt geht einmal um den Bus herum und tritt gegen einen Reifen. „Hält“, brummt er. Aus seinem Mund ist das ein Lob.',
+      'Lena zählt Sitze, Decken und Wasserkanister. „Für die Fahrt brauchen wir Vorräte für mindestens drei Tage. Und Medizin. Ich will niemanden unterwegs verlieren.“',
+      'In der Nacht meldet sich Mara. „Ein Bus? Gut. Die Brücke an der B7 trägt noch – aber auf eurer Seite sammeln sie sich.“ Eine Pause. „Habt ihr etwas über Halle 3?“',
+      'Alle sehen Viktor an. Er legt den kleinen Schlüssel auf den Tisch. Am Ring hängt ein verblasster Anhänger: „H3“. „Ich habe ihn nie weggeworfen“, sagt er leise. „Morgen gehen wir ins Wasserwerk. Und diesmal gehe ich mit.“',
+      'Fortsetzung folgt: Kapitel 12 – Das Wasserwerk …',
     ],
   },
 ];
@@ -229,6 +254,10 @@ export const MOUTHS = CHAPTERS.findIndex(c => c.id === 'maeuler');
 export const WOUNDS = CHAPTERS.findIndex(c => c.id === 'apotheke');
 // Ab diesem Kapitel gibt es Dr. Albrechts Notizbuch 📓
 export const NOTES_CH = CHAPTERS.findIndex(c => c.id === 'notizen');
+// Ab diesem Kapitel gibt es den Schulbus (Kapitel 11)
+export const BUS_CH = CHAPTERS.findIndex(c => c.id === 'bus');
+// Kopfzeile: „Kapitel 11 · Der Bus“, nach dem letzten Kapitel „Fortsetzung folgt …“
+export const chapterLabel = st => CHAPTERS[st.ch] ? `Kapitel ${st.ch + 1} · ${CHAPTERS[st.ch].title}` : 'Fortsetzung folgt …';
 
 export const createStory = () => ({ v: 1, ch: 0, seen: [], introSeen: false, kills: 0, loots: 0 });
 

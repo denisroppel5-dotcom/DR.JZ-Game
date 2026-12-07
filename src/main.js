@@ -13,6 +13,8 @@ import { createBuilding } from './building.js';
 import { createStoryUI } from './storyui.js';
 import { createFight } from './fight.js';
 import { createSiege } from './siege.js';
+import { createBusfix } from './busfix.js';
+import { schoolSite, busRoute, routeDist } from './bus.js';
 import { WALL } from './horde.js';
 import { createQuality } from './quality.js';
 import { createSettings } from './settings.js';
@@ -168,7 +170,12 @@ const [, survivor, infected] = await Promise.all([loadingRoads, loadingSurvivor,
 // Modellteil, die nur die Sonne sieht (Ebene 1) und nur enthält, was gerade im Schattenbereich steht.
 // Vorher zeichnete der Schatten-Durchgang jedes 4×4-Feld einzeln: im Wald ~750 Aufrufe pro Bild, jetzt ~30.
 const placed = {}, casters = {}, CASTS = /Tree|bld\/|Vehicle|Container|WaterTower|StreetLights/, SHADOW_LAYER = 1;
+// gap = true: an der Busroute nichts hinstellen – die Zufallszahlen werden trotzdem gleich gezogen,
+// sonst verschiebt sich die Deko auf der ganzen Karte
+let gap = false;
+const solid = { box: (...a) => gap || world.box(...a), circle: (...a) => gap || world.circle(...a) };
 function place(name, m, opts = {}) {
+  if (gap) return;
   const k = name + '|' + (opts.color || '') + '|' + Math.floor(m.elements[12] / 4) + ',' + Math.floor(m.elements[14] / 4);
   (placed[k] ??= { name, mats: [], opts }).mats.push(m);
   if (CASTS.test(name)) (casters[name] ??= []).push(m);
@@ -256,7 +263,11 @@ const cellAt = new Map(cells.map(c => [c.x + ',' + c.z, c]));
 // Kapitel 6: Der alte Wasserturm steht im Norden der Stadt (statt eines Wohnblocks), dazu Kisten zum Durchsuchen
 const site = towerSite(structures);
 const pharmacy = pharmacySite(cells);              // Apotheke in der Innenstadt (Kapitel 9)
-const lootAt = lootSpots({ cells, pois }, site, 11, pharmacy);
+// Kapitel 11: Grundschule im Westen – auf dem Hof steht der Schulbus, die Heimfahrt führt vor das Tor der Zuflucht
+const school = schoolSite(structures, undefined, site.structure);
+const busWay = busRoute(school);
+const onBusWay = (x, z, r) => routeDist(busWay, x, z) < r;   // dort keine Bäume, Büsche, Container …
+const lootAt = lootSpots({ cells, pois }, site, 11, pharmacy, school);
 const notes = noteSites(cells);                    // Fundorte von Dr. Albrechts Notizseiten (Kapitel 10)
 // Sammelstellen: Bäume zum Fällen, Felsen, Beerensträucher (harvest.js) – dort keine Deko-Bäume/-Büsche
 const nodes = harvestSpots({ pois });
@@ -281,6 +292,11 @@ const built = buildStructures([], pois);
 const pickOf = list => list[Math.floor(R() * list.length)];
 for (const s of structures) {
   if (s === site.structure) continue;
+  if (s === school.structure) { // Grundschule: nur eine Häuserzeile, auf der anderen Hälfte ist der Schulhof mit dem Bus
+    const name = pickOf(WIDE), h = school.house; R(); pickOf(WIDE); R();   // so viele Zufallszahlen wie ein normaler Block (Modell + Farbe, zweimal), sonst ändert sich alles danach
+    house(name, h.x, h.z, h.w, h.d, school.ry, undefined, 'Light');
+    continue;
+  }
   const ry = (s.k - 2) * Math.PI / 2;
   if (s.ruin) { // ausgebrannt: niedriges Haus, Schutt drumherum
     house(pickOf(s.type === 'house' ? SMALL : SHOP), s.x, s.z, Math.min(s.w, s.d), Math.min(s.w, s.d), ry, undefined, 'Burnt');
@@ -299,7 +315,8 @@ for (const s of structures) {
 for (const c of cells) if (c.model?.startsWith('building')) house(pickOf(SHOP), c.x, c.z, 0.82, 0.82, c.k * Math.PI / 2);
 // Hindernisse: Gebäude (Rechtecke), Kartenrand
 const swap = k => Math.abs(k) % 2 === 1;
-for (const s of structures) { if (s === site.structure) continue; const sw = swap(s.k - 2); world.box(s.x, s.z, sw ? s.d : s.w, sw ? s.w : s.d); }
+for (const s of structures) { if (s === site.structure || s === school.structure) continue; const sw = swap(s.k - 2); world.box(s.x, s.z, sw ? s.d : s.w, sw ? s.w : s.d); }
+{ const h = school.house, sw = swap(school.structure.k - 2); world.box(h.x, h.z, sw ? h.d : h.w, sw ? h.w : h.d); }
 for (const c of cells) if (c.model?.startsWith('building')) world.box(c.x, c.z, 0.82, 0.82);
 for (const p of pois) if (p.type === 'cabin') world.box(p.x, p.z, swap(p.k) ? 0.56 : 0.72, swap(p.k) ? 0.72 : 0.56);
 { const E = SIZE / 2 + 0.5; world.box(-E - 1, 0, 2, 2 * E + 4); world.box(E + 1, 0, 2, 2 * E + 4); world.box(0, -E - 1, 2 * E + 4, 2); world.box(0, E + 1, 2 * E + 4, 2); }
@@ -424,7 +441,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   const spots = [];
   for (const c of cells) for (let i = 0; i < (c.trees || 0); i++) {
     const x = c.x + rand(-0.42, 0.42), z = c.z + rand(-0.42, 0.42);
-    if (Math.hypot(x, z) > CAMP_R + 0.5 && pathDist(x, z) > 0.5 && !nearNode(x, z, 0.6)) spots.push([x, z, c.zone]);
+    if (Math.hypot(x, z) > CAMP_R + 0.5 && pathDist(x, z) > 0.5 && !nearNode(x, z, 0.6)) spots.push([x, z, c.zone, onBusWay(x, z, 0.55)]);
   }
   // Wald rund um die Karte, damit der Rand nie leer wirkt
   const E2 = SIZE / 2 + 12;
@@ -432,20 +449,22 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
     if (Math.max(Math.abs(x + 0.5), Math.abs(z + 0.5)) > SIZE / 2) if (R() < 0.9) spots.push([x + R(), z + R(), 'forest']);
 
   const pick = pre => `nature/${pre}_${VAR[pre][Math.floor(R() * VAR[pre].length)]}`;
-  for (const [x, z, zone] of spots) {
+  for (const [x, z, zone, hide] of spots) {
+    gap = !!hide;
     const v = R(), forest = zone === 'forest';
     if (forest && R() < 0.3) continue; // etwas lichter: die Bäume sind größer als früher
     const name = forest
       ? (v < 0.55 ? pick('PineTree') : v < 0.8 ? pick('NormalTree') : v < 0.9 ? pick('BirchTree') : v < 0.96 ? pick('MapleTree') : pick('DeadTree'))
       : (v < 0.2 ? pick('PineTree') : v < 0.55 ? pick('NormalTree') : v < 0.75 ? pick('BirchTree') : v < 0.88 ? pick('MapleTree') : pick('DeadTree'));
     const s = M * (forest ? rand(1.5, 2.3) : rand(1.1, 1.6));
-    world.circle(x, z, 0.06);
+    solid.circle(x, z, 0.06);
     place(name, mat4(x, 0, z, rand(-0.04, 0.04), rand(0, 6.3), rand(-0.04, 0.04), s * rand(0.9, 1.1), s, s * rand(0.9, 1.1)));
   }
   const BUSH = ['nature/Bush', 'nature/Bush_Large', 'nature/Bush_Small', 'nature/Bush_Flowers'];
   for (let i = 0; i < 5000; i++) {
     const x = rand(-SIZE / 2 - 4, SIZE / 2 + 4), z = rand(-SIZE / 2 - 4, SIZE / 2 + 4), zone = zoneAt(Math.round(x), Math.round(z));
     if (zone === 'city' && R() < 0.85 || Math.hypot(x, z) < CAMP_R + 0.4 || pathDist(x, z) < 0.4 || nearNode(x, z, 0.35)) continue;
+    gap = onBusWay(x, z, 0.4);
     if (R() < 0.35) place(BUSH[Math.floor(R() * 4)], mat4(x, 0, z, 0, rand(0, 6), 0, M * rand(0.7, 1.2)));
   }
   // Steine, Grasbüschel und Blumen auf der Wiese
@@ -453,10 +472,12 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
     const x = rand(-SIZE / 2, SIZE / 2), z = rand(-SIZE / 2, SIZE / 2), zone = zoneAt(Math.round(x), Math.round(z));
     if (zone === 'city' || Math.hypot(x, z) < CAMP_R + 0.3 || pathDist(x, z) < 0.35) continue;
     const v = R();
+    gap = v < 0.08 && onBusWay(x, z, 0.35);   // Steine und Blumen nicht unter dem Bus
     if (v < 0.05) place(pick('Rock'), mat4(x, -0.01, z, 0, rand(0, 6), 0, M * rand(0.3, 0.8)));
     else if (v < 0.08) place(pick('Flower') + '_Clump', mat4(x, 0, z, 0, rand(0, 6), 0, M * rand(0.6, 1)));
     else if (zone !== 'forest' || R() < 0.3) place(R() < 0.6 ? 'nature/Grass_Small' : 'nature/Grass_Large', mat4(x, 0, z, 0, rand(0, 6), 0, M * rand(0.6, 1.1)), { cast: false });
   }
+  gap = false;
 }
 
 // ---------- Verfall: Autowracks, Schutt, Unkraut ----------
@@ -473,6 +494,7 @@ for (const c of roads.filter(c => c.wreck)) {
 // Straßenrand: Absperrungen, Hütchen, Hydranten, Blutflecken, Laternen
 for (const c of roads) {
   const v = R();
+  gap = onBusWay(c.x, c.z, 0.7);
   if (v < 0.06) { place(['PlasticBarrier', 'TrafficBarrier_1', 'TrafficBarrier_2'][Math.floor(R() * 3)], mat4(c.x + rand(-0.3, 0.3), 0.055, c.z + rand(-0.3, 0.3), 0, (c.k % 2 ? 0 : Math.PI / 2) + rand(-0.3, 0.3), 0, M)); }
   else if (v < 0.14) for (let i = 0; i < 3; i++) place('TrafficCone_1', mat4(c.x + rand(-0.35, 0.35), 0.055, c.z + rand(-0.35, 0.35), R() < 0.3 ? 1.5 : 0, rand(0, 6), 0, M));
   else if (v < 0.2) place(R() < 0.5 ? 'Blood_1' : 'Blood_2', mat4(c.x + rand(-0.3, 0.3), 0.057, c.z + rand(-0.3, 0.3), 0, rand(0, 6), 0, M * rand(0.5, 0.9)), { cast: false });
@@ -480,9 +502,11 @@ for (const c of roads) {
 for (const c of cells) {
   if (c.model !== 'pavement') continue;
   const v = R();
+  gap = onBusWay(c.x, c.z, 0.7);
   if (v < 0.04) { place('FireHydrant', mat4(c.x + rand(-0.4, 0.4), 0.055, c.z + rand(-0.4, 0.4), 0, rand(0, 6), 0, M)); }
-  else if (v < 0.08) { const x = c.x + rand(-0.4, 0.4), z = c.z + rand(-0.4, 0.4); const m = mat4(x, 0.055, z, 0, Math.floor(R() * 4) * Math.PI / 2, R() < 0.15 ? 0.25 : 0, M * 0.9); place('StreetLights', m); lampHeads.push(new THREE.Vector3(0, 6.3, 2.39).applyMatrix4(m)); world.circle(x, z, 0.03); }
+  else if (v < 0.08) { const x = c.x + rand(-0.4, 0.4), z = c.z + rand(-0.4, 0.4); const m = mat4(x, 0.055, z, 0, Math.floor(R() * 4) * Math.PI / 2, R() < 0.15 ? 0.25 : 0, M * 0.9); place('StreetLights', m); if (!gap) lampHeads.push(new THREE.Vector3(0, 6.3, 2.39).applyMatrix4(m)); solid.circle(x, z, 0.03); }
 }
+gap = false;
 
 // Schutt: Steinbrocken und Ziegel um Ruinen und auf den Straßen
 const debris = (x, z, big) => place(R() < 0.75 ? `nature/Rock_${1 + Math.floor(R() * 2)}` : 'CinderBlock',
@@ -495,16 +519,18 @@ for (const c of cells) if (c.model?.startsWith('road') && R() < 0.3) debris(c.x 
 for (const c of cells) {
   if (!c.alley) continue;
   const v = R(), yaw = Math.floor(R() * 4) * Math.PI / 2 + rand(-0.2, 0.2);
+  gap = onBusWay(c.x, c.z, 0.7);
   const ox = c.x + rand(-0.25, 0.25), oz = c.z + rand(-0.25, 0.25);
-  if (v < 0.08) { place(R() < 0.5 ? 'Container_Green' : 'Container_Red', mat4(ox, 0, oz, 0, yaw, 0, M * 0.6)); world.box(ox, oz, 0.3, 0.3); }
-  else if (v < 0.16) { place('Couch', mat4(ox, 0, oz, 0, yaw, R() < 0.3 ? 0.2 : 0, M)); world.circle(ox, oz, 0.12); }
-  else if (v < 0.24) { place('Wheels_Stack', mat4(ox, 0, oz, 0, yaw, 0, M)); world.circle(ox, oz, 0.06); }
-  else if (v < 0.34) { place('Barrel', mat4(ox, 0, oz, 0, yaw, 0, M)); world.circle(ox, oz, 0.06); }
+  if (v < 0.08) { place(R() < 0.5 ? 'Container_Green' : 'Container_Red', mat4(ox, 0, oz, 0, yaw, 0, M * 0.6)); solid.box(ox, oz, 0.3, 0.3); }
+  else if (v < 0.16) { place('Couch', mat4(ox, 0, oz, 0, yaw, R() < 0.3 ? 0.2 : 0, M)); solid.circle(ox, oz, 0.12); }
+  else if (v < 0.24) { place('Wheels_Stack', mat4(ox, 0, oz, 0, yaw, 0, M)); solid.circle(ox, oz, 0.06); }
+  else if (v < 0.34) { place('Barrel', mat4(ox, 0, oz, 0, yaw, 0, M)); solid.circle(ox, oz, 0.06); }
   else if (v < 0.4) place('Pipes', mat4(ox, 0, oz, 0, yaw, 0, M));
   for (let i = 0, n = R() < 0.6 ? Math.floor(rand(1, 4)) : 0; i < n; i++) place(R() < 0.5 ? 'TrashBag_1' : 'TrashBag_2', mat4(c.x + rand(-0.4, 0.4), 0.05, c.z + rand(-0.4, 0.4), 0, rand(0, 6), 0, M * rand(0.8, 1.1)));
   if (R() < 0.2) place(R() < 0.5 ? 'Pallet' : 'Pallet_Broken', mat4(c.x + rand(-0.3, 0.3), 0.055, c.z + rand(-0.3, 0.3), 0, rand(0, 3), 0, M));
   if (R() < 0.2) place('CinderBlock', mat4(c.x + rand(-0.4, 0.4), 0.055, c.z + rand(-0.4, 0.4), 0, rand(0, 3), 0, M));
 }
+gap = false;
 
 // Unkraut wuchert durch Asphalt und Pflaster
 for (const c of cells) {
@@ -711,6 +737,8 @@ for (let i = 0; i < 10; i++) {
 for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.6, d = 0.8 + (i % 2) * 0.5; zSpots.push([notes.auto.x + Math.cos(a) * d, notes.auto.z + Math.sin(a) * d, { group: 'notizen' }]); }
 zSpots.push([notes.albrecht.x, notes.albrecht.z, { tag: 'albrecht', group: 'notizen' }]);
 for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 1.1; zSpots.push([notes.albrecht.x + Math.cos(a) * 1.1, notes.albrecht.z + Math.sin(a) * 1.1, { group: 'notizen' }]); }
+// Kapitel 11: 5 Infizierte auf dem Schulhof und in der Gasse davor
+for (const [dx, dz] of [[1.6, 0.1], [1.5, 0.9], [0, 0.95], [-1.3, 0.5], [-1.35, -0.7]]) zSpots.push([school.bus.x + dx, school.bus.z + dz, { group: 'bus' }]);
 // Niemand fängt in einem Haus an: Die Menge vor der Apotheke reichte bis in die Hochhäuser gegenüber – dort standen
 // 4 Zombies unsichtbar in der Wand und tauchten nach dem Wiederbeleben immer wieder darin auf
 for (const s of zSpots) [s[0], s[1]] = world.resolve(s[0], s[1], 0.06);
@@ -728,7 +756,7 @@ const notebook = createNotebook({ story });
 const fight = createFight({ scene, player, zombies, camera, controls, camp: { x: 0, z: 0, r: CAMP_R }, spawn: [0.8, 0.9], onKill: z => { story.kill(); explore.killed(z); },
   woundsOn: () => story.state.ch >= WOUNDS, say: t => base.say(t), fresh: params.has('neu') });
 // Erkundung: Kisten, Wasserturm, Pfeil zum Ziel, Familie Petrov
-const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human: infected, spots: lootAt, tower: site, pharmacy, notes, notebook, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
+const explore = createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human: infected, spots: lootAt, tower: site, pharmacy, notes, notebook, school, camp: { x: 0, z: 0, r: CAMP_R }, dotTex, fresh: params.has('neu') });
 // Sammeln: Bäume fällen, Felsen abschlagen, Beeren pflücken
 const harvest = createHarvest({ scene, world, player, zombies, camera, base, qparts, nodes, fresh: params.has('neu'),
   models: { baum: ['PineTree_1', 'PineTree_3', 'PineTree_5', 'NormalTree_5', 'BirchTree_4', 'MapleTree_4'].map(n => 'nature/' + n), fels: [1, 2, 3, 4, 5].map(i => 'nature/Rock_' + i), busch: ['nature/Bush_Flowers', 'nature/Bush'] },
@@ -747,7 +775,10 @@ function setNight(k) {
   lampBulb?.emissive.copy(LAMP_C).multiplyScalar(k * 1.5);
 }
 const siege = createSiege({ scene, world, zombies, base, story, camera, camp: { x: 0, z: 0, r: WALL_R }, gate: GATE, setNight, onKill: () => story.kill() });
-if (params.has('debug')) window.zuflucht = { notes, notebook, pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+// Der Bus (Kapitel 11): Emil repariert ihn, Wellen greifen an, danach fährt er vor das Tor
+const busfix = createBusfix({ scene, world, groundY, player, zombies, camera, base, story, human: infected, school, route: busWay, dotTex, onKill: () => story.kill() });
+const wallHit = z => (z.to ? busfix.hit(z) : siege.wallHit(z));
+if (params.has('debug')) window.zuflucht = { busfix, school, busWay, notes, notebook, pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 // Größe des Bildes = echte Größe der Zeichenfläche auf dem Bildschirm. (innerWidth/innerHeight weichen auf dem
@@ -772,15 +803,17 @@ renderer.setAnimationLoop(() => {
   if (!quality.frame()) return;          // 120/144-Hz-Bildschirm: gleichmäßig 60 Bilder
   const js0 = performance.now();
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
-  const [mx, mz] = controls.move();
+  const riding = busfix.riding;                // im Bus: keine Steuerung, kein Kampf, kein Sammeln
+  const [mx, mz] = riding ? [0, 0] : controls.move();
   const { hit } = player.update(dt, mx, mz);
   const ml = Math.hypot(mx, mz);
-  fight.update(dt, hit);
-  harvest.update(dt, hit, ml > STILL);
+  fight.update(dt, hit, !riding);
+  harvest.update(dt, hit, ml > STILL || riding);
   explore.update(dt);
   notebook.update(dt);
-  zombies.update(dt, player.position, !player.dead, fight.bite, siege.wallHit);
+  zombies.update(dt, player.position, !player.dead && !riding, fight.bite, wallHit);
   siege.update(dt);
+  busfix.update(dt);
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
   controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);
   controls.update(dt, player.position);

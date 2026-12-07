@@ -13,9 +13,11 @@ export function createWorld(cellSize = 1) {
       }
   }
   return {
-    circle(x, z, r) { insert({ x, z, r }, x - r, z - r, x + r, z + r); },
+    circle(x, z, r) { const o = { x, z, r }; insert(o, x - r, z - r, x + r, z + r); return o; },
     // h = Höhe (nur für die Sichtprüfung der Kamera wichtig)
-    box(cx, cz, w, d, h = Infinity) { const o = { minx: cx - w / 2, maxx: cx + w / 2, minz: cz - d / 2, maxz: cz + d / 2, h }; insert(o, o.minx, o.minz, o.maxx, o.maxz); },
+    box(cx, cz, w, d, h = Infinity) { const o = { minx: cx - w / 2, maxx: cx + w / 2, minz: cz - d / 2, maxz: cz + d / 2, h }; insert(o, o.minx, o.minz, o.maxx, o.maxz); return o; },
+    // Hindernis wieder entfernen (z. B. der Bus, wenn er losfährt)
+    remove(o) { for (const [k, list] of grid) { const i = list.indexOf(o); if (i >= 0) { list.splice(i, 1); if (!list.length) grid.delete(k); } } },
     // Ring (Palisade) mit Lücke: gate = Winkel der Tormitte, gap = halbe Torbreite als Winkel
     ring(cx, cz, radius, thick, gate, gap) { rings.push({ cx, cz, radius, thick, gate, gap }); },
 

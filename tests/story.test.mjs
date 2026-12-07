@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS, WOUNDS, NOTES_CH } from '../src/story.js';
-import { createBase, build, tick, upgrade, assign, canWork, TYPES, capacity } from '../src/base.js';
+import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS, WOUNDS, NOTES_CH, BUS_CH, chapterLabel } from '../src/story.js';
+import { createBase, build, tick, upgrade, assign, canWork, TYPES, capacity, cost } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [] };
 const T0 = 1_000_000;
@@ -208,4 +208,37 @@ test('Kapitel 10: Notizbuch lesen, drei Seiten finden, zu Viktor, Funkturm', () 
   }
   assert.deepEqual(targets, ['amt', 'amt', 'auto', 'albrecht', 'camp', 'funk']);
   assert.ok(status(st, base).complete);
+});
+
+test('Kapitel 11: Werkstatt Stufe 3, Emil zum Schulhof, drei Abschnitte, Heimfahrt', () => {
+  assert.equal(BUS_CH, NOTES_CH + 1);
+  assert.equal(CHAPTERS[BUS_CH].id, 'bus');
+  // Alter Spielstand nach Kapitel 10: lädt sauber, Kapitel 11 beginnt mit dem Intro
+  const old = loadStory(JSON.stringify({ v: 1, ch: BUS_CH, seen: ['buch', 'seite2', 'seite3', 'seite4', 'viktor', 'funk'], introSeen: false, kills: 0, loots: 0 }));
+  assert.equal(old.ch, BUS_CH); assert.equal(old.introSeen, false);
+  const base = createBase(T0);
+  assert.equal(status(old, base).chapter.id, 'bus');
+  assert.equal(status(old, base).goals[0].done, false);       // Werkstatt fehlt
+  // Pfeil zeigt ab Ziel 2 zum Schulhof
+  const st = createStory(); st.ch = BUS_CH;
+  for (const e of ['schulhof', 'bus1', 'bus2', 'bus3', 'busda']) { assert.equal(status(st, base).goals.find(g => !g.done && g.to)?.to, 'schule'); event(st, e); }
+  assert.equal(status(st, base).current, 0);                  // nur die Werkstatt fehlt noch
+});
+
+test('kein Story-Ereignis kommt in zwei Kapiteln vor (gesehen bleibt gesehen)', () => {
+  const where = new Map();
+  for (const c of CHAPTERS) for (const g of c.goals) if (g.event) {
+    assert.ok(!where.has(g.event) || where.get(g.event) === c.id, `${g.event} in ${where.get(g.event)} und ${c.id}`);
+    where.set(g.event, c.id);
+  }
+});
+
+test('Belohnung von Kapitel 10 bezahlt den Schrott für die Werkstatt Stufe 1 → 3', () => {
+  const need = cost('werkstatt', 2).schrott + cost('werkstatt', 3).schrott;
+  assert.ok(CHAPTERS[NOTES_CH].reward.schrott >= need, `${CHAPTERS[NOTES_CH].reward.schrott} < ${need}`);
+});
+
+test('Kopfzeile: Kapitel und Titel, danach „Fortsetzung folgt“', () => {
+  assert.equal(chapterLabel({ ch: BUS_CH }), `Kapitel ${BUS_CH + 1} · Der Bus`);
+  assert.equal(chapterLabel({ ch: CHAPTERS.length }), 'Fortsetzung folgt …');
 });

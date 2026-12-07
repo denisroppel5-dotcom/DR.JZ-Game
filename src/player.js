@@ -95,7 +95,7 @@ export function createPlayer(scene, world, groundY, start, gltf) {
       const dw = dead ? 1 : 0;
       slash.setEffectiveWeight(Math.max(0, sw)); flinch.setEffectiveWeight(Math.max(0, fw) * (1 - dw)); death.setEffectiveWeight(dw);
       const rest = 1 - Math.min(1, Math.max(0, sw) + Math.max(0, fw) + dw);
-      for (const k in w) { w[k] += (goal[k] - w[k]) * Math.min(1, dt * 10); acts[k].setEffectiveWeight(w[k] * rest); }
+      for (const k in w) { w[k] += (goal[k] - w[k]) * Math.min(1, dt * 10); if (Math.abs(goal[k] - w[k]) < 0.01) w[k] = goal[k]; acts[k].setEffectiveWeight(w[k] * rest); }
       acts.walk.timeScale = Math.max(0.6, len / 0.45);
       acts.run.timeScale = Math.max(0.8, len);
       mixer.update(dt);

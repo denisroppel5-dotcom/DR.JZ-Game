@@ -59,11 +59,14 @@ function humanPalette(outfit, pick, rand) {
 // Eigene Kopie der Palette mit anderen Farben (die geladenen Texturen teilen sich alle Modelle)
 export async function recolor(material, cells) {
   const img = await new THREE.ImageLoader().loadAsync(`assets/q/tex/${material.name}.png`);
+  // Die Palette besteht nur aus einfarbigen 16-px-Feldern → 1 Pixel pro Feld reicht (32×32 statt 512×512,
+  // ~1 MB weniger Grafikspeicher je Variante und kein langes Hochladen beim ersten Anblick). Filter: Nearest wie das Original.
   const c = document.createElement('canvas');
-  c.width = img.width; c.height = img.height;
+  c.width = img.width / CELL; c.height = img.height / CELL;
   const g = c.getContext('2d');
-  g.drawImage(img, 0, 0);
-  for (const [x, y, col] of cells) { g.fillStyle = col; g.fillRect(x * CELL, y * CELL, CELL, CELL); }
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, 0, 0, c.width, c.height);
+  for (const [x, y, col] of cells) { g.fillStyle = col; g.fillRect(x, y, 1, 1); }
   const map = material.map.clone();
   map.source = new THREE.Source(c); map.needsUpdate = true; // eigene Bildquelle: clone() teilt sie sonst mit dem Original
   const m = material.clone(); m.map = map;
@@ -226,13 +229,14 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
         if (z.dead) {
           z.deadT += dt;
           if (z.deadT > 6) z.model.position.y = z.baseY - Math.min(0.3, (z.deadT - 6) * 0.08);
-          z.root.visible = z.deadT < 10 && d < NEAR + 4;
+          z.root.visible = z.deadT < 10 && d < NEAR + 4 && (d < 7 || seen(z));
           if (z.horde) { if (z.deadT > 10) { z.off = true; z.root.visible = false; } }
           else if (z.deadT > ZOMBIE.respawn && Math.hypot(player.x - z.home[0], player.z - z.home[1]) > 8) reset(z);
           if (z.root.visible) { z.death.setEffectiveWeight(1); z.walk.setEffectiveWeight(0); z.idle.setEffectiveWeight(0); animate(z, dt); }
           continue;
         }
-        z.root.visible = d < NEAR + 4;
+        // Nur im Bild (oder ganz nah, wegen des Schattens) sichtbar: sonst rechnet three.js jedes Bild alle Knochen
+        z.root.visible = d < NEAR + 4 && (d < 7 || seen(z));
         if (d > NEAR && !z.march) continue;                          // die Horde marschiert auch ungesehen weiter
         z.angry = Math.max(0, z.angry - dt);
         let tx, tz, speed = 0;
@@ -288,6 +292,7 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
         z.punch.setEffectiveWeight(pw); z.flinch.setEffectiveWeight(fw);
         const rest = 1 - Math.min(1, pw + fw);
         z.w += ((speed ? 1 : 0) - z.w) * Math.min(1, dt * 6);
+        if (Math.abs((speed ? 1 : 0) - z.w) < 0.01) z.w = speed ? 1 : 0;   // einrasten: Gewicht 0 = Animation wird gar nicht gerechnet
         z.walk.setEffectiveWeight(z.w * rest); z.idle.setEffectiveWeight((1 - z.w) * rest);
         z.walk.timeScale = speed === CHASE ? 1.5 : z.pace;
         if (animate(z, dt)) z.pose(1 - pw);

@@ -97,3 +97,21 @@ test('Bild-Takt: nach einer Pause (Tab im Hintergrund) geht es sofort weiter', (
   assert.equal(pace(st, 60000, 1000 / 60), true);
   assert.equal(pace(st, 60000 + 1000 / 60, 1000 / 60), true);
 });
+
+test('Senken hilft nur wenig (48 → 50 FPS) → nicht auf Ultra hängen bleiben, weiter runter', () => {
+  const st = fresh();
+  run(st, [48, 48]);                       // Ultra → Sehr hoch
+  run(st, [50, 50, 50, 50, 50]);           // kaum besser, aber nicht gedrosselt
+  assert.equal(st.locked, false);
+  assert.ok(st.level >= 2, `Stufe ${st.level}`);
+});
+
+test('Schatten aus war nötig → nicht immer wieder anschalten (jeder Wechsel baut alle Shader neu)', () => {
+  const mid = LEVELS.findIndex(l => l.shadows && !LEVELS[LEVELS.indexOf(l) + 1].shadows);
+  const st = fresh(mid);
+  run(st, [50, 50, 60, 60, 60]);           // Mittel zu langsam → Normal (ohne Schatten), hilft
+  assert.equal(LEVELS[st.level].shadows, false);
+  const at = st.level;
+  run(st, Array(1200).fill(60));           // 20 Minuten flüssig
+  assert.equal(st.level, at);
+});

@@ -186,7 +186,12 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
         // Begleiter: hängt er fest (kommt 2 s lang nicht näher) oder ist zu weit weg, taucht er am Ziel bzw. hinter der Figur auf
         const [tx, tz] = plan.follow ? [player.position.x, player.position.z] : plan.at, d = Math.hypot(tx - p.x, tz - p.z);
         const gap = plan.follow ? 0.42 : 0.05;
-        if (d < (f.best ?? Infinity) - 0.05 || d < gap + 0.3) { f.best = d; f.stuck = 0; } else f.stuck = (f.stuck ?? 0) + dt;
+        // Beim Mitgehen bleibt der Abstand gleich (er läuft knapp 1 Einheit hinterher) – dort zählt, ob er sich bewegt,
+        // sonst sprang er alle 2 s nach vorn. Bei einem festen Ziel zählt, ob er näher kommt.
+        const moved = Math.hypot(p.x - (f.lx ?? p.x), p.z - (f.lz ?? p.z)); f.lx = p.x; f.lz = p.z;
+        if (plan.at !== f.goal) { f.goal = plan.at; f.best = Infinity; }   // neues Ziel: Fortschritt neu messen
+        const going = plan.follow ? moved > 0.3 * dt : d < (f.best ?? Infinity) - 0.05;
+        if (going || d < gap + 0.3) { f.best = d; f.stuck = 0; } else f.stuck = (f.stuck ?? 0) + dt;
         if (d > 7 && (plan.follow || plan.jump) || f.stuck > 2) {
           const [bx, bz] = plan.follow ? behind(1) : plan.at;
           p.set(bx, groundY(bx, bz), bz); f.best = Infinity; f.stuck = 0;

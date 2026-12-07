@@ -128,7 +128,8 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
   function filters(dt) {
     const s = !player.dead && station();
     const give = story.chapter === 'werk' && !seen('werkfilter');
-    if (!s || (!give && (!seen('werkfilter') || full(mask)))) { stationT = Math.min(0, stationT + dt); if (stationT > 0) stationT = 0; return; }
+    // Nachschub nur, solange der Nebel im Hof hängt – danach kosteten die Filter 💊 für nichts (auch beim Wundenversorgen)
+    if (!s || (!give && (!seen('werkfilter') || seen('werkventil') || full(mask)))) { stationT = Math.min(0, stationT + dt); if (stationT > 0) stationT = 0; return; }
     if ((stationT += dt) < 1.5) return;
     stationT = -6;
     if (give) {
@@ -186,8 +187,9 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
 
   // ---------- Luft im Nebel ----------
   function air(dt, fog) {
-    const p = player.position, d = fogDist(fog, p.x, p.z), inside = !player.dead && d < fog.r;
-    gas += ((player.dead ? 0 : Math.max(0, Math.min(1, (fog.r + 0.25 - d) / 0.5))) - gas) * Math.min(1, dt * 3);
+    // Atmen nur im Hof (der Streifen reicht sonst über den Zaun), erst ab Kapitel 12, nach dem Schieber kein Schaden mehr
+    const p = player.position, d = fogDist(fog, p.x, p.z), on = ch() >= WERK_CH, inside = on && !seen('werkventil') && !player.dead && d < fog.r && inYard(p.x, p.z);
+    gas += ((player.dead || !on ? 0 : Math.max(0, Math.min(1, (fog.r + 0.25 - d) / 0.5))) - gas) * Math.min(1, dt * 3);
     if (gas < 0.01) gas = 0;
     const { dmg, events } = breathe(mask, dt, inside);
     if (dmg) fight.choke(dmg);
@@ -239,7 +241,7 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
       swing += ((gateOpen ? 1 : 0) - swing) * Math.min(1, dt * 2);
       wings.forEach((g, k) => { g.rotation.y = Math.atan2(sx, sz) + (k ? Math.PI : 0) + (k ? -1 : 1) * swing * 1.9; });   // nach innen auf
       // Schwaden treiben langsam entlang des Nebels, nur in der Nähe sichtbar
-      const t = performance.now() / 1000, p = player.position, show = Math.hypot(p.x - works.x, p.z - works.z) < 16;
+      const t = performance.now() / 1000, p = player.position, show = ch() >= WERK_CH && Math.hypot(p.x - works.x, p.z - works.z) < 16;   // Dunst erst ab Kapitel 12
       puffs.visible = show;
       if (show) {
         for (let i = 0; i < PUFFS; i++) {

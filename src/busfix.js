@@ -146,6 +146,7 @@ export function createBusfix({ scene, world, groundY, player, zombies, camera, b
 
   function startRide() {
     riding = true; rideT = 0;
+    zombies.dismiss();   // übrige Wellen-Infizierte nicht am leeren Hof zurücklassen
     player.riding = true; player.visible = false;
     if (collider) { world.remove(collider); collider = null; }
     base.say('🚌 Der Motor heult auf. Emil: „Festhalten!“');
@@ -192,7 +193,7 @@ export function createBusfix({ scene, world, groundY, player, zombies, camera, b
       makePerson(human, EMIL, scene).then(e => {
         const p = player.position, [x, z] = plan.at ?? [p.x - Math.sin(player.facing) * 0.5, p.z - Math.cos(player.facing) * 0.5];
         e.root.position.set(x, groundY(x, z), z); emil = e;
-      });
+      }).catch(() => { loading = false; });   // später neu versuchen
       return;
     }
     if (riding) { emil.root.visible = false; return; }

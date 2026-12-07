@@ -2,6 +2,7 @@
 // mit Wellen Infizierter, die Anzeige oben und die Heimfahrt (die Kamera fährt mit). Nach der Fahrt steht der Bus
 // für immer vor dem Tor der Zuflucht. Die Regeln (Kosten, Zeiten, Strecke) stehen in bus.js.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RESOURCES } from './base.js';
 import { zoneAt } from './map.js';
 import { BUS_CH } from './story.js';
@@ -15,35 +16,39 @@ const EMIL = { name: 'Emil', h: 0.25, skin: '#dcb08c', hair: '#2a2420', jacket: 
 const costText = c => Object.entries(c).map(([k, n]) => `${ICON[k]} ${n}`).join(' · ');
 
 // Der Bus aus einfachen Kästen: gelb, Fensterband, Stoßstangen, Räder. Vorn = +z.
+// Gleichfarbige Teile werden zu je einem Mesh zusammengefasst (weniger Zeichenaufrufe).
 function busModel(dotTex) {
   const g = new THREE.Group(), L = BUS.len, W = BUS.wide;
   const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75 });
-  const box = (w, h, d, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; g.add(b); return b; };
-  const yellow = mat(0xd9a521), dark = mat(0x1d2228), black = mat(0x151515), grey = mat(0x6a6a6a);
-  box(W, 0.2, L, 0, 0.19, 0, yellow);                      // Unterteil
-  box(W + 0.006, 0.09, L - 0.12, 0, 0.335, -0.03, dark);   // Fensterband
-  box(W, 0.05, L, 0, 0.405, 0, yellow);                    // Dach
-  box(W - 0.06, 0.03, L - 0.2, 0, 0.44, 0, mat(0xc8c2b0)); // Dachaufbau
-  box(W + 0.01, 0.04, 0.04, 0, 0.1, L / 2, black); box(W + 0.01, 0.04, 0.04, 0, 0.1, -L / 2, black); // Stoßstangen
-  box(W - 0.06, 0.08, 0.01, 0, 0.335, L / 2 + 0.002, dark); // Frontscheibe
-  box(0.012, 0.16, 0.12, -W / 2 - 0.002, 0.25, L / 2 - 0.2, dark);   // Tür (vorn, zur Hofseite)
-  const wheels = [], blocks = [];
-  const wheelGeo = new THREE.CylinderGeometry(0.075, 0.075, 0.06, 14).rotateZ(Math.PI / 2);
+  const parts = {};
+  const box = (key, w, h, d, x, y, z) => (parts[key] ??= []).push(new THREE.BoxGeometry(w, h, d).translate(x, y, z));
+  box('yellow', W, 0.2, L, 0, 0.19, 0);                      // Unterteil
+  box('yellow', W, 0.05, L, 0, 0.405, 0);                    // Dach
+  box('dark', W + 0.006, 0.09, L - 0.12, 0, 0.335, -0.03);   // Fensterband
+  box('dark', W - 0.06, 0.08, 0.01, 0, 0.335, L / 2 + 0.002); // Frontscheibe
+  box('dark', 0.012, 0.16, 0.12, -W / 2 - 0.002, 0.25, L / 2 - 0.2);   // Tür (vorn, zur Hofseite)
+  box('top', W - 0.06, 0.03, L - 0.2, 0, 0.44, 0);           // Dachaufbau
+  box('black', W + 0.01, 0.04, 0.04, 0, 0.1, L / 2); box('black', W + 0.01, 0.04, 0.04, 0, 0.1, -L / 2); // Stoßstangen
+  const wheelGeo = [];
   for (const [x, z] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-    const w = new THREE.Mesh(wheelGeo, black); w.position.set(x * (W / 2 - 0.02), 0.075, z * (L / 2 - 0.22)); w.castShadow = true; g.add(w); wheels.push(w);
-    blocks.push(box(0.1, 0.09, 0.1, x * (W / 2 - 0.07), 0.045, z * (L / 2 - 0.22), mat(0x6b4a2a)));   // Holzklötze
+    wheelGeo.push(new THREE.CylinderGeometry(0.075, 0.075, 0.06, 14).rotateZ(Math.PI / 2).translate(x * (W / 2 - 0.02), 0.075, z * (L / 2 - 0.22)));
+    box('blocks', 0.1, 0.09, 0.1, x * (W / 2 - 0.07), 0.045, z * (L / 2 - 0.22));   // Holzklötze
   }
-  const hood = box(W - 0.04, 0.012, 0.22, 0, 0.32, L / 2 - 0.08, grey);   // offene Motorklappe (bis der Motor läuft)
-  hood.rotation.x = -0.9; hood.position.y = 0.38;
-  const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0x000000 });
-  [-1, 1].forEach(x => box(0.07, 0.04, 0.012, x * (W / 2 - 0.07), 0.16, L / 2 + 0.004, lampMat));
+  [-1, 1].forEach(x => box('lamps', 0.07, 0.04, 0.012, x * (W / 2 - 0.07), 0.16, L / 2 + 0.004));
+  const black = mat(0x151515), lampMat = new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0x000000 });
+  const mats = { yellow: mat(0xd9a521), dark: mat(0x1d2228), top: mat(0xc8c2b0), black, blocks: mat(0x6b4a2a), lamps: lampMat };
+  const mesh = (geos, m) => { const o = new THREE.Mesh(mergeGeometries(geos), m); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+  const meshes = Object.fromEntries(Object.entries(parts).map(([k, geos]) => [k, mesh(geos, mats[k])]));
+  const wheels = mesh(wheelGeo, black), blocks = meshes.blocks;
+  const hood = mesh([new THREE.BoxGeometry(W - 0.04, 0.012, 0.22)], mat(0x6a6a6a));   // offene Motorklappe (bis der Motor läuft)
+  hood.position.set(0, 0.38, L / 2 - 0.08); hood.rotation.x = -0.9;
   const glow = [-1, 1].map(x => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xffe9a8, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     s.position.set(x * (W / 2 - 0.07), 0.16, L / 2 + 0.05); s.scale.setScalar(0.35); g.add(s); return s;
   });
   // Stufe 0 = auf Holzklötzen, 1 = Räder, 2 = Motor läuft (Klappe zu), 3 = Licht an
   g.stage = st => {
-    wheels.forEach(w => { w.visible = st >= 1; }); blocks.forEach(b => { b.visible = st < 1; });
+    wheels.visible = st >= 1; blocks.visible = st < 1;
     hood.visible = st < 2;
     lampMat.emissive.setHex(st >= 3 ? 0xffd98a : 0x000000); glow.forEach(s => { s.visible = st >= 3; });
   };

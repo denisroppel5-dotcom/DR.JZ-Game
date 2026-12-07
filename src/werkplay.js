@@ -37,6 +37,8 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
   const at = (u, v) => [works.x + sx * u + fx * v, works.z + sz * u + fz * v];
   const local = (x, z) => [(x - works.x) * sx + (z - works.z) * sz, (x - works.x) * fx + (z - works.z) * fz];
   const inYard = (x, z) => { const [u, v] = local(x, z); return Math.abs(u) < works.half && v < works.fence && v > -works.fence; };
+  // Nur Infizierte im Hof halten Buch, Schieber und Tür auf (einer draußen am Zaun kommt nicht herein)
+  const yardZ = () => zombies.list.filter(q => inYard(q.x, q.z));
   const H = works.half, V = works.fence, GATE = 0.3;
   // Rechteck im lokalen Raster als Hindernis (Blöcke stehen achsenparallel)
   const box = (u, v, w, d) => { const [x, z] = at(u, v); return sx ? world.box(x, z, w, d) : world.box(x, z, d, w); };
@@ -156,13 +158,13 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
     }
     // Schichtbuch auf dem Pult
     const atBook = live && seen('werktor') && !seen('werkbuch') && Math.hypot(p.x - works.book[0], p.z - works.book[1]) < WERK.reach;
-    if (atBook && !danger(works.book[0], works.book[1], zombies.list, WERK.block)) bookT += dt; else bookT = 0;
+    if (atBook && !danger(works.book[0], works.book[1], yardZ(), WERK.block)) bookT += dt; else bookT = 0;
     if (bookT >= 1.4 && story.event('werkbuch')) { bookT = 0; unread = true; base.say('📓 Das Schichtbuch! Lies es draußen, nicht im Nebel – es liegt jetzt in deinem Notizbuch.'); }
     // Aufschlagen erst außerhalb des Nebels und ohne Zombie in der Nähe (das Blatt verdeckt das ganze Bild)
     if (unread && gas === 0 && !player.dead && !document.querySelector('.story:not(.off)') && !danger(p.x, p.z, zombies.list, 2)) { unread = false; notebook.show('schicht1'); }
     // Hauptschieber
     const here = live && seen('werkbuch') && !seen('werkventil') && Math.hypot(p.x - works.valve[0], p.z - works.valve[1]) < WERK.reach;
-    valve.blocked = here && danger(works.valve[0], works.valve[1], zombies.list, WERK.block);
+    valve.blocked = here && danger(works.valve[0], works.valve[1], yardZ(), WERK.block);
     valve.here = here;
     if (here) wheel.children[0].rotation.z += dt * (valve.blocked ? 0 : 1.2);
     if (valveStep(valve, dt, { here, blocked: valve.blocked }) && story.event('werkventil')) {
@@ -172,7 +174,7 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
     // Halle 3: mit Viktor an der Tür
     const v = viktor();
     const atDoor = live && seen('werkventil') && !seen('werkhalle') && Math.hypot(p.x - works.door[0], p.z - works.door[1]) < 0.6 &&
-      v && Math.hypot(v.x - works.door[0], v.z - works.door[1]) < 1.0 && !danger(works.door[0], works.door[1], zombies.list, 1.5);
+      v && Math.hypot(v.x - works.door[0], v.z - works.door[1]) < 1.0 && !danger(works.door[0], works.door[1], yardZ(), 1.5);
     doorT = atDoor ? doorT + dt : 0;
     if (doorT >= 3 && story.event('werkhalle')) { doorT = 0; base.say('🔑 Viktor dreht den Schlüssel „H3“ im Schloss. Die Tür geht auf.'); hall(); }
     // Zurück am Feuer
@@ -213,6 +215,8 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
       if (valve.here) extra = `<span>${valve.blocked ? '⚠ Zombie am Schieber' : '🔧 Hauptschieber'} <i><em style="width:${Math.round(valve.t / WERK.valve * 100)}%"></em></i></span>`;
       else if (bookT > 0) extra = '<span>📓 Schichtbuch …</span>';
       else if (doorT > 0) extra = `<span>🔑 Viktor schließt auf … <i><em style="width:${Math.round(doorT / 3 * 100)}%"></em></i></span>`;
+      else if (seen('werkventil') && !seen('werkhalle') && Math.hypot(p.x - works.door[0], p.z - works.door[1]) < 0.6)
+        extra = danger(works.door[0], works.door[1], yardZ(), 1.5) ? '<span>⚠ Zombie an der Tür</span>' : '<span>🔑 Warte auf Viktor …</span>';
       html = `<b>${line}</b>${extra}`;
     }
     if (html === shown) return;

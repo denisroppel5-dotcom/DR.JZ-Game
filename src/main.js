@@ -79,7 +79,7 @@ function fitShadow(c) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, zs = 0;
   for (const [nx, ny] of CORNERS) {
     RAY.set(nx, ny, 0.5).unproject(camera).sub(camera.position).normalize();
-    for (const h of [0, 4]) {
+    for (const h of [0, Math.min(4, camera.position.y - 0.05)]) {   // reingezoomt steht die Kamera tiefer als 4
       let t = RAY.y < -1e-3 ? (h - camera.position.y) / RAY.y : FOG_END;
       if (!(t > 0) || t > FOG_END) t = FOG_END;
       CP.copy(camera.position).addScaledVector(RAY, t).applyMatrix4(SUN_ROT_INV);
@@ -88,7 +88,8 @@ function fitShadow(c) {
   }
   c.set((x0 + x1) / 2, (y0 + y1) / 2, zs);   // Tiefe: Mitte des sichtbaren Bodens (die Sonne steht SUN_OFFSET davor)
   const hx = Math.ceil((x1 - x0) / 2 + 0.5), hy = Math.ceil((y1 - y0) / 2 + 0.5);
-  if (hx === shadowBox.x && hy === shadowBox.y) return false;
+  // Kleiner wird der Rahmen erst, wenn er 2 Einheiten zu groß ist: sonst wechselt die Größe beim Drehen ständig (Kanten zucken)
+  if (hx <= shadowBox.x && hy <= shadowBox.y && hx > shadowBox.x - 2 && hy > shadowBox.y - 2) return false;
   shadowBox.x = hx; shadowBox.y = hy;
   Object.assign(sun.shadow.camera, { left: -hx, right: hx, top: hy, bottom: -hy }).updateProjectionMatrix();
   return true;
@@ -235,10 +236,11 @@ function packShadows(c, resized) {
 const tris = n => qparts[n].reduce((s, p) => s + (p.geometry.index?.count ?? p.geometry.attributes.position.count) / 3, 0);
 function shadowParts(name, box) {
   if (name.startsWith('bld/') && !/Gable|Round/.test(name)) {
-    // Grundfläche ohne Balkone (wie in house()), etwas kleiner und flacher: sonst läge der Quader vor den eigenen
-    // Wänden und dem Dach, und das Haus stünde in seinem eigenen Schatten
-    const n = name.slice(4), h = box.max.y * 0.96;
-    const geometry = new THREE.BoxGeometry(BW(n) * 0.96, h, 2.16 * 0.96).translate(0, h / 2, 0);
+    // Quader knapp innerhalb von Wänden und Dach (an den Modellen gemessen): sonst läge er vor der eigenen
+    // Fassade, und das Haus stünde in seinem eigenen Schatten. Wide-Häuser und 3Story_Small sind vorn (+z) flacher.
+    const n = name.slice(4), h = box.max.y * 0.92;
+    const hw = n === '3Story_Small' ? 0.82 : BW(n) / 2 * 0.9, front = n.includes('Wide') ? 0.7 : n === '3Story_Small' ? 0.66 : 0.95;
+    const geometry = new THREE.BoxGeometry(hw * 2, h, front + 0.95).translate(0, h / 2, (front - 0.95) / 2);
     return [{ geometry, material: qparts[name][0].material, matrix: new THREE.Matrix4() }];
   }
   const fam = name.match(/^nature\/(\w+Tree)_\d+$/)?.[1];
@@ -912,10 +914,10 @@ renderer.setAnimationLoop(() => {
 // Aufwärmen hinter dem Ladebildschirm: alle Shader (auch die Schatten-Varianten) und Texturen jetzt vorbereiten.
 // Sonst übersetzt das iPhone sie erst beim ersten Betreten der Stadt bzw. beim ersten Zombie im Bild → Hänger.
 function warmUp() {
-  const hidden = [], cam = sun.shadow.camera, keep = { left: cam.left, right: cam.right, top: cam.top, bottom: cam.bottom };
+  const hidden = [], cam = sun.shadow.camera, keep = { left: cam.left, right: cam.right, top: cam.top, bottom: cam.bottom, near: cam.near, far: cam.far };
   scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
   for (const g of shadowGroups) g.mesh.count = 1;   // leere Schatten-Gruppen würden übersprungen
-  Object.assign(cam, { left: -300, right: 300, top: 300, bottom: -300 }).updateProjectionMatrix();
+  Object.assign(cam, { left: -300, right: 300, top: 300, bottom: -300, near: -300, far: 300 }).updateProjectionMatrix();
   try {
     renderer.compile(scene, camera);
     scene.traverse(o => { for (const m of [].concat(o.material ?? [])) for (const k of ['map', 'emissiveMap', 'normalMap', 'alphaMap']) if (m[k]?.isTexture) renderer.initTexture(m[k]); });

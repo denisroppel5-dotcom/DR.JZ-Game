@@ -31,8 +31,9 @@ export function decide(st, fps) {
     const helped = fps > st.before * 1.08 || fps >= HIGH;
     const prev = st.from;
     st.before = null;
-    // Nein → das Gerät ist gedrosselt (z. B. Stromsparmodus mit 30 FPS): schöne Stufe zurück und nicht weiter senken
-    if (!helped) { st.locked = true; return change(st, prev); }
+    // Nein, und es klebt bei 30 FPS → das Gerät ist gedrosselt (Stromsparmodus): schöne Stufe zurück, nicht weiter senken.
+    // Sonst (z. B. 48 → 50 FPS) weiter unten suchen: Früher blieb das iPhone so für immer auf „Ultra“ hängen.
+    if (!helped && Math.abs(fps - 30) < 3) { st.locked = true; return change(st, prev); }
   }
   st.slow = fps < LOW ? st.slow + 1 : 0;
   st.fast = fps >= HIGH ? st.fast + 1 : 0;
@@ -44,7 +45,9 @@ export function decide(st, fps) {
     return change(st, Math.min(st.level + (fps < BAD ? 2 : 1), LEVELS.length - 1));
   }
   // Wieder schöner: nach 10 flüssigen Sekunden; eine Stufe, die schon einmal zu langsam war, erst nach 30 (60, 120, 240)
-  if (st.level > 0 && (st.fast >= (st.retry ?? 30) || (st.fast >= 10 && st.level - 1 >= st.ceiling))) return change(st, st.level - 1);
+  // Schatten wieder anschalten nur, wenn sie noch nie zu langsam waren: Jeder Wechsel baut alle Shader neu (Hänger)
+  const up = st.level - 1, shadowsBack = st.level > 0 && LEVELS[up].shadows && !LEVELS[st.level].shadows && up < st.ceiling;
+  if (st.level > 0 && !shadowsBack && (st.fast >= (st.retry ?? 30) || (st.fast >= 10 && up >= st.ceiling))) return change(st, up);
   return st.level;
 }
 function change(st, level) { st.level = level; st.slow = st.fast = 0; st.wait = 2; return level; }

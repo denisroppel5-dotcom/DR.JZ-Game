@@ -324,7 +324,7 @@ export function walkPerson(f, dt, tx, tz, gap, { world, groundY, player, face = 
   } else if (face) { const a = Math.atan2(face[0] - p.x, face[1] - p.z); f.root.rotation.y += Math.atan2(Math.sin(a - f.root.rotation.y), Math.cos(a - f.root.rotation.y)) * Math.min(1, dt * 3); }
   p.y = groundY(p.x, p.z);
   const goal = speed < 0.02 ? [1, 0, 0] : speed < 0.8 ? [0, 1, 0] : [0, 0, 1];
-  [f.idle, f.walk, f.run].forEach((a, k) => { f.w[k] += (goal[k] - f.w[k]) * Math.min(1, dt * 8); a.setEffectiveWeight(f.w[k]); });
+  [f.idle, f.walk, f.run].forEach((a, k) => { f.w[k] += (goal[k] - f.w[k]) * Math.min(1, dt * 8); if (Math.abs(goal[k] - f.w[k]) < 0.01) f.w[k] = goal[k]; a.setEffectiveWeight(f.w[k]); });
   f.walk.timeScale = Math.max(0.6, speed / 0.45); f.run.timeScale = Math.max(0.8, speed / 1.3);
   f.root.visible = Math.hypot(p.x - player.position.x, p.z - player.position.z) < 22;
   if (f.root.visible) f.mixer.update(dt);

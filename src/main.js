@@ -56,8 +56,10 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0003;
 sun.shadow.normalBias = 0.015;
-const SHADOW_R = 10; // Schattenbereich: ±10 Einheiten um die Bildmitte
-Object.assign(sun.shadow.camera, { left: -SHADOW_R, right: SHADOW_R, top: SHADOW_R, bottom: -SHADOW_R, near: 1, far: 60 });
+// Schattenbereich = nur der Boden, den die Kamera sieht (im Sonnen-Raum), auf ganze Einheiten aufgerundet.
+// Vorher fest ±10: am Handy sieht man nur ~8×8, rund 90 % der Schatten-Dreiecke fielen außerhalb des Bildes.
+const shadowBox = { x: 5, y: 5 };
+Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 60 });
 // Ebene 1 = nur Schatten (grobe Kopien von Bäumen, Häusern, Autos). three.js prüft im Schatten-Durchgang die Ebenen
 // der Hauptkamera – deshalb Ebene 1 genau für diesen Durchgang zuschalten (das Bild selbst ist da schon einsortiert).
 { const shadowRender = renderer.shadowMap.render;
@@ -69,6 +71,28 @@ const SUN_OFFSET = new THREE.Vector3(-18, 22, 8);
 const SUN_ROT = new THREE.Matrix4().lookAt(SUN_OFFSET, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
 const SUN_ROT_INV = SUN_ROT.clone().transpose();
 const SV = new THREE.Vector3();
+// Sichtbaren Boden (Höhe 0 bis 4, dort fallen Schatten hin) im Sonnen-Raum umrahmen: Mitte nach c, Größe in shadowBox.
+// Die Größe ändert sich nur in ganzen Einheiten (beim Zoomen/Drehen), sonst würden die Schatten-Pixel ständig springen.
+const RAY = new THREE.Vector3(), CP = new THREE.Vector3(), CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+function fitShadow(c) {
+  camera.updateMatrixWorld();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, zs = 0;
+  for (const [nx, ny] of CORNERS) {
+    RAY.set(nx, ny, 0.5).unproject(camera).sub(camera.position).normalize();
+    for (const h of [0, 4]) {
+      let t = RAY.y < -1e-3 ? (h - camera.position.y) / RAY.y : FOG_END;
+      if (!(t > 0) || t > FOG_END) t = FOG_END;
+      CP.copy(camera.position).addScaledVector(RAY, t).applyMatrix4(SUN_ROT_INV);
+      zs += CP.z / 8; x0 = Math.min(x0, CP.x); x1 = Math.max(x1, CP.x); y0 = Math.min(y0, CP.y); y1 = Math.max(y1, CP.y);
+    }
+  }
+  c.set((x0 + x1) / 2, (y0 + y1) / 2, zs);   // Tiefe: Mitte des sichtbaren Bodens (die Sonne steht SUN_OFFSET davor)
+  const hx = Math.ceil((x1 - x0) / 2 + 0.5), hy = Math.ceil((y1 - y0) / 2 + 0.5);
+  if (hx === shadowBox.x && hy === shadowBox.y) return false;
+  shadowBox.x = hx; shadowBox.y = hy;
+  Object.assign(sun.shadow.camera, { left: -hx, right: hx, top: hy, bottom: -hy }).updateProjectionMatrix();
+  return true;
+}
 // Auflösung und Schatten passt quality.js an, damit das Spiel möglichst mit 60 FPS läuft (bis 2× Auflösung)
 const quality = createQuality({ renderer, scene, sun, display: $('fps') });
 createSettings({ quality });   // ⚙️ unten rechts: Qualität (60 FPS) oder Leistung (30 FPS)
@@ -191,20 +215,35 @@ let shadowAt = null;
 // nur was die Schattenkamera wirklich sieht. Vorher pauschal ±12,5 um den Fußpunkt – für Bäume viel zu groß
 // (doppelt so viele Dreiecke im Schatten-Durchgang), für große Häuser am Rand sogar zu klein.
 const PACK = 0.5;
-function packShadows(c) {
-  if (shadowAt && Math.abs(c.x - shadowAt.x) < PACK && Math.abs(c.y - shadowAt.y) < PACK) return;
+function packShadows(c, resized) {
+  if (!resized && shadowAt && Math.abs(c.x - shadowAt.x) < PACK && Math.abs(c.y - shadowAt.y) < PACK) return;
   shadowAt = { x: c.x, y: c.y };
   for (const g of shadowGroups) {
     const dst = g.mesh.instanceMatrix.array;
     let n = 0;
     for (let i = 0; i < g.ls.length / 3; i++) {
-      const r = SHADOW_R + PACK + g.ls[i * 3 + 2];
-      if (Math.abs(g.ls[i * 3] - c.x) < r && Math.abs(g.ls[i * 3 + 1] - c.y) < r) dst.set(g.src.subarray(i * 16, i * 16 + 16), n++ * 16);
+      const r = PACK + g.ls[i * 3 + 2];
+      if (Math.abs(g.ls[i * 3] - c.x) < shadowBox.x + r && Math.abs(g.ls[i * 3 + 1] - c.y) < shadowBox.y + r) dst.set(g.src.subarray(i * 16, i * 16 + 16), n++ * 16);
     }
     g.mesh.count = n;
     g.mesh.instanceMatrix.clearUpdateRanges(); g.mesh.instanceMatrix.addUpdateRange(0, n * 16);
     g.mesh.instanceMatrix.needsUpdate = true;
   }
+}
+// Grobe Formen nur für den Schatten: Häuser mit flachem Dach als ein Quader (statt bis zu 13 000 Dreiecken),
+// Bäume als sparsamste Variante ihrer Art (Kiefer wirft Kiefernschatten). Das Bild selbst bleibt unverändert.
+const tris = n => qparts[n].reduce((s, p) => s + (p.geometry.index?.count ?? p.geometry.attributes.position.count) / 3, 0);
+function shadowParts(name, box) {
+  if (name.startsWith('bld/') && !/Gable|Round/.test(name)) {
+    // Grundfläche ohne Balkone (wie in house()), etwas kleiner und flacher: sonst läge der Quader vor den eigenen
+    // Wänden und dem Dach, und das Haus stünde in seinem eigenen Schatten
+    const n = name.slice(4), h = box.max.y * 0.96;
+    const geometry = new THREE.BoxGeometry(BW(n) * 0.96, h, 2.16 * 0.96).translate(0, h / 2, 0);
+    return [{ geometry, material: qparts[name][0].material, matrix: new THREE.Matrix4() }];
+  }
+  const fam = name.match(/^nature\/(\w+Tree)_\d+$/)?.[1];
+  if (!fam) return qparts[name];
+  return qparts[VAR[fam].map(i => `nature/${fam}_${i}`).reduce((a, b) => (tris(b) < tris(a) ? b : a))];
 }
 function flushPlaced() {
   const S = new THREE.Sphere(), B = new THREE.Box3();
@@ -226,7 +265,7 @@ function flushPlaced() {
     // Lage im Sonnen-Raum (x, y quer zum Sonnenstrahl) und Radius stehen fest → einmal ausrechnen
     const ls = new Float32Array(mats.length * 3);
     mats.forEach((m, i) => { P.copy(ball.center).applyMatrix4(m).applyMatrix4(SUN_ROT_INV); ls[i * 3] = P.x; ls[i * 3 + 1] = P.y; ls[i * 3 + 2] = ball.radius * m.getMaxScaleOnAxis(); });
-    for (const p of qparts[name]) {
+    for (const p of shadowParts(name, box)) {
       const src = new Float32Array(mats.length * 16), M4 = new THREE.Matrix4();
       mats.forEach((m, i) => M4.multiplyMatrices(m, p.matrix).toArray(src, i * 16));
       const mesh = instanced(p.geometry, p.material, [M4], null, { cast: true, receive: false });
@@ -282,7 +321,14 @@ for (const [name, list] of Object.entries(byModel)) {
   const material = src.material.clone();
   material.map = texUrban;
   detailGround(material, { grass: 0, strength: 0.75 }); // Asphalt und Pflaster: Risse, Flecken, Splitt
-  instanced(src.geometry, material, list.map(m => m.multiply(src.matrixWorld)), null, { cast: false, receive: true });
+  // pro 16×16-Bereich ein Mesh: Straßen außerhalb des Bildes werden mit dem Bereich ausgeblendet
+  const by = new Map();
+  for (const m of list) { const a = areaAt(m.elements[12], m.elements[14]); (by.get(a) ?? by.set(a, []).get(a)).push(m.multiply(src.matrixWorld)); }
+  const S = new THREE.Sphere(), B = new THREE.Box3();
+  for (const [a, mats] of by) {
+    const m = instanced(src.geometry, material, mats, null, { cast: false, receive: true, parent: a });
+    m.computeBoundingSphere(); a.box.union(S.copy(m.boundingSphere).getBoundingBox(B));
+  }
 }
 // Straßen mit Laternen: zwei Lampen pro Feld, links und rechts über der Fahrbahn
 for (const m of byModel['road-straight-lightposts'] ?? []) for (const x of [-0.3, 0.3]) lampHeads.push(new THREE.Vector3(x, 0.5, 0).applyMatrix4(m));
@@ -821,13 +867,12 @@ renderer.setAnimationLoop(() => {
   story.update(dt, ml > 0.1, Math.hypot(player.position.x, player.position.z) > CAMP_R + 3);
   windTime.value = t;
 
-  // Schattenbereich folgt der Kamera, etwas nach vorn versetzt (dorthin, wo man mehr Boden sieht),
-  // im Licht-Raum auf ganze Schatten-Pixel gerastert, damit die Schatten nicht flackern
-  const tx = controls.target, texel = 2 * SHADOW_R / sun.shadow.mapSize.x;
-  const fx = tx.x - camera.position.x, fz = tx.z - camera.position.z, fl0 = Math.hypot(fx, fz) || 1;
-  SV.set(tx.x + fx / fl0 * 2, 0, tx.z + fz / fl0 * 2).applyMatrix4(SUN_ROT_INV);
-  SV.x = Math.round(SV.x / texel) * texel; SV.y = Math.round(SV.y / texel) * texel;
-  packShadows(SV);
+  // Schattenbereich folgt dem sichtbaren Boden, im Licht-Raum auf ganze Schatten-Pixel gerastert (sonst flackern die Kanten)
+  const tx = controls.target;
+  const resized = fitShadow(SV);
+  const tsx = 2 * shadowBox.x / sun.shadow.mapSize.x, tsy = 2 * shadowBox.y / sun.shadow.mapSize.y;
+  SV.x = Math.round(SV.x / tsx) * tsx; SV.y = Math.round(SV.y / tsy) * tsy;
+  packShadows(SV, resized);
   SV.applyMatrix4(SUN_ROT);
   sun.target.position.copy(SV);
   sun.position.copy(SV).add(SUN_OFFSET);
@@ -863,6 +908,26 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
   if (stats) stats.textContent = `${renderer.info.render.calls} calls · ${(renderer.info.render.triangles / 1000).toFixed(0)}k tris · Spiel ${(js1 - js0).toFixed(1)} ms + Zeichnen ${(performance.now() - js1).toFixed(1)} ms · Grafik ${quality.level}`;
 });
+
+// Aufwärmen hinter dem Ladebildschirm: alle Shader (auch die Schatten-Varianten) und Texturen jetzt vorbereiten.
+// Sonst übersetzt das iPhone sie erst beim ersten Betreten der Stadt bzw. beim ersten Zombie im Bild → Hänger.
+function warmUp() {
+  const hidden = [], cam = sun.shadow.camera, keep = { left: cam.left, right: cam.right, top: cam.top, bottom: cam.bottom };
+  scene.traverse(o => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  for (const g of shadowGroups) g.mesh.count = 1;   // leere Schatten-Gruppen würden übersprungen
+  Object.assign(cam, { left: -300, right: 300, top: 300, bottom: -300 }).updateProjectionMatrix();
+  try {
+    renderer.compile(scene, camera);
+    scene.traverse(o => { for (const m of [].concat(o.material ?? [])) for (const k of ['map', 'emissiveMap', 'normalMap', 'alphaMap']) if (m[k]?.isTexture) renderer.initTexture(m[k]); });
+    renderer.render(scene, camera);
+  } finally {
+    for (const o of hidden) o.visible = false;
+    for (const g of shadowGroups) g.mesh.count = 0;
+    Object.assign(cam, keep).updateProjectionMatrix();
+    shadowAt = null;                                   // erstes echtes Bild packt die Schatten neu
+  }
+}
+try { warmUp(); } catch (e) { console.warn('Aufwärmen fehlgeschlagen', e); }
 
 // Ladebildschirm ausblenden, Hinweis nach erster Bewegung ausblenden
 requestAnimationFrame(() => requestAnimationFrame(() => {

@@ -80,11 +80,11 @@ export function createBusfix({ scene, world, groundY, player, zombies, camera, b
   const werkstatt = () => base.state.buildings.filter(b => b.type === 'werkstatt').reduce((m, b) => Math.max(m, b.level), 0);
   const nearBus = () => { const p = player.position; return Math.hypot(p.x - bus.position.x, p.z - bus.position.z); };
 
-  // Eine Welle: ein Infizierter taucht 7–9 Einheiten vom Bus Richtung Innenstadt auf und läuft auf ihn zu
+  // Eine Welle: ein Infizierter taucht 7–9 Einheiten westlich vom Bus auf (nicht hinter dem Schulhaus, dort bleibt er hängen) und läuft auf ihn zu
   function spawn() {
     const p = player.position;
     for (let i = 0; i < 10; i++) {
-      const a = Math.atan2(-1, -1) + (Math.random() - 0.5) * 1.8, d = 7 + Math.random() * 2;
+      const a = Math.PI + (Math.random() - 0.5) * 1.0, d = 7 + Math.random() * 2;
       const [x, z] = world.resolve(school.bus.x + Math.cos(a) * d, school.bus.z + Math.sin(a) * d, 0.15);
       if (Math.hypot(x - p.x, z - p.z) > 4 && zoneAt(Math.round(x), Math.round(z)) === 'city') return zombies.summon(x, z, target);
     }
@@ -138,6 +138,7 @@ export function createBusfix({ scene, world, groundY, player, zombies, camera, b
       else if (e === 'done') {
         const p = PARTS[r.part];
         story.event(p.id); base.say(p.done);
+        zombies.dismiss();   // Reste der Welle ziehen ab
         smokeT = 2.5; warned = false;
       }
     }

@@ -7,7 +7,7 @@ import { RESOURCES, capacity } from './base.js';
 import { PLAYER, WOUND, treatable } from './combat.js';
 import { recolor } from './zombies.js';
 import { el, createPops } from './hud.js';
-import { WOUNDS as WOUNDS_CH, NOTES_CH } from './story.js';
+import { WOUNDS as WOUNDS_CH, NOTES_CH, WERK_CH } from './story.js';
 import { SEARCH, REACH, TOWER_AREA, createLoot, loadLoot, saveLoot, ready, take, roll, danger } from './loot.js';
 
 const KEY = 'zuflucht.loot.v1';
@@ -32,7 +32,8 @@ const HOME = [[-0.75, 0.95], [0.85, 0.3], [0.55, -0.85]]; // Plätze am Lagerfeu
 // pharmacy = Apotheke aus loot.pharmacySite (Kapitel 9), fight = Kampf (Wunden versorgen)
 // notes = Fundorte der Notizseiten aus notes.noteSites, notebook = Notizbuch-Anzeige (Kapitel 10)
 // school = Schulhof aus bus.schoolSite (Kapitel 11); player.riding = Figur sitzt im Bus
-export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human, spots, tower, pharmacy, notes, notebook, school, camp, dotTex, fresh = false }) {
+// works = Wasserwerk aus werk.worksSite (Kapitel 12)
+export function createExplore({ scene, world, groundY, player, zombies, camera, base, story, fight, human, spots, tower, pharmacy, notes, notebook, school, works, camp, dotTex, fresh = false }) {
   if (fresh) localStorage.removeItem(KEY);
   const st = loadLoot(localStorage.getItem(KEY) ?? '') ?? createLoot();
   const persist = () => { try { localStorage.setItem(KEY, saveLoot(st)); } catch { /* ohne Speichern */ } };
@@ -81,7 +82,9 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     unread = pg.note; showPage();
   }
   // Der Apothekenschrank ist erst ab Kapitel 9 zu öffnen (vorher ist die Tür verrammelt)
-  const usable = (s, now) => (s.kind !== 'apotheke' || story.state.ch >= WOUNDS_CH) && ready(st, s.id, now);
+  // Die Spinde im Wasserwerk erst ab Kapitel 12 (vorher ist der Hof verschlossen)
+  const usable = (s, now) => (s.kind !== 'apotheke' || story.state.ch >= WOUNDS_CH) && (s.kind !== 'werk' || story.state.ch >= WERK_CH) && ready(st, s.id, now);
+  const locker = spots.find(s => s.kind === 'werk');   // der erste Spind: dort liegt die Dienstpistole
   function open(spot) {
     take(st, spot.id); persist();
     const got = roll(spot), added = [];
@@ -95,6 +98,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     base.say(added.length ? `📦 Kiste durchsucht: ${added.join('  ')}` : '📦 Kiste durchsucht – aber das Lager ist voll');
     story.loot();
     if (spot.kind === 'apotheke' && story.chapter === 'apotheke') story.event('medizin');
+    if (spot === locker && story.event('pistole')) setTimeout(() => base.say('🔫 Im Spind liegt eine Dienstpistole. Das Magazin ist leer.'), 1800);
   }
   function search(dt) {
     const p = player.position;
@@ -150,7 +154,11 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   const PLACES = { turm: tower, camp, apotheke: { x: pharmacy.door[0], z: pharmacy.door[1] }, amt: pages[0], auto: pages[1],
     albrecht: albrecht ?? { x: notes.albrecht.x, z: notes.albrecht.z },   // der Pfeil zeigt auf ihn selbst, nicht auf seinen Startplatz
     get funk() { return base.state.buildings.find(b => b.type === 'funkturm' && b.level >= 1) ?? null; },
-    schule: { x: school.door[0], z: school.door[1] } };
+    schule: { x: school.door[0], z: school.door[1] },
+    get sanitaet() { return base.state.buildings.find(b => b.type === 'sanitaet' && b.level >= 1) ?? null; },
+    werk: { x: works.gate[0], z: works.gate[1] }, leitstand: { x: works.book[0], z: works.book[1] },
+    ventil: { x: works.valve[0], z: works.valve[1] }, halle: { x: works.door[0], z: works.door[1] } };
+  const CLOSE = { camp: camp.r - 1, funk: 0.9, sanitaet: 0.9, leitstand: 0.6, ventil: 0.6, halle: 0.6 };   // so nah verschwindet der Pfeil
   let treatT = 0;
   let target = null, check = 0;
 
@@ -169,9 +177,22 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
   const behind = i => { const p = player.position, a = player.facing + Math.PI + (i - 1) * 0.5; return [p.x + Math.sin(a) * 0.5, p.z + Math.cos(a) * 0.5]; };
   const atTower = i => [tower.x + (i - 1) * 0.3, tower.z + 0.9];
 
+  let escort = null;   // (i) => null | { follow } | { at, face }: ein Familienmitglied geht mit (Kapitel 12: Viktor)
   function moveFamily(dt, home) {
     family.forEach((f, i) => {
       const p = f.root.position;
+      const plan = escort?.(i);
+      if (plan) {
+        // Begleiter: hängt er fest (kommt 2 s lang nicht näher) oder ist zu weit weg, taucht er am Ziel bzw. hinter der Figur auf
+        const [tx, tz] = plan.follow ? [player.position.x, player.position.z] : plan.at, d = Math.hypot(tx - p.x, tz - p.z);
+        const gap = plan.follow ? 0.42 : 0.05;
+        if (d < (f.best ?? Infinity) - 0.05 || d < gap + 0.3) { f.best = d; f.stuck = 0; } else f.stuck = (f.stuck ?? 0) + dt;
+        if (d > 7 && (plan.follow || plan.jump) || f.stuck > 2) {
+          const [bx, bz] = plan.follow ? behind(1) : plan.at;
+          p.set(bx, groundY(bx, bz), bz); f.best = Infinity; f.stuck = 0;
+        }
+        return walkPerson(f, dt, tx, tz, gap, { world, groundY, player, face: plan.face });
+      }
       const lead = i === 0 ? player.position : family[i - 1].root.position;
       // zu weit weg (hängt fest): hinter der Spielfigur wieder auftauchen
       if (!home && Math.hypot(player.position.x - p.x, player.position.z - p.z) > 7) { const [bx, bz] = behind(i); p.set(bx, groundY(bx, bz), bz); return; }
@@ -271,7 +292,7 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       // Pfeil: liegt am Rand des Angriffskreises und zeigt zum Ziel
       const goal = target && PLACES[target];
       const dx = goal ? goal.x - p.x : 0, dz = goal ? goal.z - p.z : 0, d = Math.hypot(dx, dz);
-      arrow.visible = !!goal && !player.dead && !player.riding && d > (target === 'camp' ? camp.r - 1 : target === 'funk' ? 0.9 : 1.6);
+      arrow.visible = !!goal && !player.dead && !player.riding && d > (CLOSE[target] ?? 1.6);
       if (arrow.visible) {
         const a = Math.atan2(dx, dz), r = PLAYER.reach + 0.13 + Math.sin(t * 4) * 0.02;
         arrow.position.set(p.x + Math.sin(a) * r, p.y + 0.008, p.z + Math.cos(a) * r);
@@ -295,6 +316,8 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
       if (family) moveFamily(dt, story.seen('heim'));
     },
     get state() { return st; },
+    get family() { return family; },
+    set escort(fn) { escort = fn; },
   };
 }
 

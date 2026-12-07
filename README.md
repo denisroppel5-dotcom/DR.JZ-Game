@@ -74,6 +74,14 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - **Hunger:** Sind Nahrung oder Wasser leer, arbeitet niemand mehr (auch während das Spiel zu ist, ab genau diesem Moment). Dann helfen Beeren pflücken, Gärten bauen oder den Brunnen ausbauen.
 - Die Werte stehen oben in `src/base.js` (`EAT`, `WORK`, `MAX_WORKERS`, Betten).
 
+## Das Wasserwerk (Etappe 12)
+
+- Kapitel 12: Erst die **Krankenstation auf Stufe 3**, dann gibt Lena dir **3 Atemfilter 😷** (vor der Krankenstation stehen bleiben). **Viktor** folgt dir zum **Wasserwerk** ganz im Norden (hinter dem Wasserturm). Am Tor steht der **Werkschutz** (6 Infizierte in Uniform), im Hof die Arbeiter aus Halle 3.
+- **Giftnebel:** Über dem Werkhof hängt grüner Dunst. Darin sinkt die Luft (30 s pro Filter, oben „😷 Filter N · m:ss“). Ist ein Filter leer, wird er gewechselt (1,5 s Husten, −3 Leben/s); ohne Filter −6 Leben/s. Nachschub: an der Krankenstation auf 3 auffüllen für 💊 10.
+- Ziele: Tor freiräumen (Viktor öffnet), **Schichtbuch** im Leitstand holen (landet im Notizbuch 📓, Teil „Schichtbuch Halle 3“), am **roten Hauptschieber** 6 s stehen bleiben (ein Infizierter in der Nähe hält auf) – der Nebel zieht ab –, mit Viktor **Halle 3** aufschließen und ihn heimbringen.
+- Zwei **Spinde des Werkschutzes** am Tor geben Schrott und Medizin; im ersten liegt eine Dienstpistole (noch ohne Munition).
+- Die Werte stehen oben in `src/werk.js` (`WERK`, Lage `worksSite`, Nebel `fogAt`, Maske `breathe`), das Spiel in `src/werkplay.js`.
+
 ## Der Bus (Etappe 11)
 
 - Kapitel 11 (Beginn von Akt III): Erst die **Werkstatt auf Stufe 3**, dann folgt **Emil** (blaue Jacke) dir zum **Schulhof** im Westen der Stadt. Der gelbe Bus steht dort auf Holzklötzen, auf dem Hof warten einige Infizierte.
@@ -173,6 +181,8 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/notes.js` | Dr. Albrechts Notizseiten und ihre Fundorte (Kapitel 10) – testbar |
 | `src/bus.js` | Kapitel 11: Bus-Abschnitte, Kosten, Reparatur-Zustand, Fahrtroute – testbar |
 | `src/busfix.js` | Kapitel 11 im Spiel: Bus-Modell, Reparatur mit Wellen, Emil als Begleiter, Fahrt nach Hause, Anzeige |
+| `src/werk.js` | Kapitel 12: Lage des Wasserwerks, Giftnebel, Atemfilter und Luft, Hauptschieber, Speichern – testbar |
+| `src/werkplay.js` | Kapitel 12 im Spiel: Zaun und Tor, Nebel, Filter an der Krankenstation, Schichtbuch, Schieber, Halle 3, Viktor als Begleiter, Anzeige |
 | `src/notebook.js` | Notizbuch 📓: Knopf und Fenster zum Lesen der gefundenen Seiten |
 | `src/settings.js` | Einstellungen ⚙️: Grafik Qualität (60 FPS) oder Leistung (30 FPS) |
 | `src/quality.js` | FPS-Anzeige und automatische Grafikqualität (Ziel 60 FPS) – testbar |

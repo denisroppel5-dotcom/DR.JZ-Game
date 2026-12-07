@@ -2,7 +2,7 @@
 // Tipps der Figuren (Lena, Kurt, Emil) und leuchtende Knöpfe, damit man sieht, was als Nächstes zu tun ist.
 // Die Regeln (Kapitel, Ziele, Belohnungen) stehen in story.js.
 import { RESOURCES, beds, assigned } from './base.js';
-import { createStory, status, event, kill, loot, claim, saveStory, loadStory, CHAPTERS, peopleAt, MOUTHS, chapterLabel } from './story.js';
+import { createStory, status, event, kill, loot, claim, saveStory, loadStory, CHAPTERS, peopleAt, MOUTHS, chapterLabel, outroText } from './story.js';
 
 const KEY = 'zuflucht.story.v1';
 const ICON = Object.fromEntries(RESOURCES.map(r => [r.id, r.icon]));
@@ -99,7 +99,7 @@ export function createStoryUI({ base, fresh = false }) {
       const r = claim(st, base.state);
       persist(); base.refresh();
       const got = Object.entries(r.got).filter(([, n]) => n > 0).map(([k, n]) => `<span>${ICON[k]} +${n}</span>`).join('');
-      show([`Kapitel ${st.ch} geschafft`, r.chapter.title], r.chapter.outro, 'Weiter', got ? `<div class="got">${got}</div>` : '');
+      show([`Kapitel ${st.ch} geschafft`, r.chapter.title], outroText(r.chapter, st.seen), 'Weiter', got ? `<div class="got">${got}</div>` : '');
       return;
     }
     render(s);

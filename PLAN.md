@@ -42,14 +42,14 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kapitel 9 – Die Apotheke (Innenstadt voller Zombies, Wunden 🩸, Krankenstation versorgt gegen Medizin)
 - [x] Kapitel 10 – Notizen eines Arztes (Notizseiten finden, Notizbuch 📓, Dr. Albrecht, Viktors Geständnis, Funkkontakt zu Mara)
 - [x] Kapitel 11 – Der Bus (Emil zum Schulhof bringen, 3 Reparatur-Abschnitte gegen Wellen verteidigen, Heimfahrt im Bus) – Beginn von Akt III
+- [x] Kapitel 12 – Das Wasserwerk (Atemfilter, Giftnebel mit Luftvorrat, Werkschutz am Tor, Schichtbuch, Hauptschieber, Halle 3 mit Viktor)
 
 ## 🔨 Als Nächstes
 
-### Kapitel 12 – Das Wasserwerk *(als Nächstes)*
-- [ ] Mit Viktor und seinem Schlüssel ins Wasserwerk, Halle 3 öffnen (das Fieber war kein Unfall)
+### Kapitel 13 – Die Brücke an der B7 *(als Nächstes)*
+- [ ] Der einzige Weg zur Küste: halb eingestürzte Brücke, riesige Horde
 
 ## 📋 Später (Akt III und Ideen)
-- [ ] Kapitel 13 – Die Brücke an der B7 (riesige Horde)
 - [ ] Kapitel 14 – Bleiben oder gehen (zwei Enden)
 - [ ] Endlos-Modus: freies Bauen mit immer größeren Horden
 - [ ] Werkstatt baut Waffen (z. B. Axt, Speer), weitere Gegnerarten („Feuerwehrmann“, „Läuferin“)

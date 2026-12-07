@@ -40,6 +40,15 @@ export const SPECIAL = {
   albrecht: [[0, 0, '#cfc9a8'], [1, 0, '#a8a08f'], [2, 0, '#a09a8a'], [3, 0, '#f2f1ea'], [4, 0, '#6f8fa8'], [5, 0, '#f4f3ec'],
     [6, 0, '#c8c6bc'], [7, 0, '#3a3e48'], [8, 0, '#f4f3ec'], [9, 0, '#6a0c0c'], [10, 0, '#dedcd2']],
 };
+// Dienstkleidung (Kapitel 12): Tag „werkschutz1“ = Polizist, „arbeiter2“ = Bauarbeiter; die Zahl wählt Haut und Haare.
+// Feste Wahl ohne den gemeinsamen Zufall, damit der Rest der Welt gleich bleibt.
+const UNIFORM = { werkschutz: 'Polizist', arbeiter: 'Bauarbeiter' };
+function specialPalette(tag) {
+  if (SPECIAL[tag]) return SPECIAL[tag];
+  const [, kind, n] = tag.match(/^([a-z]+)(\d+)$/) ?? [];
+  const o = OUTFITS.find(f => f.name === UNIFORM[kind]) ?? OUTFITS[0];
+  return humanPalette(o, a => a[(Number(n) * 3 + 1) % a.length], () => 0.5);
+}
 const shade = (hex, f) => '#' + new THREE.Color(hex).multiplyScalar(f).getHexString();
 
 function humanPalette(outfit, pick, rand) {
@@ -111,7 +120,8 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
   // Jede Kleidung zweimal mit anderer Haut und anderen Haaren
   const variants = await Promise.all([...OUTFITS, ...OUTFITS].map(o => recolor(mat, humanPalette(o, pick, rand))));
   // Spots mit drittem Eintrag { tag } bekommen ein festes Aussehen aus SPECIAL
-  const special = Object.fromEntries(await Promise.all(spots.filter(s => s[2]?.tag).map(async s => [s[2].tag, await recolor(mat, SPECIAL[s[2].tag])])));
+  const tags = [...new Set(spots.filter(s => s[2]?.tag).map(s => s[2].tag))];
+  const special = Object.fromEntries(await Promise.all(tags.map(async t => [t, await recolor(mat, specialPalette(t))])));
 
   const list = spots.map(([x, z, extra], i) => {
     const model = clone(human.scene);

@@ -35,6 +35,27 @@ export const SHIFT = [
 ];
 export const shiftFound = (seen = []) => seen.includes('werkbuch');
 
+// Kapitel 13: Dienstbuch aus dem Sperrposten an der B7-Brücke (nach dem Ereignis 'posten')
+export const DUTY = [
+  { id: 'dienst1', title: 'Tag −3 bis Tag −1', text: [
+    'Kontrollpunkt B7, Brücke Ost.',
+    '<i>Tag −3.</i> Brücke für den Zivilverkehr gesperrt. Anweisung über Funk, <b>Kanal 7</b>. Keine Begründung.',
+    '<i>Tag −1.</i> Neue Anweisung: Niemand aus Velden passiert. Auch keine Gesunden. Wir sollen nicht fragen.',
+  ] },
+  { id: 'dienst2', title: 'Tag 2 bis Tag 11', text: [
+    '<i>Tag 2.</i> Feld 3 auf Anweisung gesprengt. Drüben am Ufer haben welche geklatscht.',
+    '<i>Tag 5.</i> Kanal 7 sagt, wir werden abgeholt.',
+    '<i>Tag 9.</i> Kanal 7 antwortet nicht mehr.',
+    '<i>Tag 11.</i> Sie stehen jetzt an der Schranke. Ich mache das Funkgerät aus, damit sie es nicht hören.',
+  ] },
+];
+export const dutyFound = (seen = []) => seen.includes('posten');
+// Weitere Bücher im Notizbuch: Name, Seiten, ab wann lesbar
+export const BOOKS = [
+  { name: 'Schichtbuch Halle 3', pages: SHIFT, found: shiftFound },
+  { name: 'Dienstbuch Sperrposten B7', pages: DUTY, found: dutyFound },
+];
+
 // Welche Seiten man lesen kann: Seite 1 liegt im Buch, die anderen erst nach dem Fund
 export const foundNotes = (seen = []) => NOTES.filter(n => n.where === 'buch' || seen.includes(n.id));
 

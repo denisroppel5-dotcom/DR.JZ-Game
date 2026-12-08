@@ -54,3 +54,12 @@ test('foundNotes: Seite 1 immer, andere nach dem Fund', () => {
   assert.deepEqual(foundNotes([]).map(n => n.id), ['seite1']);
   assert.deepEqual(foundNotes(['seite3', 'turm']).map(n => n.id), ['seite1', 'seite3']);
 });
+
+test('Dienstbuch Sperrposten B7: erst nach dem Posten', async () => {
+  const { DUTY, dutyFound, BOOKS } = await import('../src/notes.js');
+  assert.equal(DUTY.length, 2);
+  assert.equal(dutyFound(['werkbuch']), false);
+  assert.equal(dutyFound(['posten']), true);
+  assert.deepEqual(BOOKS.filter(b => b.found(['werkbuch', 'posten'])).map(b => b.name), ['Schichtbuch Halle 3', 'Dienstbuch Sperrposten B7']);
+  assert.equal(new Set(BOOKS.flatMap(b => b.pages.map(p => p.id))).size, 4);
+});

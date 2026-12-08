@@ -269,7 +269,36 @@ export const CHAPTERS = [
       'Emil dreht die Ampulle im Licht. „Die Kühlakkus waren noch kalt. Die Box lief auf Notstrom, bis vor ein paar Tagen. Was da drin ist – jemand wollte, dass es lange hält.“',
       { if: 'pistole', text: 'Du legst die Dienstpistole aus dem Spind daneben. Emil klopft auf das leere Magazin. „Ohne Munition ist das ein Briefbeschwerer. Gib mir Schrott und Zeit.“' },
       'In der Nacht ruft Mara. Als Emil „Feldversuch“ sagt, ist es lange still in der Leitung. „Bringt das Buch“, sagt sie dann. „Und die Ampulle. Über die B7, so schnell ihr könnt. Auf eurer Seite der Brücke werden es jeden Tag mehr.“',
-      'Fortsetzung folgt: Kapitel 13 – Die Brücke an der B7 …',
+    ],
+  },
+  {
+    id: 'bruecke', title: 'Die Brücke an der B7', who: 'Kurt', act: 'Akt III',
+    intro: [
+      'Am Morgen nach dem Wasserwerk klettert Kurt vom Wachturm, das Fernglas noch in der Hand. „Die B7“, sagt er. „Am Werk vorbei, hinterm Wasserturm raus nach Osten, dann über den Fluss. Ich bin die Strecke dreißig Jahre gefahren.“',
+      '„Und?“, fragt Lena. Kurt reicht ihr das Glas. „Die Brücke ist in der Mitte weggebrochen. Und davor stehen sie. Nicht zehn, nicht zwanzig. Die ganze Zufahrt ist voll, bis rauf auf die Fahrbahn.“',
+      'Emil rechnet halblaut. „Durchkämpfen geht nicht. Aber sie hören. Am Schulhof kamen sie zum Motor. Also machen wir Lärm – nur woanders.“ Er tippt auf die Karte. „Autobatterie, Lautsprecher, ein alter Wecker als Zünder. Ich löse sie von hier aus per Funk aus. Dafür braucht der Funkturm mehr Reichweite.“',
+      'Viktor legt das Schichtbuch und die Ampulle in eine Blechkiste und schließt sie ab. Lena sieht ihm dabei zu. „Mara will das so dringend haben“, sagt sie leise. „Komisch, dass sie nie fragt, wie es uns geht.“',
+    ],
+    goals: [
+      { build: 'funkturm', level: 2, text: 'Baue den Funkturm auf Stufe 2 aus', tip: 'Emils Sender reicht nicht bis zum Fluss. Stell dich vor den Funkturm 📡 und tipp auf ⬆. Ohne Funk keine Zündung. Ohne Zündung kein Plan.' },
+      { event: 'koeder', to: 'werkstatt', text: 'Hol die Lärmköder bei Emil (🔩 120)', tip: 'Emil hockt in der Werkstatt 🛠️ über seinen Kabeln. Stell dich davor, dann gibt er dir drei Stück. Den Schrott dafür musst du ihm geben. Er hat keinen mehr.' },
+      { event: 'k1', to: 'k1', text: 'Stell den ersten Köder auf (📢 1/3)', tip: 'Raus auf die B7, am Wasserturm vorbei nach Osten. Der erste Platz ist das Autowrack an der Böschung. Stell dich drauf, bleib kurz stehen, dann geh auf Abstand. Zur Seite, nicht zurück auf die Straße. Emil zündet, wenn du weg bist.' },
+      { event: 'k2', to: 'k2', text: 'Stell den zweiten Köder auf (📢 2/3)', tip: 'Siehst du, wie sie abziehen? Wie Kühe zur Tränke. Der zweite Platz ist näher dran, an der Notrufsäule. Lauf nicht in die Menge, die drücken dich um. Die Einzelnen, die rauskommen, nimmst du dir vor.' },
+      { event: 'k3', to: 'k3', text: 'Stell den letzten Köder an die Brücke (📢 3/3)', tip: 'Jetzt wird es eng. Der letzte Platz ist an der Treppe unter dem Brückenpfeiler. Wenn der heult, ziehen die letzten von der Fahrbahn runter. Und dann nichts wie weg da.' },
+      { event: 'kopf', to: 'kopf', text: 'Räum den Brückenkopf frei', tip: 'Ein paar sind stehen geblieben. Die mit den Ohrenschützern, Straßenwärter. Die haben schon zu Lebzeiten nichts gehört. Die musst du selbst wegräumen.' },
+      { event: 'posten', to: 'posten', text: 'Durchsuche den Sperrposten an der Brücke', tip: 'Der Container mit dem Schlagbaum. Da saß jemand, als alles anfing. Bleib kurz davor stehen. Und sieh dir die Kante an. Ich will wissen, wie breit das Loch ist.' },
+      { event: 'b7heim', to: 'camp', text: 'Zurück zur Zuflucht', tip: 'Die Sirenen halten nicht ewig. Wenn sie still sind, kommen die zurück auf die Straße. Ab nach Hause.' },
+    ],
+    reward: { nahrung: 150, wasser: 100, schrott: 150 },
+    outro: [
+      'Als ihr zurückkommt, hört man die Sirenen noch bis zum Lagerfeuer. Dann wird erst eine still, dann die zweite.',
+      'Kurt legt das Fernglas weg. „Die Straße ist frei. Für ein paar Tage. Dann stehen sie wieder da. Die laufen dem Lärm nach, nicht dem Verstand.“',
+      'Emil hat mit Kreide eine Skizze auf den Tisch gemalt: zwei Striche, dazwischen ein Loch. „Vier Meter. Zwei Stahlträger und die Seilwinde vom Bus, dann kommen wir rüber. Mit dem Bus. Ein einziges Mal.“',
+      'Viktor liest das Dienstbuch vom Sperrposten. Bei „Kanal 7“ hält er inne. Emil nimmt ihm das Buch aus der Hand, liest und sieht zum Funkgerät hinüber. „Kanal 7“, sagt er. „Auf dem funkt Mara.“ – „Auf dem hat damals jeder gefunkt“, brummt Kurt. Aber er klingt nicht überzeugt.',
+      { if: 'pistole', text: 'Emil schiebt dir sechs Patronen über den Tisch, jede von Hand gefeilt. „Für die Dienstpistole. Nicht für die da draußen. Für den Notfall.“' },
+      'In der Nacht ruft Mara. Emil erzählt von der Brücke, aber nicht vom Dienstbuch. „Gut“, sagt sie. „Dann kommt. Alle. Bringt das Buch und die Ampulle.“ Lena nimmt ihm das Mikrofon ab. „Und wenn wir nicht kommen?“ Es bleibt lange still. Dann rauscht es nur noch.',
+      'Niemand schläft gut in dieser Nacht. Neun Menschen, ein Bus, eine Brücke mit einem Loch. Und eine Frage, die keiner laut stellen will: Gehen wir – oder bleiben wir?',
+      'Fortsetzung folgt: Kapitel 14 – Bleiben oder gehen …',
     ],
   },
 ];
@@ -289,6 +318,8 @@ export const NOTES_CH = CHAPTERS.findIndex(c => c.id === 'notizen');
 export const BUS_CH = CHAPTERS.findIndex(c => c.id === 'bus');
 // Ab diesem Kapitel gibt es das Wasserwerk mit Nebel und Werkschutz (Kapitel 12)
 export const WERK_CH = CHAPTERS.findIndex(c => c.id === 'werk');
+// Ab diesem Kapitel gibt es die B7-Brücke mit der Masse (Kapitel 13)
+export const BRUECKE_CH = CHAPTERS.findIndex(c => c.id === 'bruecke');
 // Kopfzeile: „Kapitel 11 · Der Bus“, nach dem letzten Kapitel „Fortsetzung folgt …“
 export const chapterLabel = st => CHAPTERS[st.ch] ? `Kapitel ${st.ch + 1} · ${CHAPTERS[st.ch].title}` : 'Fortsetzung folgt …';
 

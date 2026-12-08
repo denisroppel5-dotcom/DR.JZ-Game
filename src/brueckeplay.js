@@ -42,16 +42,18 @@ export function createBrueckeplay({ scene, world, player, zombies, camera, base,
   box('asphalt', r1 - r0, Y, W, (r0 + r1) / 2, Y / 2, Z);
   for (let x = r0 + 0.3; x < r1 - 0.2; x += 0.6) box('paint', 0.3, 0.004, 0.03, x, Y + 0.002, Z);   // Mittellinie
   // Brücke: Fahrbahn, Träger darunter, Geländer mit Pfosten – unsere Hälfte und die drüben
-  const deck = (a, b) => {
+  // ra = Beginn des Geländers (unsere Auffahrt bleibt offen: Posten und Brückenkopf von der Wiese erreichbar)
+  const RAIL = 29.0;
+  const deck = (a, b, ra = a) => {
     box('concrete', b - a, 0.05, W + 0.16, (a + b) / 2, Y - 0.025, Z);
     box('concrete', b - a, 0.12, W - 0.2, (a + b) / 2, Y - 0.11, Z);
     for (const s of [-1, 1]) {
-      box('rail', b - a, 0.02, 0.03, (a + b) / 2, Y + 0.13, Z + s * (SITE.half + 0.06));
-      for (let x = a + 0.1; x < b; x += 0.35) box('rail', 0.02, 0.13, 0.02, x, Y + 0.065, Z + s * (SITE.half + 0.06));
+      box('rail', b - ra, 0.02, 0.03, (ra + b) / 2, Y + 0.13, Z + s * (SITE.half + 0.06));
+      for (let x = ra + 0.1; x < b; x += 0.35) box('rail', 0.02, 0.13, 0.02, x, Y + 0.065, Z + s * (SITE.half + 0.06));
     }
     for (let x = a + 0.08; x < b - 0.1; x += 0.6) box('paint', 0.3, 0.004, 0.03, x, Y + 0.002, Z);
   };
-  deck(b0, b1); deck(f0, f1);
+  deck(b0, b1, RAIL); deck(f0, f1);
   for (const x of [29.6, 31.6, 35, 38.5, 42]) box('concrete', 0.3, 0.6, 0.6, x, -0.25, Z);   // Pfeiler
   // Abbruchkante: Brocken und krumme Eisen an beiden Enden
   for (const [x, k] of [[b1, -1], [f0, 1]]) {
@@ -72,6 +74,7 @@ export function createBrueckeplay({ scene, world, player, zombies, camera, base,
   const [k1, k2, k3] = SITE.lures;
   world.box(k1[0] - 0.75, k1[1], 0.8, 0.4);
   box('orange', 0.07, 0.3, 0.07, k2[0] + 0.25, 0.15, k2[1]); box('white', 0.06, 0.05, 0.075, k2[0] + 0.25, 0.24, k2[1]);
+  world.circle(k2[0] + 0.25, k2[1], 0.05);
   for (let i = 0; i < 4; i++) box('concrete', 0.3, 0.05 + i * 0.06, 0.12, k3[0] + 0.35, (0.05 + i * 0.06) / 2, k3[1] - 0.1 - i * 0.12);
   box('concrete', 0.32, 0.5, 0.32, k3[0] + 0.35, 0.25, k3[1] - 0.68);
   world.box(k3[0] + 0.35, k3[1] - 0.4, 0.32, 0.7);
@@ -87,7 +90,7 @@ export function createBrueckeplay({ scene, world, player, zombies, camera, base,
   const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), new THREE.MeshStandardMaterial({ map: signTexture(), roughness: 0.7, side: THREE.DoubleSide }));
   plate.position.set(sx, 0.42, sz); plate.rotation.y = -Math.PI / 2 + 0.25; scene.add(plate);
   // Geländer unserer Hälfte: man fällt nicht seitlich hinunter
-  for (const s of [-1, 1]) world.box((b0 + b1) / 2, Z + s * (SITE.half + 0.06), b1 - b0, 0.05);
+  for (const s of [-1, 1]) world.box((RAIL + b1) / 2, Z + s * (SITE.half + 0.06), b1 - RAIL, 0.05);
   // Fluss: am ganzen Ostrand
   const water = new THREE.Mesh(new THREE.PlaneGeometry(14, 100).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3e5866, roughness: 0.25, metalness: 0.2 }));
   water.position.set(SITE.river + 7, 0.012, 0); water.receiveShadow = true; scene.add(water);
@@ -115,30 +118,37 @@ export function createBrueckeplay({ scene, world, player, zombies, camera, base,
     herd = materials.map((m, k) => {
       const n = crowd.filter((_, i) => i % LOOKS === k).length;
       const im = new THREE.InstancedMesh(geometry, m, n);
-      const c = new THREE.Color();
-      for (let j = 0; j < n; j++) im.setColorAt(j, c.setScalar(0.78 + ((j * 13) % 9) / 30));   // etwas heller und dunkler
+      im.setColorAt(0, C);   // legt die Farbliste an; Farben je Figur setzt drawCrowd
       im.visible = false; im.frustumCulled = false; scene.add(im);
       return im;
     });
   });
-  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+  const view = new THREE.Frustum(), VM = new THREE.Matrix4(), SPH = new THREE.Sphere(new THREE.Vector3(), 0.3), count = Array(LOOKS).fill(0);
+  const tone = i => 0.78 + ((Math.floor(i / LOOKS) * 13) % 9) / 30;   // etwas heller und dunkler
   function drawCrowd(dt, t) {
     if (!herd) return;
     const p = player.position, show = crowdOn && Math.hypot(p.x - 28, p.z - Z) < SHOW;
-    herd.forEach(m => { m.visible = show; });
-    if (!show) return;
+    if (!show) { herd.forEach(m => { m.visible = false; }); return; }
+    // Nur Figuren im Bild kommen in die Liste (je ~6k Dreiecke): vorher wurden alle 48 gezeichnet, sobald man
+    // in der Nähe war – auch wenn keine einzige zu sehen war (~300k Dreiecke zusätzlich)
+    view.setFromProjectionMatrix(VM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    count.fill(0);
     crowd.forEach(([x, z], i) => {
       const [tx, tz] = goals[i], g = lureGroup(i), [cx, cz] = SITE.lures[g];
       // unterwegs: in Laufrichtung, am Ziel: zum Köder (bzw. zur Stadt, solange er schweigt)
       const want = Math.hypot(tx - x, tz - z) > 0.02 ? Math.atan2(tx - x, tz - z) : seen('k' + (g + 1)) ? Math.atan2(cx - x, cz - z) : -Math.PI / 2 + Math.sin(i) * 0.6;
       yaw[i] += Math.atan2(Math.sin(want - yaw[i]), Math.cos(want - yaw[i])) * Math.min(1, dt * 3);
+      SPH.center.set(x, 0.15, z);
+      if (!view.intersectsSphere(SPH)) return;
       const sway = Math.sin(t * 1.3 + i * 1.7) * 0.08;
       Q.setFromEuler(E.set(sway * 0.5, yaw[i], sway));
       P.set(x, Math.abs(Math.sin(t * 2.6 + i)) * 0.006 + groundAt(x, z), z);
       S.setScalar(size[i]);
-      herd[i % LOOKS].setMatrixAt(Math.floor(i / LOOKS), M.compose(P, Q, S));
+      const m = herd[i % LOOKS], j = count[i % LOOKS]++;
+      m.setMatrixAt(j, M.compose(P, Q, S)); m.setColorAt(j, C.setScalar(tone(i)));
     });
-    herd.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    herd.forEach((m, k) => { m.count = count[k]; m.visible = count[k] > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; });
   }
   const groundAt = (x, z) => (Math.abs(z - Z) <= SITE.half && x >= r0 ? Y : 0);
 

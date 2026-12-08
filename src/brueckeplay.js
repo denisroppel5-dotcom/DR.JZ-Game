@@ -230,7 +230,7 @@ export function createBrueckeplay({ scene, world, player, zombies, camera, base,
       }
       const e = lureStep(l, dt, { here: k === i && here, blocked, dist: player.dead ? 99 : d });
       if (e === 'placed') { nearSaid = -1; base.say('📢 Köder steht. Emil im Funk: „Geh auf Abstand. Ich zünde, sobald du weg bist.“'); }
-      if (l.state === 'placed' && d < 1.5 && l.wait > 3 && nearSaid !== k) { nearSaid = k; base.say('📢 Emil: „Du stehst noch daneben! Weg da, ich zünde in zehn Sekunden.“'); }
+      if (l.state === 'placed' && d < 1.5 && l.wait > 3 && nearSaid !== k) { nearSaid = k; base.say('📢 Emil: „Du stehst noch daneben! Weg da, gleich zünde ich trotzdem!“'); }
       if (e === 'armed') { story.event('k' + (k + 1)); goals = crowdTargets(story.state.seen); pull(k); base.say('📢 Die Sirene heult los. Die ganze Straße dreht sich um.'); }
       if (e === 'silent') { release(k); base.say('📢 Der Köder verstummt. Was da steht, bleibt da stehen.'); }
     });
@@ -259,7 +259,7 @@ export function createBrueckeplay({ scene, world, player, zombies, camera, base,
     // Sperrposten durchsuchen
     const atPost = live() && seen('kopf') && !seen('posten') && Math.hypot(p.x - SITE.posten[0], p.z - SITE.posten[1]) < 0.9 && !danger(p.x, p.z, zombies.list, 1.2);
     searchT = atPost ? searchT + dt : 0;
-    if (searchT >= BRUECKE.search && story.event('posten')) { searchT = 0; unread = true; base.say('📓 Im Container liegt ein Dienstbuch. Emil: „Vier Meter, schätze ich. Das kriegen wir hin.“'); }
+    if (searchT >= BRUECKE.search && story.event('posten')) { searchT = 0; unread = true; base.say('📓 Im Container liegt ein Dienstbuch. Kurt im Funk: „Vier Meter, sagst du? Das kriegt Emil hin.“'); }
     if (unread && !player.dead && !document.querySelector('.story:not(.off)') && !danger(p.x, p.z, zombies.list, 2)) { unread = false; notebook.show('dienst1'); }
     // Zurück am Feuer
     if (live() && seen('posten') && !seen('b7heim') && Math.hypot(p.x, p.z) < 3) story.event('b7heim');

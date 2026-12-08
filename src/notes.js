@@ -43,7 +43,7 @@ export const DUTY = [
     '<i>Tag −1.</i> Neue Anweisung: Niemand aus Velden passiert. Auch keine Gesunden. Wir sollen nicht fragen.',
   ] },
   { id: 'dienst2', title: 'Tag 2 bis Tag 11', text: [
-    '<i>Tag 2.</i> Feld 3 auf Anweisung gesprengt. Drüben am Ufer haben welche geklatscht.',
+    '<i>Tag 2.</i> Brückenfeld 3 auf Anweisung gesprengt. Drüben am anderen Ufer haben Leute applaudiert.',
     '<i>Tag 5.</i> Kanal 7 sagt, wir werden abgeholt.',
     '<i>Tag 9.</i> Kanal 7 antwortet nicht mehr.',
     '<i>Tag 11.</i> Sie stehen jetzt an der Schranke. Ich mache das Funkgerät aus, damit sie es nicht hören.',

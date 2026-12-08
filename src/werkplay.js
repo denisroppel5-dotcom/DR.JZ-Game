@@ -138,7 +138,7 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
       if (s.level < WERK.sanitaet) return base.say(`⛑️ Lena: „Für Atemfilter brauche ich die Krankenstation auf Stufe ${WERK.sanitaet}.“`);
       giveFilters(mask); persist(); story.event('werkfilter');
       pop(s.x, 0.5, s.z, `+${WERK.filters} 😷`);
-      return base.say('⛑️ Lena drückt dir drei Atemfilter in die Hand: „Jeder hält etwa dreißig Sekunden. Nicht trödeln da drin.“');
+      return base.say('⛑️ Lena drückt dir drei Atemfilter in die Hand: „Jeder hält etwa zwanzig Sekunden. Nicht trödeln da drin.“');
     }
     const why = refill(mask, base.state.res);
     if (why === 'res') return base.say(`⛑️ Lena: „Für neue Filter brauche ich ${costText(WERK.refill)}.“`);
@@ -235,6 +235,8 @@ export function createWerkplay({ scene, world, groundY, player, zombies, camera,
         check = 0;
         if (ch() >= WERK_CH) zombies.wake('werk');      // Werkschutz und Arbeiter gibt es erst ab Kapitel 12
         setGate(seen('werktor'));
+        // Erledigte Werk-Infizierte bleiben liegen, solange das Kapitel läuft (Tod oder Nachschub-Gang: kein Neuanfang)
+        if (ch() === WERK_CH) zombies.hold.add('werk'); else zombies.hold.delete('werk');
         persist();
       }
       if (valveT != null && valveT !== Infinity) valveT += dt;

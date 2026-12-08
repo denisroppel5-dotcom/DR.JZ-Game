@@ -189,6 +189,7 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
     z.root.position.set(z.home[0], groundY(...z.home), z.home[1]); z.model.position.y = z.baseY ?? z.model.position.y;
   }
 
+  const hold = new Set();
   return {
     get positions() { return list.map(z => [z.root.position.x, z.root.position.z]); },
     get list() { return list; },
@@ -219,6 +220,8 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
       z.root.rotation.y = Math.atan2(goal.x - x, goal.z - z0); z.root.visible = true;
       return z;
     },
+    // Gruppen, deren Tote vorerst nicht wiederkommen (z. B. Werkschutz, solange Kapitel 12 läuft)
+    hold,
     // Eine Gruppe erscheint an ihren Startplätzen (nur einmal)
     wake(group) {
       for (const z of list) if (z.group === group && z.off) { reset(z); z.off = false; z.root.visible = true; }
@@ -241,7 +244,7 @@ export async function createZombies(scene, world, groundY, human, spots, rand, {
           if (z.deadT > 6) z.model.position.y = z.baseY - Math.min(0.3, (z.deadT - 6) * 0.08);
           z.root.visible = z.deadT < 10 && d < NEAR + 4 && (d < 7 || seen(z));
           if (z.horde) { if (z.deadT > 10) { z.off = true; z.root.visible = false; } }
-          else if (z.deadT > ZOMBIE.respawn && Math.hypot(player.x - z.home[0], player.z - z.home[1]) > 8) reset(z);
+          else if (z.deadT > ZOMBIE.respawn && !hold.has(z.group) && Math.hypot(player.x - z.home[0], player.z - z.home[1]) > 8) reset(z);
           if (z.root.visible) { z.death.setEffectiveWeight(1); z.walk.setEffectiveWeight(0); z.idle.setEffectiveWeight(0); animate(z, dt); }
           continue;
         }

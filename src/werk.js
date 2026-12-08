@@ -6,7 +6,7 @@ export const WERK = {
   fog: 0.65,         // Breite des Nebels: so weit reicht er um die Linie quer über den Hof
   left: 0.6,         // so viel bleibt nach dem Schieber (um das Leck am Schieber)
   shrink: 8,         // Sekunden, bis der Nebel abgezogen ist
-  air: 30,           // Sekunden Luft pro Filter (sinkt nur im Nebel)
+  air: 20,           // Sekunden Luft pro Filter (sinkt nur im Nebel)
   filters: 3,        // so viele Filter gibt Lena (bzw. füllt sie auf)
   refill: { medizin: 10 },   // Nachschub an der Krankenstation
   swap: 1.5,         // Sekunden für den Filterwechsel (dabei Husten)

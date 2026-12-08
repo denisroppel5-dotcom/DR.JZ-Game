@@ -234,7 +234,7 @@ export const CHAPTERS = [
       { event: 'bus3', to: 'schule', text: 'Abschnitt 3: Batterie und Licht (🔩 90)', tip: 'Zum Schluss mein Fach: Batterie, Kabel, Scheinwerfer. Wenn das Licht angeht, sieht man uns in der halben Stadt. Halt durch, das ist der letzte Abschnitt.' },
       { event: 'busda', to: 'schule', text: 'Steig ein – Emil fährt heim', tip: 'Er läuft! Stell dich an die Tür und steig ein, ich fahre. Und ich bremse nicht für die da.' },
     ],
-    reward: { holz: 150, nahrung: 100, medizin: 20 },
+    reward: { holz: 150, nahrung: 100, medizin: 30 },
     outro: [
       'Der Bus steht vor dem Tor: gelb, verbeult, ein Scheinwerfer flackert. Sascha klettert als Erste hinein und lässt sich auf die hinterste Bank fallen. „Platz für alle!“, ruft sie.',
       'Kurt geht einmal um den Bus herum und tritt gegen einen Reifen. „Hält“, brummt er. Aus seinem Mund ist das ein Lob.',
@@ -253,15 +253,15 @@ export const CHAPTERS = [
       '„Ich gehe vor“, sagt Viktor. Mehr sagt er nicht.',
     ],
     goals: [
-      { build: 'sanitaet', level: 3, text: 'Baue die Krankenstation auf Stufe 3 aus', tip: 'Lena braucht Werkzeug und Stoff für die Filter. Stell dich vor die Krankenstation ⛑️ und tippe auf ⬆. Ich warte. Ich habe lange genug gewartet.' },
-      { event: 'werkfilter', to: 'sanitaet', text: 'Hol die Atemfilter bei Lena (😷 3)', tip: 'Stell dich vor die Krankenstation. Lena gibt dir drei Filter. Jeder hält etwa dreißig Sekunden. Am Werk siehst du oben, wie viel Luft bleibt.' },
+      { build: 'sanitaet', level: 3, text: 'Baue die Krankenstation auf Stufe 3 aus', tip: 'Lena braucht Werkzeug, Stoff und 💊 30 für die Filter. Medizin findest du in Kisten, die Krankenstation stellt auch welche her. Stell dich vor die Krankenstation ⛑️ und tippe auf ⬆. Ich warte. Ich habe lange genug gewartet.' },
+      { event: 'werkfilter', to: 'sanitaet', text: 'Hol die Atemfilter bei Lena (😷 3)', tip: 'Stell dich vor die Krankenstation. Lena gibt dir drei Filter. Jeder hält etwa zwanzig Sekunden. Am Werk siehst du oben, wie viel Luft bleibt.' },
       { event: 'werktor', to: 'werk', text: 'Bring Viktor zum Wasserwerk', tip: 'Ganz im Norden, hinter dem Wasserturm. Am Tor stand der Werkschutz. Was davon übrig ist, steht da noch. Räum sie weg. Ich bleibe hinter dir.' },
       { event: 'werkbuch', to: 'leitstand', text: 'Hol das Schichtbuch aus dem Leitstand', tip: 'Siehst du den grünen Dunst? Da drin atmest du nur durch den Filter. Das Buch liegt vor dem Leitstand, links. Der Pfeil zeigt es. Bleib kurz stehen. Ich warte am Tor.' },
       { event: 'werkventil', to: 'ventil', text: 'Dreh den Hauptschieber zu', tip: 'Das rote Rad an der Rohrleitung, hinten in der Gasse. Stell dich davor und bleib stehen. Kommt einer, lass los. Was du geschafft hast, bleibt. Wenn es zu ist, zieht der Nebel ab.' },
       { event: 'werkhalle', to: 'halle', text: 'Öffne Halle 3 mit Viktor', tip: 'Jetzt komme ich mit. Es ist mein Schlüssel. Bleib neben mir an der Tür.' },
       { event: 'werkheim', to: 'camp', text: 'Bring Viktor zurück ans Feuer', tip: 'Die anderen müssen es wissen. Alle.' },
     ],
-    reward: { wasser: 150, schrott: 200, medizin: 20 },
+    reward: { nahrung: 100, wasser: 50, schrott: 200, medizin: 30 },
     outro: [
       'Am Feuer liest Viktor das Schichtbuch vor. Seine Stimme ist ruhig, seine Hände nicht. „Vier Tage vor den ersten Kranken. Fremde in Schutzanzügen, ein Lkw in Halle 3. Und jemand hat Linie 3 umgestellt. Linie 3 versorgt die Siedlung am Werk.“',
       'Lena wird blass. „Albrechts erste zwölf Kranke …“ Viktor nickt. „Das war kein Unfall. Ein Feldversuch. An uns.“',

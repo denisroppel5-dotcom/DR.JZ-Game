@@ -77,7 +77,7 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 ## Das Wasserwerk (Etappe 12)
 
 - Kapitel 12: Erst die **Krankenstation auf Stufe 3**, dann gibt Lena dir **3 Atemfilter 😷** (vor der Krankenstation stehen bleiben). **Viktor** folgt dir zum **Wasserwerk** ganz im Norden (hinter dem Wasserturm). Am Tor steht der **Werkschutz** (6 Infizierte in Uniform), im Hof die Arbeiter aus Halle 3.
-- **Giftnebel:** Über dem Werkhof hängt grüner Dunst. Darin sinkt die Luft (30 s pro Filter, oben „😷 Filter N · m:ss“). Ist ein Filter leer, wird er gewechselt (1,5 s Husten, −3 Leben/s); ohne Filter −6 Leben/s. Nachschub: an der Krankenstation auf 3 auffüllen für 💊 10.
+- **Giftnebel:** Über dem Werkhof hängt grüner Dunst. Darin sinkt die Luft (20 s pro Filter, oben „😷 Filter N · m:ss“). Ist ein Filter leer, wird er gewechselt (1,5 s Husten, −3 Leben/s); ohne Filter −6 Leben/s. Nachschub: an der Krankenstation auf 3 auffüllen für 💊 10. Der Werkschutz kommt nicht wieder, solange das Kapitel läuft.
 - Ziele: Tor freiräumen (Viktor öffnet), **Schichtbuch** im Leitstand holen (landet im Notizbuch 📓, Teil „Schichtbuch Halle 3“), am **roten Hauptschieber** 6 s stehen bleiben (ein Infizierter in der Nähe hält auf) – der Nebel zieht ab –, mit Viktor **Halle 3** aufschließen und ihn heimbringen.
 - Zwei **Spinde des Werkschutzes** am Tor geben Schrott und Medizin; im ersten liegt eine Dienstpistole (noch ohne Munition).
 - Die Werte stehen oben in `src/werk.js` (`WERK`, Lage `worksSite`, Nebel `fogAt`, Maske `breathe`), das Spiel in `src/werkplay.js`.

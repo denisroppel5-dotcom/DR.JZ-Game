@@ -17,6 +17,8 @@ import { createBusfix } from './busfix.js';
 import { schoolSite, busRoute, routeDist } from './bus.js';
 import { worksSite } from './werk.js';
 import { createWerkplay } from './werkplay.js';
+import { createBrueckeplay } from './brueckeplay.js';
+import { SITE as B7, onB7, clearB7 } from './bruecke.js';
 import { WALL } from './horde.js';
 import { createQuality } from './quality.js';
 import { createSettings } from './settings.js';
@@ -315,7 +317,8 @@ const works = worksSite(structures, undefined, [site.structure, school.structure
 const inWorks = (x, z, m) => Math.abs((x - works.x) * works.side[0] + (z - works.z) * works.side[1]) < works.half + m &&
   Math.abs((x - works.x) * works.F[0] + (z - works.z) * works.F[1]) < works.depth / 2 + m;
 // dort keine Bäume, Büsche, Container … (auf der Busstrecke und im Werk)
-const onBusWay = (x, z, r) => routeDist(busWay, x, z) < r || inWorks(x, z, Math.min(r, 0.3) - 0.2);
+// Kapitel 13: auch nicht auf der B7, am Brückenkopf, an den Lärmpunkten und im Fluss
+const onBusWay = (x, z, r) => routeDist(busWay, x, z) < r || inWorks(x, z, Math.min(r, 0.3) - 0.2) || clearB7(x, z, r);
 const lootAt = lootSpots({ cells, pois }, site, 11, pharmacy, school, works);
 const notes = noteSites(cells);                    // Fundorte von Dr. Albrechts Notizseiten (Kapitel 10)
 // Sammelstellen: Bäume zum Fällen, Felsen, Beerensträucher (harvest.js) – dort keine Deko-Bäume/-Büsche
@@ -515,7 +518,7 @@ const noise = (x, z) => Math.sin(x * 0.9 + Math.cos(z * 0.6)) * 0.5 + Math.sin(z
   // Wald rund um die Karte, damit der Rand nie leer wirkt
   const E2 = SIZE / 2 + 12;
   for (let x = -E2; x < E2; x++) for (let z = -E2; z < E2; z++)
-    if (Math.max(Math.abs(x + 0.5), Math.abs(z + 0.5)) > SIZE / 2) if (R() < 0.9) spots.push([x + R(), z + R(), 'forest']);
+    if (Math.max(Math.abs(x + 0.5), Math.abs(z + 0.5)) > SIZE / 2) if (R() < 0.9) { const px = x + R(), pz = z + R(); spots.push([px, pz, 'forest', clearB7(px, pz, 0.3)]); }
 
   const pick = pre => `nature/${pre}_${VAR[pre][Math.floor(R() * VAR[pre].length)]}`;
   for (const [x, z, zone, hide] of spots) {
@@ -560,6 +563,8 @@ for (const c of roads.filter(c => c.wreck)) {
   place(CARS[Math.floor(R() * 3)], mat4(ox, 0.055, oz, 0, yaw, tilt, M * 0.8));
   world.circle(ox, oz, 0.2);
 }
+// Kapitel 13: Autowrack an der Böschung, erster Lärmpunkt (ohne Zufall; Hindernis in brueckeplay.js)
+place('Vehicle_Pickup', mat4(B7.lures[0][0] - 0.75, 0, B7.lures[0][1], 0, 0.3 + Math.PI / 2, 0.12, M * 0.8));
 // Straßenrand: Absperrungen, Hütchen, Hydranten, Blutflecken, Laternen
 for (const c of roads) {
   const v = R();
@@ -780,7 +785,7 @@ const lampLights = new THREE.Group(); lampLights.add(lampPool, lampGlow); lampLi
 
 // ---------- Spielfigur ----------
 // Bodenhöhe: Straßen und Pflaster liegen etwas höher als die Wiese
-const groundY = (x, z) => (cellAt.get(Math.round(x) + ',' + Math.round(z))?.model ? 0.055 : 0);
+const groundY = (x, z) => (cellAt.get(Math.round(x) + ',' + Math.round(z))?.model || onB7(x, z) ? 0.055 : 0);
 const camParam = new URLSearchParams(location.search).get('cam'); // zum Testen: index.html?cam=x,z,abstand,winkel
 const [sx, sz, sd, sa] = camParam ? camParam.split(',').map(Number) : [0.8, 0.9];
 const player = createPlayer(scene, world, groundY, [sx, sz], survivor);
@@ -814,6 +819,9 @@ for (const [dx, dz] of [[1.6, 0.1], [1.5, 0.9], [0, 0.95], [-1.3, 0.5], [-1.35, 
   [[-1.5, 0.35], [-0.7, 0.2], [0.4, 0.3], [1.1, 0.4], [1.7, 0.25]].forEach(([u, v], i) => zSpots.push([...at(u, v), { group: 'werk', tag: 'arbeiter' + (i % 3) }]));
   [[-1.3, 1.35], [-0.55, 1.6], [0.5, 1.45], [1.2, 1.65], [-2.0, 1.55], [1.9, 1.4]].forEach(([u, v], i) => zSpots.push([...at(u, v), { group: 'werk', tag: 'werkschutz' + (i % 3) }]));
 }
+// Kapitel 13: Infizierte an der B7 (erscheinen ab Kapitel 13), dazu drei Straßenwärter am Brückenkopf, die keinen Köder hören
+for (const [x, z] of [[24.9, -28.0], [25.9, -30.0], [26.8, -27.9], [27.9, -29.9], [29.3, -27.9], [30.6, -29.95], [23.9, -30.1]]) zSpots.push([x, z, { group: 'bruecke' }]);
+[[28.6, -28.75], [29.5, -29.3], [30.5, -28.8]].forEach(([x, z], i) => zSpots.push([x, z, { group: 'bruecke', tag: 'strassenwaerter' + i }]));
 // Niemand fängt in einem Haus an: Die Menge vor der Apotheke reichte bis in die Hochhäuser gegenüber – dort standen
 // 4 Zombies unsichtbar in der Wand und tauchten nach dem Wiederbeleben immer wieder darin auf
 for (const s of zSpots) [s[0], s[1]] = world.resolve(s[0], s[1], 0.06);
@@ -860,10 +868,14 @@ function setNight(k) {
 const siege = createSiege({ scene, world, zombies, base, story, camera, camp: { x: 0, z: 0, r: WALL_R }, gate: GATE, setNight, onKill: () => story.kill() });
 // Der Bus (Kapitel 11): Emil repariert ihn, Wellen greifen an, danach fährt er vor das Tor
 const busfix = createBusfix({ scene, world, groundY, player, zombies, camera, base, story, human: infected, school, route: busWay, dotTex, onKill: () => story.kill() });
-const wallHit = z => (z.to ? busfix.hit(z) : siege.wallHit(z));
+
 // Das Wasserwerk (Kapitel 12): Nebel, Atemfilter, Schichtbuch, Hauptschieber, Halle 3; Viktor begleitet einen
 const werk = createWerkplay({ scene, world, groundY, player, zombies, camera, base, story, fight, explore, notebook, works, dotTex, fresh: params.has('neu') });
-if (params.has('debug')) window.zuflucht = { werk, works, busfix, school, busWay, notes, notebook, pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
+// Die Brücke an der B7 (Kapitel 13): Lärmköder, die Masse, Straßenwärter, Sperrposten
+const bruecke = createBrueckeplay({ scene, world, player, zombies, camera, base, story, fight, notebook, human: infected, dotTex });
+// Wer auf etwas einschlägt: Köder (Kapitel 13), Bus (Kapitel 11) oder Palisade
+const wallHit = z => (z.lure != null ? bruecke.hit(z) : z.to ? busfix.hit(z) : siege.wallHit(z));
+if (params.has('debug')) window.zuflucht = { bruecke, B7, werk, works, busfix, school, busWay, notes, notebook, pharmacy, siege, harvest, nodes, explore, site, lootAt, base, story, fight, player, buildArea, scene, renderer, camera, controls, sight, zombies }; // zum Untersuchen in der Browser-Konsole
 
 // ---------- Größe, Schleife ----------
 // Größe des Bildes = echte Größe der Zeichenfläche auf dem Bildschirm. (innerWidth/innerHeight weichen auf dem
@@ -900,6 +912,7 @@ renderer.setAnimationLoop(() => {
   siege.update(dt);
   busfix.update(dt);
   werk.update(dt);
+  bruecke.update(dt);
   if (werk.gas !== gas || gas > 0) { gas = werk.gas; applyFog(); }
   // Kamera weicht Gebäuden aus, die die Figur oder ihren Weg verdecken
   controls.avoid(dt, (x, y, z, c) => sight.sightBlocked(x, y, z, c.x, c.y, c.z), ml > 0.1 ? [player.position.x + mx / ml * 0.8, player.position.z + mz / ml * 0.8] : null);

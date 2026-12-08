@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS, WOUNDS, NOTES_CH, BUS_CH, WERK_CH, chapterLabel, outroText } from '../src/story.js';
+import { CHAPTERS, createStory, status, event, kill, loot, claim, saveStory, loadStory, goalDone, peopleAt, MOUTHS, WOUNDS, NOTES_CH, BUS_CH, WERK_CH, BRUECKE_CH, chapterLabel, outroText } from '../src/story.js';
 import { createBase, build, tick, upgrade, assign, canWork, TYPES, capacity, cost } from '../src/base.js';
 
 const AREA = { r: 4.3, blocked: [] };
@@ -249,6 +249,27 @@ test('Kapitel 12: Krankenstation Stufe 3, Filter, Tor, Buch, Schieber, Halle 3, 
   for (const ch of CHAPTERS) for (const t of outroText(ch, ['pistole'])) assert.equal(typeof t, 'string');
 });
 
+test('Kapitel 13: Funkturm Stufe 2, Köder, drei Lärmpunkte, Brückenkopf, Posten, heim', () => {
+  assert.equal(BRUECKE_CH, WERK_CH + 1);
+  assert.equal(CHAPTERS[BRUECKE_CH].id, 'bruecke');
+  assert.equal(peopleAt(BRUECKE_CH + 1), peopleAt(BRUECKE_CH));
+  const old = loadStory(JSON.stringify({ v: 1, ch: BRUECKE_CH, seen: ['werkheim'], introSeen: false, kills: 0, loots: 0 }));
+  const base = createBase(T0);
+  assert.equal(status(old, base).chapter.id, 'bruecke');
+  assert.equal(status(old, base).current, 0);                   // Funkturm Stufe 2 fehlt
+  const st = createStory(); st.ch = BRUECKE_CH;
+  const to = ['werkstatt', 'k1', 'k2', 'k3', 'kopf', 'posten', 'camp'];
+  ['koeder', 'k1', 'k2', 'k3', 'kopf', 'posten', 'b7heim'].forEach((e, i) => {
+    assert.equal(status(st, base).goals.find(g => !g.done && g.to)?.to, to[i]); event(st, e);
+  });
+  assert.equal(status(st, base).current, 0);
+  // Emils Patronen nur, wenn man im Wasserwerk die Pistole gefunden hat
+  const c = CHAPTERS[BRUECKE_CH];
+  assert.equal(outroText(c, []).length + 1, outroText(c, ['pistole']).length);
+  assert.ok(outroText(c, ['pistole']).some(t => t.includes('Patronen')));
+  assert.match(outroText(c).at(-1), /Kapitel 14/);
+});
+
 test('kein Story-Ereignis kommt in zwei Kapiteln vor (gesehen bleibt gesehen)', () => {
   const where = new Map();
   for (const c of CHAPTERS) for (const g of c.goals) if (g.event) {
@@ -265,5 +286,6 @@ test('Belohnung von Kapitel 10 bezahlt den Schrott für die Werkstatt Stufe 1 �
 test('Kopfzeile: Kapitel und Titel, danach „Fortsetzung folgt“', () => {
   assert.equal(chapterLabel({ ch: BUS_CH }), `Kapitel ${BUS_CH + 1} · Der Bus`);
   assert.equal(chapterLabel({ ch: WERK_CH }), `Kapitel ${WERK_CH + 1} · Das Wasserwerk`);
+  assert.equal(chapterLabel({ ch: BRUECKE_CH }), `Kapitel ${BRUECKE_CH + 1} · Die Brücke an der B7`);
   assert.equal(chapterLabel({ ch: CHAPTERS.length }), 'Fortsetzung folgt …');
 });

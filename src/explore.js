@@ -6,6 +6,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { RESOURCES, capacity } from './base.js';
 import { PLAYER, WOUND, treatable } from './combat.js';
 import { recolor } from './zombies.js';
+import { SITE as B7 } from './bruecke.js';
 import { el, createPops } from './hud.js';
 import { WOUNDS as WOUNDS_CH, NOTES_CH, WERK_CH } from './story.js';
 import { SEARCH, REACH, TOWER_AREA, createLoot, loadLoot, saveLoot, ready, take, roll, danger } from './loot.js';
@@ -157,8 +158,11 @@ export function createExplore({ scene, world, groundY, player, zombies, camera, 
     schule: { x: school.door[0], z: school.door[1] },
     get sanitaet() { return base.state.buildings.find(b => b.type === 'sanitaet' && b.level >= 1) ?? null; },
     werk: { x: works.gate[0], z: works.gate[1] }, leitstand: { x: works.book[0], z: works.book[1] },
-    ventil: { x: works.valve[0], z: works.valve[1] }, halle: { x: works.door[0], z: works.door[1] } };
-  const CLOSE = { camp: camp.r - 1, funk: 0.9, sanitaet: 0.9, leitstand: 0.6, ventil: 0.6, halle: 0.6 };   // so nah verschwindet der Pfeil
+    ventil: { x: works.valve[0], z: works.valve[1] }, halle: { x: works.door[0], z: works.door[1] },
+    get werkstatt() { return base.state.buildings.find(b => b.type === 'werkstatt' && b.level >= 1) ?? null; },
+    ...Object.fromEntries(B7.lures.map(([x, z], i) => ['k' + (i + 1), { x, z }])),
+    kopf: { x: B7.kopf[0], z: B7.kopf[1] }, posten: { x: B7.posten[0], z: B7.posten[1] + 0.5 } };
+  const CLOSE = { camp: camp.r - 1, funk: 0.9, sanitaet: 0.9, leitstand: 0.6, ventil: 0.6, halle: 0.6, werkstatt: 1.0, k1: 0.4, k2: 0.4, k3: 0.4, kopf: 1.0, posten: 0.6 };   // so nah verschwindet der Pfeil
   let treatT = 0;
   let target = null, check = 0;
 

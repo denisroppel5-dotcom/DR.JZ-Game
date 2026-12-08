@@ -74,6 +74,13 @@ Dann im Browser `http://localhost:8000` öffnen. Am Handy im selben WLAN: `http:
 - **Hunger:** Sind Nahrung oder Wasser leer, arbeitet niemand mehr (auch während das Spiel zu ist, ab genau diesem Moment). Dann helfen Beeren pflücken, Gärten bauen oder den Brunnen ausbauen.
 - Die Werte stehen oben in `src/base.js` (`EAT`, `WORK`, `MAX_WORKERS`, Betten).
 
+## Die Brücke an der B7 (Etappe 13)
+
+- Kapitel 13: Erst den **Funkturm auf Stufe 2**, dann gibt **Emil** dir vor der **Werkstatt** drei **Lärmköder 📢** (🔩 120). Die B7 führt ganz im Nordosten aus der Stadt über die Wiese zur halb eingestürzten **Brücke** über den Fluss am Ostrand. Auf der Fahrbahn steht **die Masse**: 48 Infizierte, die man nicht bekämpfen kann. Wer hineinläuft, wird zurückgeschoben und verliert Leben (8/s).
+- **Köder:** Auf dem leuchtenden Ring (Autowrack, Notrufsäule, Treppe am Pfeiler) 2 s stehen bleiben, dann Abstand nehmen – Emil zündet per Funk, sobald du 4 Einheiten weg bist (spätestens nach 10 s). Die Sirene heult 40 s; jeder Köder zieht 16 Figuren der Masse und alle normalen Infizierten in 7 Einheiten Umkreis zu sich. Wer auf den Köder einschlägt, kostet ihn 2 s. Die Angelockten bleiben danach dort stehen.
+- **Straßenwärter** (orange Warnjacke, rote Ohrenschützer) hören keinen Köder: die drei am Brückenkopf musst du selbst erledigen. Danach den **Sperrposten** (Container mit Schlagbaum) durchsuchen: Das **Dienstbuch** landet im Notizbuch 📓 („Dienstbuch Sperrposten B7“).
+- Die Werte stehen oben in `src/bruecke.js` (`BRUECKE`, Lage `SITE`, Masse, Köder), das Spiel in `src/brueckeplay.js`.
+
 ## Das Wasserwerk (Etappe 12)
 
 - Kapitel 12: Erst die **Krankenstation auf Stufe 3**, dann gibt Lena dir **3 Atemfilter 😷** (vor der Krankenstation stehen bleiben). **Viktor** folgt dir zum **Wasserwerk** ganz im Norden (hinter dem Wasserturm). Am Tor steht der **Werkschutz** (6 Infizierte in Uniform), im Hof die Arbeiter aus Halle 3.
@@ -182,6 +189,8 @@ npx @gltf-transform/cli meshopt neu.glb assets/q/neu.glb --level medium
 | `src/bus.js` | Kapitel 11: Bus-Abschnitte, Kosten, Reparatur-Zustand, Fahrtroute – testbar |
 | `src/busfix.js` | Kapitel 11 im Spiel: Bus-Modell, Reparatur mit Wellen, Emil als Begleiter, Fahrt nach Hause, Anzeige |
 | `src/werk.js` | Kapitel 12: Lage des Wasserwerks, Giftnebel, Atemfilter und Luft, Hauptschieber, Speichern – testbar |
+| `src/bruecke.js` | Kapitel 13: Lage der B7 und der Brücke, die Masse (Plätze, Schritte, Gedränge), Lärmköder – testbar |
+| `src/brueckeplay.js` | Kapitel 13 im Spiel: Straße, Brücke, Fluss, Sperrposten, die Masse (InstancedMesh), Köder, Straßenwärter, Ziele, Anzeige |
 | `src/werkplay.js` | Kapitel 12 im Spiel: Zaun und Tor, Nebel, Filter an der Krankenstation, Schichtbuch, Schieber, Halle 3, Viktor als Begleiter, Anzeige |
 | `src/notebook.js` | Notizbuch 📓: Knopf und Fenster zum Lesen der gefundenen Seiten |
 | `src/settings.js` | Einstellungen ⚙️: Grafik Qualität (60 FPS) oder Leistung (30 FPS) |

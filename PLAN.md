@@ -43,14 +43,14 @@ Die Geschichte im Detail steht in [STORY.md](STORY.md), die Bedienung in [README
 - [x] Kapitel 10 – Notizen eines Arztes (Notizseiten finden, Notizbuch 📓, Dr. Albrecht, Viktors Geständnis, Funkkontakt zu Mara)
 - [x] Kapitel 11 – Der Bus (Emil zum Schulhof bringen, 3 Reparatur-Abschnitte gegen Wellen verteidigen, Heimfahrt im Bus) – Beginn von Akt III
 - [x] Kapitel 12 – Das Wasserwerk (Atemfilter, Giftnebel mit Luftvorrat, Werkschutz am Tor, Schichtbuch, Hauptschieber, Halle 3 mit Viktor)
+- [x] Kapitel 13 – Die Brücke an der B7 (Lärmköder mit Fernzündung, die Masse, Straßenwärter, Sperrposten mit Dienstbuch, Kanal 7)
 
 ## 🔨 Als Nächstes
 
-### Kapitel 13 – Die Brücke an der B7 *(als Nächstes)*
-- [ ] Der einzige Weg zur Küste: halb eingestürzte Brücke, riesige Horde
+### Kapitel 14 – Bleiben oder gehen *(als Nächstes)*
+- [ ] Die große Entscheidung (zwei Enden: mit dem Bus über die Brücke zur Küste oder Velden zurückerobern); Maras Rolle (Kanal 7) klären
 
 ## 📋 Später (Akt III und Ideen)
-- [ ] Kapitel 14 – Bleiben oder gehen (zwei Enden)
 - [ ] Endlos-Modus: freies Bauen mit immer größeren Horden
 - [ ] Werkstatt baut Waffen (z. B. Axt, Speer), weitere Gegnerarten („Feuerwehrmann“, „Läuferin“)
 - [ ] Tag-und-Nacht-Wechsel im normalen Spiel

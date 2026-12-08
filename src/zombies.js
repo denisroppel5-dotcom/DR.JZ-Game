@@ -42,11 +42,14 @@ export const SPECIAL = {
 };
 // Dienstkleidung (Kapitel 12): Tag „werkschutz1“ = Polizist, „arbeiter2“ = Bauarbeiter; die Zahl wählt Haut und Haare.
 // Feste Wahl ohne den gemeinsamen Zufall, damit der Rest der Welt gleich bleibt.
-const UNIFORM = { werkschutz: 'Polizist', arbeiter: 'Bauarbeiter' };
+const UNIFORM = { werkschutz: 'Polizist', arbeiter: 'Bauarbeiter', strassenwaerter: 'Straßenwärter' };
+// Kleidung nur für Tags (nicht in OUTFITS, sonst ändern sich die Zufallszahlen der Welt).
+// Kapitel 13: Straßenwärter mit oranger Warnjacke und silbernen Reflexstreifen
+const WORKWEAR = [{ name: 'Straßenwärter', jacket: '#e2661a', shirt: '#7a7468', pants: '#c8551a', hood: '#2a2622', cuffs: '#d8d8d0', pockets: '#d8d8d0' }];
 function specialPalette(tag) {
   if (SPECIAL[tag]) return SPECIAL[tag];
   const [, kind, n] = tag.match(/^([a-z]+)(\d+)$/) ?? [];
-  const o = OUTFITS.find(f => f.name === UNIFORM[kind]) ?? OUTFITS[0];
+  const o = [...OUTFITS, ...WORKWEAR].find(f => f.name === UNIFORM[kind]) ?? OUTFITS[0];
   return humanPalette(o, a => a[(Number(n) * 3 + 1) % a.length], () => 0.5);
 }
 const shade = (hex, f) => '#' + new THREE.Color(hex).multiplyScalar(f).getHexString();
@@ -99,6 +102,37 @@ function shamble(model, rand) {
   return (arms = 1) => {
     for (const [b, q] of offsets) b.quaternion.multiply(arms >= 1 || !b.name.startsWith('UpperArm') ? q : TMP.identity().slerp(q, arms));
   };
+}
+
+// Kapitel 13, „die Masse“: ein starrer Körper in schlurfender Haltung, ohne Knochen (für InstancedMesh).
+// Gibt die Geometrie (Füße auf y = 0, Höhe wie die Zombies) und `looks` verschiedene Kleidungen zurück.
+// Eigener Zufall: die gemeinsamen Zufallszahlen der Welt bleiben unberührt.
+export async function crowdBody(human, looks = 3) {
+  let seed = 7;
+  const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed - 1) / 2147483646; };
+  const model = clone(human.scene);
+  let body = null; model.traverse(o => { if (o.isSkinnedMesh) body = o; });
+  const mixer = new THREE.AnimationMixer(model);
+  mixer.clipAction(human.animations.find(a => a.name === 'Walk')).play();
+  mixer.update(0.35);
+  shamble(model, rnd)();
+  model.updateMatrixWorld(true);
+  // Jede Ecke einmal mit den Knochen der Pose verschieben
+  // (das Modell speichert Ecken gepackt als kleine Ganzzahlen → neue Liste in Kommazahlen)
+  const geo = body.geometry.clone(), src = geo.attributes.position, out = new Float32Array(src.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < src.count; i++) {
+    body.applyBoneTransform(i, v.fromBufferAttribute(src, i)).applyMatrix4(body.matrixWorld);
+    v.toArray(out, i * 3);
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  for (const k of ['skinIndex', 'skinWeight', 'normal']) geo.deleteAttribute(k);
+  geo.computeVertexNormals(); geo.computeBoundingBox();
+  const bb = geo.boundingBox, k = HEIGHT / (bb.max.y - bb.min.y);
+  geo.translate(-(bb.max.x + bb.min.x) / 2, -bb.min.y, -(bb.max.z + bb.min.z) / 2).scale(k, k, k);
+  geo.computeBoundingSphere();
+  const pick = a => a[Math.floor(rnd(0, a.length))];
+  const materials = await Promise.all(Array.from({ length: looks }, (_, i) => recolor(body.material, humanPalette(OUTFITS[(i * 5 + 2) % OUTFITS.length], pick, rnd))));
+  return { geometry: geo, materials };
 }
 
 // human: Spielfigur-Modell (eigene Ladung, nicht die der Spielfigur)
